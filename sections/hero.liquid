@@ -322,18 +322,55 @@
   {%- endif -%}
 {% endcapture %}
 
+{%- liquid
+  assign show_placeholder = true
+  if section.settings.demo_image_enable == false
+    assign show_placeholder = false
+  endif
+-%}
+
 {% capture media %}
   {{ media_slot_1 }}
   {{ media_slot_2 }}
 
   {% if media_count == 0 %}
-    <img
-      src="https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1920"
-      alt="ConvertStudio Shapewear Collection"
-      class="hero__media"
-      style="object-fit: cover; object-position: center 20%; width: 100%; height: 100%;"
-      loading="eager"
-    >
+    {%- comment -%}
+      Nothing selected yet: show a placeholder illustration (or an empty tinted area when the merchant turns it off).
+      Picking an image or video in the section settings replaces it.
+
+      Text stays readable in both cases: a strong dark overlay means light text, so the placeholder is darkened;
+      otherwise it is faded into the page background, which suits the regular text color.
+    {%- endcomment -%}
+    {%- liquid
+      assign placeholder_class = 'hero__media hero__placeholder'
+      if section.settings.toggle_overlay and section.settings.overlay_color.alpha >= 0.3
+        assign overlay_brightness = section.settings.overlay_color | color_brightness
+        if overlay_brightness < 128
+          assign placeholder_class = placeholder_class | append: ' hero__placeholder--dark'
+        endif
+      endif
+    -%}
+    {%- if show_placeholder -%}
+      {%- liquid
+        assign placeholder_align = 'xMidYMid'
+        case section.settings.demo_image_position
+          when 'center top', 'center 20%'
+            assign placeholder_align = 'xMidYMin'
+          when 'center bottom'
+            assign placeholder_align = 'xMidYMax'
+        endcase
+        assign placeholder_attributes = '<svg preserveAspectRatio="' | append: placeholder_align | append: ' slice"'
+        if section.settings.demo_image_alt != blank
+          assign placeholder_alt = section.settings.demo_image_alt | escape
+          assign placeholder_attributes = placeholder_attributes | append: ' role="img" aria-label="' | append: placeholder_alt | append: '"'
+        else
+          assign placeholder_attributes = placeholder_attributes | append: ' aria-hidden="true"'
+        endif
+      -%}
+      {{ 'hero-apparel-1' | placeholder_svg_tag: placeholder_class | replace_first: '<svg', placeholder_attributes }}
+    {%- else -%}
+      <div class="{{ placeholder_class }} hero__placeholder--empty"></div>
+    {%- endif -%}
   {%- endif -%}
 {% endcapture %}
 
@@ -364,7 +401,7 @@
         sizes: sizes
     }}
   {% endif %}
-  {% if media_count == 0 %}
+  {% if media_count == 0 and show_placeholder %}
     {{ 'hero-apparel-1' | placeholder_svg_tag: 'hero__media' }}
   {% endif %}
 {% endcapture %}
@@ -466,14 +503,17 @@
   id="Hero-{{ section.id }}"
   class="hero{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}{% if section.blocks.size == 0 and section.settings.section_height == 'auto' %} hero--no-blocks-auto-height{% endif %}{% if section.settings.stack_media_on_mobile %} hero--stack-mobile{% endif %}"
   style="
-    --hero-border-style: {{ section.settings.border }};
-    --hero-border-width: {{ section.settings.border_width }}px;
-    --hero-border-opacity: {{ section.settings.border_opacity }}%;
+    --hero-border-style: {{ section.settings.border | default: 'none' }};
+    --hero-border-width: {{ section.settings.border_width | default: 1 }}px;
+    --hero-border-opacity: {{ section.settings.border_opacity | default: 100 }}%;
     --blur-opacity: {{ section.settings.reflection_opacity | divided_by: 100.0 }};
     {% if section.settings.section_height == 'custom' %}
       --hero-min-height: {{ section.settings.section_height_custom }}svh;
     {% elsif section.settings.section_height == "full-screen" %}
        --hero-min-height: 100svh;
+    {% elsif section.settings.section_height == 'auto' %}
+      {%- comment -%} "Auto" = height follows the content. The explicit value makes the stock min-height calc invalid, so the height falls back to auto. {%- endcomment -%}
+      --hero-min-height: auto;
     {% else %}
       --hero-min-height: var(--section-height-{{ section.settings.section_height }});
     {% endif %}
@@ -637,6 +677,26 @@
     overflow: hidden;
     position: relative;
     z-index: var(--layer-base);
+  }
+
+  /* Placeholder shown until an image or video is selected */
+  .hero__placeholder {
+    display: block;
+    fill: var(--color-foreground);
+    opacity: 0.35;
+  }
+
+  .hero__placeholder--empty {
+    min-height: 300px;
+    background: var(--color-foreground);
+    opacity: 0.08;
+  }
+
+  .hero__placeholder--dark {
+    background: #fff;
+    fill: #555;
+    filter: brightness(0.45);
+    opacity: 1;
   }
 
   /* Mobile/Desktop media visibility */
@@ -943,6 +1003,54 @@
     },
     {
       "type": "header",
+      "content": "Placeholder"
+    },
+    {
+      "type": "paragraph",
+      "content": "Shown only while no image or video is selected above. Select your own media to replace it."
+    },
+    {
+      "type": "checkbox",
+      "id": "demo_image_enable",
+      "label": "Show placeholder illustration when no media is selected",
+      "info": "When off, an empty tinted area is shown instead.",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "demo_image_alt",
+      "label": "Placeholder description",
+      "info": "Read by screen readers. Leave empty to treat the illustration as decoration.",
+      "visible_if": "{{ section.settings.demo_image_enable }}"
+    },
+    {
+      "type": "select",
+      "id": "demo_image_position",
+      "label": "Placeholder focal point",
+      "info": "Which part of the illustration stays visible when it is cropped. Top and Upper look the same.",
+      "options": [
+        {
+          "value": "center top",
+          "label": "Top"
+        },
+        {
+          "value": "center 20%",
+          "label": "Upper"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "center bottom",
+          "label": "Bottom"
+        }
+      ],
+      "default": "center",
+      "visible_if": "{{ section.settings.demo_image_enable }}"
+    },
+    {
+      "type": "header",
       "content": "t:content.section_link"
     },
     {
@@ -1229,6 +1337,48 @@
     },
     {
       "type": "header",
+      "content": "t:content.borders"
+    },
+    {
+      "type": "select",
+      "id": "border",
+      "label": "t:settings.style",
+      "options": [
+        {
+          "value": "none",
+          "label": "t:options.none"
+        },
+        {
+          "value": "solid",
+          "label": "t:options.solid"
+        }
+      ],
+      "default": "none"
+    },
+    {
+      "type": "range",
+      "id": "border_width",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "t:settings.thickness",
+      "default": 1,
+      "visible_if": "{{ section.settings.border != 'none' }}"
+    },
+    {
+      "type": "range",
+      "id": "border_opacity",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "%",
+      "label": "t:settings.opacity",
+      "default": 100,
+      "visible_if": "{{ section.settings.border != 'none' }}"
+    },
+    {
+      "type": "header",
       "content": "t:content.padding"
     },
     {
@@ -1268,7 +1418,7 @@
         "text_2": {
           "type": "text",
           "settings": {
-            "text": "t:html_defaults.made_with_care",
+            "text": "t:html_defaults.share_information_about_your",
             "max_width": "narrow",
             "padding-block-end": 32
           }

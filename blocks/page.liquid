@@ -16,6 +16,7 @@
     {%- endif -%}
     {% render 'spacing-padding', settings: block_settings %}
   "
+  {{ block.shopify_attributes }}
 >
   {%- if block_settings.page != blank -%}
     {%- if block_settings.page.title != blank -%}

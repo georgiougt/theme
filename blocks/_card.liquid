@@ -76,6 +76,10 @@
         assign has_min_height = true
       endif
     endif
+
+    # Honour the "Video position" / "Image position" settings (they default to cover)
+    assign card_video_position = block_settings.video_position | default: 'cover'
+    assign card_image_position = block_settings.background_image_position | default: 'cover'
   -%}
 
   {%- if preview_image or block_settings.toggle_overlay or show_placeholder -%}
@@ -83,9 +87,9 @@
       {% render 'background-media',
         background_media: block_settings.background_media,
         background_video: block_settings.video,
-        background_video_position: 'cover',
+        background_video_position: card_video_position,
         background_image: block_settings.background_image,
-        background_image_position: 'cover'
+        background_image_position: card_image_position
       %}
       {%- if block_settings.toggle_overlay -%}
         {% render 'overlay', settings: block_settings %}

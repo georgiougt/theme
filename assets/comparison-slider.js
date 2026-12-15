@@ -33,11 +33,21 @@ export class ComparisonSliderComponent extends Component {
     // Get orientation from media wrapper
     this.orientation = mediaWrapper.dataset.orientation || 'horizontal';
 
+    // Merchant settings passed from the block (defaults keep the original behaviour)
+    const initial = Number(mediaWrapper.dataset.initialPosition);
+    this.initialPosition = Number.isFinite(initial) && mediaWrapper.dataset.initialPosition !== undefined
+      ? Math.min(100, Math.max(0, initial))
+      : 50;
+    this.animateOnView = mediaWrapper.dataset.animate !== 'false';
+
     // Initialize the position
     this.sync();
 
-    // Set up intersection observer for animation
-    this.setupIntersectionObserver();
+    // Set up intersection observer for the hint animation (merchant toggle + reduced motion)
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (this.animateOnView && !prefersReducedMotion) {
+      this.setupIntersectionObserver();
+    }
   }
 
   /**
@@ -90,24 +100,29 @@ export class ComparisonSliderComponent extends Component {
     // Enable transition for smooth animation
     mediaWrapper.style.setProperty('--transition-duration', '0.5s');
 
+    // Nudge 10 points either side of the starting position, then settle back on it
+    const start = this.initialPosition ?? 50;
+    const low = Math.max(0, start - 10);
+    const high = Math.min(100, start + 10);
+
     // Create a subtle sliding animation by only setting CSS property
     setTimeout(() => {
-      mediaWrapper.style.setProperty('--compare', '40');
+      mediaWrapper.style.setProperty('--compare', String(low));
     }, 100);
 
     setTimeout(() => {
-      mediaWrapper.style.setProperty('--compare', '60');
+      mediaWrapper.style.setProperty('--compare', String(high));
     }, 600);
 
     setTimeout(() => {
-      mediaWrapper.style.setProperty('--compare', '50');
+      mediaWrapper.style.setProperty('--compare', String(start));
     }, 1100);
 
     setTimeout(() => {
       // Remove transition after animation and sync slider value
       mediaWrapper.style.setProperty('--transition-duration', '0s');
       // Sync the slider value to match the final position
-      slider.value = '50';
+      slider.value = String(start);
       this.isAnimating = false;
     }, 1600);
   }

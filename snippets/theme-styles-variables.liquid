@@ -679,6 +679,17 @@
     --cart-secondary-font-family: var(--font-{{ settings.cart_price_font }}--family);
     --cart-secondary-font-style: var(--font-{{ settings.cart_price_font }}--style);
     --cart-secondary-font-weight: var(--font-{{ settings.cart_price_font }}--weight);
+
+    {%- comment -%}
+      Product card image shape (consumed by the card image rules at the top of assets/base.css).
+      Theme settings > CRO: Product cards & grid > Product card images. Fallbacks match the settings' defaults (3:4, cropped from the top).
+      Value "block" = use each product card's own Media block settings (override skipped via body.cro-card-image-native).
+      cro_card_image_radius (range, default 8) rounds the card images; the nil check keeps 8px until the setting exists.
+    {%- endcomment -%}
+    --cro-card-image-ratio: {% if settings.cro_card_image_ratio == 'block' %}auto{% else %}{{ settings.cro_card_image_ratio | default: '3 / 4' }}{% endif %};
+    --cro-card-image-fit: {{ settings.cro_card_image_fit | default: 'cover' }};
+    --cro-card-image-position: {{ settings.cro_card_image_position | default: 'center top' }};
+    --cro-card-image-radius: {% if settings.cro_card_image_radius == nil %}8{% else %}{{ settings.cro_card_image_radius }}{% endif %}px;
   }
 {% endstyle %}
 

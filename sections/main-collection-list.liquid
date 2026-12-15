@@ -2,7 +2,12 @@
 
 {% liquid
   assign section_collections = collections
-  assign max_items = 20
+
+  # Number of collections to show. Editorial uses its own "Collection count" setting.
+  assign max_items = section.settings.collections_limit | default: 20
+  if section.settings.layout_type == 'editorial'
+    assign max_items = section.settings.max_collections | default: 4
+  endif
   if section.settings.background_color != blank
     render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
   endif
@@ -199,6 +204,17 @@
       "unit": "px",
       "default": 8,
       "visible_if": "{{ section.settings.layout_type == 'grid'}}"
+    },
+    {
+      "type": "range",
+      "id": "collections_limit",
+      "label": "Collections to show",
+      "info": "Maximum number of collections listed on this page.",
+      "min": 2,
+      "max": 50,
+      "step": 1,
+      "default": 20,
+      "visible_if": "{{ section.settings.layout_type != 'editorial' }}"
     },
     {
       "type": "range",

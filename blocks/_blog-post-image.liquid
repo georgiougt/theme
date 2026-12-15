@@ -9,7 +9,10 @@
 {%- assign image = article.image -%}
 
 {%- assign block_settings = block.settings -%}
-<div class="blog-post-card__image-container">
+<div
+  class="blog-post-card__image-container"
+  {{ block.shopify_attributes }}
+>
   <a href="{{ article.url }}">
     <img
       srcset="

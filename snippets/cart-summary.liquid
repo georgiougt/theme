@@ -257,26 +257,108 @@
   </div>
 </div>
 
-<!-- Total Savings Highlight Banner (Shrine Pro Feature) -->
-{%- assign total_savings = 0 -%}
-{%- for item in cart.items -%}
-  {%- if item.original_line_price > item.final_line_price -%}
-    {%- assign discount = item.original_line_price | minus: item.final_line_price -%}
-    {%- assign total_savings = total_savings | plus: discount -%}
-  {%- endif -%}
-{%- endfor -%}
+{%- comment -%}
+  Total savings banner + terms checkbox.
+  Editable in Theme settings > CRO groups > Cart savings banner / Cart terms checkbox.
+  Savings: on by default, shows the real difference between original and discounted line prices.
+  Terms checkbox: off by default; checkout is only held back when it is switched on AND set to required.
+{%- endcomment -%}
+{%- if settings.cro_cart_savings_enable == nil or settings.cro_cart_savings_enable -%}
+  {%- assign total_savings = 0 -%}
+  {%- for item in cart.items -%}
+    {%- if item.original_line_price > item.final_line_price -%}
+      {%- assign discount = item.original_line_price | minus: item.final_line_price -%}
+      {%- assign total_savings = total_savings | plus: discount -%}
+    {%- endif -%}
+  {%- endfor -%}
 
-{%- if total_savings > 0 -%}
-  <div class="cart-savings-banner" style="background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 8px; padding: 0.65rem 1rem; margin-block: 0.5rem; text-align: center; font-size: 0.85rem; font-weight: 700; color: #065f46;">
-    🎉 YOU ARE SAVING {{ total_savings | money }} ON THIS ORDER!
-  </div>
+  {%- liquid
+    if settings.cro_cart_savings_text == nil
+      assign cart_savings_text = 'You are saving [amount] on this order'
+    else
+      assign cart_savings_text = settings.cro_cart_savings_text
+    endif
+    assign cart_savings_amount = total_savings | money
+    assign cart_savings_radius = settings.cro_cart_savings_radius | default: 8
+  -%}
+
+  {%- if total_savings > 0 and cart_savings_text != blank -%}
+    <div
+      class="cart-savings-banner"
+      style="background: {{ settings.cro_cart_savings_bg_color | default: '#ecfdf5' }}; border: 1px solid {{ settings.cro_cart_savings_border_color | default: '#6ee7b7' }}; border-radius: {{ cart_savings_radius }}px; padding: 0.65rem 1rem; margin-block: 0.5rem; text-align: center; font-size: 0.85rem; font-weight: 700; color: {{ settings.cro_cart_savings_text_color | default: '#065f46' }};"
+    >
+      {{ cart_savings_text | escape | replace: '[amount]', cart_savings_amount }}
+    </div>
+  {%- endif -%}
 {%- endif -%}
 
-<!-- Terms & Policies Checkbox (Shrine Pro Feature) -->
-<div class="cart-terms-checkbox" style="margin-block: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.775rem; color: #475569;">
-  <input type="checkbox" id="cart-terms-check" checked style="accent-color: #0f172a; width: 16px; height: 16px; cursor: pointer;">
-  <label for="cart-terms-check" style="cursor: pointer;">I agree to the <a href="/policies/terms-of-service" target="_blank" style="text-decoration: underline; color: #0f172a;">Terms & Conditions</a> and <a href="/policies/refund-policy" target="_blank" style="text-decoration: underline; color: #0f172a;">30-Day Guarantee</a>.</label>
-</div>
+{%- if settings.cro_cart_terms_enable -%}
+  {%- liquid
+    if settings.cro_cart_terms_text == nil
+      assign cart_terms_text = 'I agree to the [link1] and [link2].'
+    else
+      assign cart_terms_text = settings.cro_cart_terms_text
+    endif
+    if settings.cro_cart_terms_link_1_label == nil
+      assign cart_terms_link_1_label = 'Terms of service'
+    else
+      assign cart_terms_link_1_label = settings.cro_cart_terms_link_1_label
+    endif
+    if settings.cro_cart_terms_link_2_label == nil
+      assign cart_terms_link_2_label = 'Refund policy'
+    else
+      assign cart_terms_link_2_label = settings.cro_cart_terms_link_2_label
+    endif
+    # Fallback links follow the active market/language (routes.root_url), e.g. /en-ca/policies/...
+    assign cart_terms_default_url_1 = routes.root_url | append: '/policies/terms-of-service' | replace: '//', '/'
+    assign cart_terms_default_url_2 = routes.root_url | append: '/policies/refund-policy' | replace: '//', '/'
+    assign cart_terms_link_1_url = settings.cro_cart_terms_link_1_url | default: cart_terms_default_url_1
+    assign cart_terms_link_2_url = settings.cro_cart_terms_link_2_url | default: cart_terms_default_url_2
+    assign cart_terms_text_color = settings.cro_cart_terms_text_color | default: 'color-mix(in srgb, var(--color-foreground) 75%, transparent)'
+    assign cart_terms_accent_color = settings.cro_cart_terms_accent_color | default: 'var(--color-foreground)'
+    assign cart_terms_check_id = 'cart-terms-check'
+    if section_id != blank
+      assign cart_terms_check_id = 'cart-terms-check-' | append: section_id
+    endif
+    assign cart_terms_checked = false
+    if settings.cro_cart_terms_checked
+      assign cart_terms_checked = true
+    endif
+  -%}
+  {%- capture cart_terms_link_1 -%}
+    {%- if cart_terms_link_1_label != blank -%}
+      <a href="{{ cart_terms_link_1_url }}" target="_blank" rel="noopener" style="text-decoration: underline; color: {{ cart_terms_accent_color }};">{{ cart_terms_link_1_label | escape }}</a>
+    {%- endif -%}
+  {%- endcapture -%}
+  {%- capture cart_terms_link_2 -%}
+    {%- if cart_terms_link_2_label != blank -%}
+      <a href="{{ cart_terms_link_2_url }}" target="_blank" rel="noopener" style="text-decoration: underline; color: {{ cart_terms_accent_color }};">{{ cart_terms_link_2_label | escape }}</a>
+    {%- endif -%}
+  {%- endcapture -%}
+
+  {%- if cart_terms_text != blank -%}
+    <div class="cart-terms-checkbox" style="margin-block: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.775rem; color: {{ cart_terms_text_color }};">
+      <input type="checkbox" id="{{ cart_terms_check_id }}" {% if cart_terms_checked %}checked{% endif %} {% if settings.cro_cart_terms_required %}required form="cart-form" data-cart-terms-required{% endif %} style="accent-color: {{ cart_terms_accent_color }}; width: 16px; height: 16px; cursor: pointer;">
+      <label for="{{ cart_terms_check_id }}" style="cursor: pointer;">
+        {{- cart_terms_text | escape | replace: '[link1]', cart_terms_link_1 | replace: '[link2]', cart_terms_link_2 -}}
+      </label>
+    </div>
+  {%- endif -%}
+{%- endif -%}
+
+{%- comment -%}
+  "Customers must tick the terms box" (Theme settings > CRO: Cart > Cart terms checkbox): the box is a required
+  field of the cart form, so the browser blocks checkout and points at it. Express checkout buttons are
+  dimmed and not clickable until it is ticked. No JavaScript needed.
+{%- endcomment -%}
+{%- if settings.cro_cart_terms_enable and settings.cro_cart_terms_required -%}
+  <style>
+    .cart-terms-checkbox:has([data-cart-terms-required]:not(:checked)) ~ .cart__ctas .additional-checkout-buttons {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+  </style>
+{%- endif -%}
 
 <div class="cart__ctas">
   <button

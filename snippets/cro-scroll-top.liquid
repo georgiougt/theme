@@ -1,91 +1,192 @@
 {% comment %}
-  Floating Back-to-Top Button with Scroll Progress Ring (Shrine Pro Feature)
-  ConvertStudio Theme
+  Floating Back-to-Top Button with Scroll Progress Ring
+
+  Every customer-facing part is driven by theme settings
+  (Theme settings > CRO groups > Back-to-top button, ids "cro_scroll_top_*").
+  Colours default to the theme palette; empty track and border colours are derived
+  from the arrow colour in the stylesheet below.
 {% endcomment %}
 
-<div class="cro-scroll-top" id="cro-scroll-top" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
-  <svg class="cro-st__ring" width="48" height="48" viewBox="0 0 48 48">
-    <circle class="cro-st__bg" cx="24" cy="24" r="20" fill="none" stroke="#e2e8f0" stroke-width="3"/>
-    <circle class="cro-st__progress" id="cro-st-progress" cx="24" cy="24" r="20" fill="none" stroke="#0f172a" stroke-width="3" stroke-dasharray="125.6" stroke-dashoffset="125.6"/>
-  </svg>
-  <div class="cro-st__icon">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-      <path d="m18 15-6-6-6 6"/>
-    </svg>
-  </div>
-</div>
+{%- if settings.cro_scroll_top_enable != false -%}
+  {%- liquid
+    assign st_label = settings.cro_scroll_top_label
+    if st_label == nil or st_label == blank
+      assign st_label = 'Back to top'
+    endif
+    assign st_position = settings.cro_scroll_top_position | default: 'right'
+    assign st_show_after = settings.cro_scroll_top_show_after | default: 300
+    assign st_size = settings.cro_scroll_top_size | default: 48
+    assign st_offset_bottom = settings.cro_scroll_top_offset_bottom | default: 25
+    assign st_offset_side = settings.cro_scroll_top_offset_side | default: 25
+    assign st_bg_color = settings.cro_scroll_top_bg_color | default: settings.color_palette.background
+    assign st_bg = st_bg_color | color_modify: 'alpha', 0.92
+    assign st_color = settings.cro_scroll_top_color | default: settings.color_palette.foreground
+    assign st_show_ring = true
+    if settings.cro_scroll_top_show_progress == false
+      assign st_show_ring = false
+    endif
+  -%}
 
-<style>
-  .cro-scroll-top {
-    position: fixed;
-    bottom: 25px;
-    right: 25px;
-    z-index: 998;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: #ffffff;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.2);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.2s ease;
-  }
+  <button
+    type="button"
+    class="cro-scroll-top cro-scroll-top--{{ st_position | escape }}{% if settings.cro_scroll_top_mobile == false %} cro-scroll-top--desktop-only{% endif %}"
+    id="cro-scroll-top"
+    aria-label="{{ st_label | escape }}"
+    data-show-after="{{ st_show_after }}"
+    style="
+      --cro-st-size: {{ st_size }}px;
+      --cro-st-bottom: {{ st_offset_bottom }}px;
+      --cro-st-side: {{ st_offset_side }}px;
+      --cro-st-bg: {{ st_bg }};
+      --cro-st-color: {{ st_color }};
+      {%- if settings.cro_scroll_top_track_color != blank %} --cro-st-track: {{ settings.cro_scroll_top_track_color }};{% endif %}
+      {%- if settings.cro_scroll_top_shadow == false %} --cro-st-shadow: none; --cro-st-shadow-hover: none;{% endif %}
+      {%- if settings.cro_scroll_top_border_color != blank %} --cro-st-border: {{ settings.cro_scroll_top_border_color }};{% endif %}
+    "
+  >
+    {%- if st_show_ring -%}
+      <svg class="cro-st__ring" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <circle class="cro-st__bg" cx="24" cy="24" r="20" fill="none" stroke-width="3"/>
+        <circle class="cro-st__progress" id="cro-st-progress" cx="24" cy="24" r="20" fill="none" stroke-width="3" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+      </svg>
+    {%- endif -%}
+    <span class="cro-st__icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false">
+        <path d="m18 15-6-6-6 6"/>
+      </svg>
+    </span>
+  </button>
 
-  .cro-scroll-top.is-visible {
-    opacity: 1;
-    visibility: visible;
-  }
+  <style>
+    .cro-scroll-top {
+      position: fixed;
+      bottom: var(--cro-st-bottom, 25px);
+      right: var(--cro-st-side, 25px);
+      z-index: 998;
+      width: var(--cro-st-size, 48px);
+      height: var(--cro-st-size, 48px);
+      padding: 0;
+      margin: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 50%;
+      background: var(--cro-st-bg, var(--color-background));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--cro-st-shadow, 0 6px 24px rgba(0, 0, 0, 0.15));
+      border: 1px solid var(--cro-st-border, color-mix(in srgb, var(--cro-st-color, var(--color-foreground)) 12%, transparent));
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.2s ease, bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
 
-  .cro-scroll-top:hover {
-    transform: translateY(-3px);
-  }
+    .cro-scroll-top--left {
+      right: auto;
+      left: var(--cro-st-side, 25px);
+    }
 
-  .cro-st__ring {
-    position: absolute;
-    inset: 0;
-    transform: rotate(-90deg);
-  }
+    /* Automatically elevate above sticky add to cart bar */
+    body.has-sticky-atc .cro-scroll-top,
+    body:has(sticky-add-to-cart.is-visible) .cro-scroll-top {
+      bottom: calc(60px + var(--cro-st-bottom, 25px) + env(safe-area-inset-bottom, 0px));
+    }
 
-  .cro-st__icon {
-    color: #0f172a;
-    position: relative;
-    z-index: 2;
-    display: flex;
-  }
-</style>
+    .cro-scroll-top.is-visible {
+      opacity: 1;
+      visibility: visible;
+    }
 
-<script>
-  (function () {
-    const btn = document.getElementById('cro-scroll-top');
-    const circle = document.getElementById('cro-st-progress');
-    const circumference = 125.6;
+    .cro-scroll-top:hover {
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: var(--cro-st-shadow-hover, 0 10px 30px rgba(0, 0, 0, 0.22));
+    }
 
-    const handleScroll = () => {
-      if (!btn || !circle) return;
-      const pageWrapper = document.querySelector('.page-wrapper');
-      const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
-      const wrapperScroll = pageWrapper ? pageWrapper.scrollTop : 0;
-      const scrollTop = Math.max(winScroll, wrapperScroll);
+    .cro-st__ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
 
-      const maxScroll = (pageWrapper ? pageWrapper.scrollHeight : document.documentElement.scrollHeight) - window.innerHeight;
-      const progress = Math.min(scrollTop / maxScroll, 1);
+    .cro-st__bg {
+      stroke: var(--cro-st-track, color-mix(in srgb, var(--cro-st-color, var(--color-foreground)) 15%, transparent));
+    }
 
-      circle.style.strokeDashoffset = circumference - progress * circumference;
+    .cro-st__progress {
+      stroke: var(--cro-st-color, var(--color-foreground));
+    }
 
-      if (scrollTop > 300) {
-        btn.classList.add('is-visible');
-      } else {
-        btn.classList.remove('is-visible');
+    .cro-st__icon {
+      color: var(--cro-st-color, var(--color-foreground));
+      position: relative;
+      z-index: 2;
+      display: flex;
+    }
+
+    @media screen and (max-width: 749px) {
+      .cro-scroll-top--desktop-only {
+        display: none;
       }
-    };
+    }
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    document.addEventListener('scroll', handleScroll, { passive: true });
-    const pageWrapper = document.querySelector('.page-wrapper');
-    if (pageWrapper) pageWrapper.addEventListener('scroll', handleScroll, { passive: true });
-  })();
-</script>
+    @media (prefers-reduced-motion: reduce) {
+      .cro-scroll-top {
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+      }
+
+      .cro-scroll-top:hover {
+        transform: none;
+      }
+    }
+  </style>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('cro-scroll-top');
+      if (!btn) return;
+      const circle = document.getElementById('cro-st-progress');
+      const showAfter = parseFloat(btn.dataset.showAfter) || 0;
+      const pageWrapper = document.querySelector('.page-wrapper');
+      let ticking = false;
+
+      const update = () => {
+        ticking = false;
+        const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
+        const wrapperScroll = pageWrapper ? pageWrapper.scrollTop : 0;
+        const scrollTop = Math.max(winScroll, wrapperScroll);
+
+        if (circle) {
+          const maxScroll = (pageWrapper ? pageWrapper.scrollHeight : document.documentElement.scrollHeight) - window.innerHeight;
+          const progress = maxScroll > 0 ? Math.min(scrollTop / maxScroll, 1) : 0;
+          circle.style.strokeDashoffset = 100 - progress * 100;
+        }
+
+        btn.classList.toggle('is-visible', scrollTop > showAfter);
+      };
+
+      // Throttle to one layout read per animation frame
+      const handleScroll = () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(update);
+      };
+
+      btn.addEventListener('click', () => {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const options = { top: 0, behavior: reduceMotion ? 'auto' : 'smooth' };
+        window.scrollTo(options);
+        if (pageWrapper && pageWrapper.scrollTop > 0) pageWrapper.scrollTo(options);
+      });
+
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      document.addEventListener('scroll', handleScroll, { passive: true });
+      if (pageWrapper) pageWrapper.addEventListener('scroll', handleScroll, { passive: true });
+      handleScroll();
+    })();
+  </script>
+{%- endif -%}

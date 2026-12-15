@@ -1,181 +1,565 @@
 {% comment %}
-  Interactive Shapewear Size Chart Modal (Shrine Pro Feature)
-  ConvertStudio Theme
+  Size chart button and pop-up
+
+  Accepts:
+  - inline_trigger: {Boolean} render the compact trigger used next to the "Size" option name
+
+  Every customer-facing part is driven by theme settings
+  (Theme settings > CRO groups > Size chart, ids "cro_size_chart_*").
+  Fallbacks match the defaults in config/settings_schema.json; blank colors are derived from the theme colors.
+  Nothing is rendered unless the size chart is switched on and at least one table has content.
+
+  Size tables are plain text: one row per line, columns separated by "|".
+  The first line is the header row; the first column is shown as a size pill.
 {% endcomment %}
 
-<div class="cro-size-chart-trigger">
-  <button type="button" class="cro-sc__btn" onclick="document.getElementById('cro-size-modal').style.display='flex'">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0l12.6 12.6z"/>
-      <path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>
-    </svg>
-    <span>Size Guide & Fit Guarantee</span>
-  </button>
-</div>
+{%- liquid
+  assign is_inline = inline_trigger | default: false
 
-<!-- Modal Container -->
-<div id="cro-size-modal" class="cro-size-modal" style="display: none;">
-  <div class="cro-sm__backdrop" onclick="document.getElementById('cro-size-modal').style.display='none'"></div>
+  assign sc_show = false
+  if settings.cro_size_chart_enable
+    assign sc_show = true
+  endif
+  if is_inline and settings.cro_size_chart_show_inline == false
+    assign sc_show = false
+  elsif is_inline == false and settings.cro_size_chart_show_block == false
+    assign sc_show = false
+  endif
+-%}
 
-  <div class="cro-sm__content">
-    <div class="cro-sm__header">
-      <h3 class="cro-sm__title">📏 Official Shapewear Size Guide</h3>
-      <button type="button" class="cro-sm__close" onclick="document.getElementById('cro-size-modal').style.display='none'">&times;</button>
-    </div>
+{%- if sc_show -%}
+  {%- liquid
+    assign sc_trigger_label = settings.cro_size_chart_trigger_label
+    if sc_trigger_label == nil
+      assign sc_trigger_label = 'Size guide'
+    endif
+    assign sc_title = settings.cro_size_chart_title
+    if sc_title == nil
+      assign sc_title = 'Size guide'
+    endif
+    assign sc_subtitle = settings.cro_size_chart_subtitle
+    if sc_subtitle == nil
+      assign sc_subtitle = 'Compare your measurements with the table below to find the right size.'
+    endif
+    assign sc_unit_1_label = settings.cro_size_chart_unit_1_label
+    if sc_unit_1_label == nil or sc_unit_1_label == blank
+      assign sc_unit_1_label = 'Inches'
+    endif
+    assign sc_unit_2_label = settings.cro_size_chart_unit_2_label
+    if sc_unit_2_label == nil or sc_unit_2_label == blank
+      assign sc_unit_2_label = 'Centimeters'
+    endif
+    assign sc_guarantee = settings.cro_size_chart_guarantee
+    assign sc_close_label = settings.cro_size_chart_close_label
+    if sc_close_label == nil or sc_close_label == blank
+      assign sc_close_label = 'Close size guide'
+    endif
 
-    <p class="cro-sm__subtitle">If you are between sizes, we recommend sizing UP for all-day comfort or sizing DOWN for extreme compression.</p>
+    assign sc_table_1 = settings.cro_size_chart_table_1
+    assign sc_table_2 = settings.cro_size_chart_table_2
 
-    <table class="cro-sm__table">
-      <thead>
-        <tr>
-          <th>Size</th>
-          <th>Waist (in)</th>
-          <th>Hips (in)</th>
-          <th>Weight (lbs)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>S / M</strong></td>
-          <td>24" - 28"</td>
-          <td>34" - 38"</td>
-          <td>100 - 140 lbs</td>
-        </tr>
-        <tr>
-          <td><strong>L / XL</strong></td>
-          <td>29" - 33"</td>
-          <td>39" - 43"</td>
-          <td>145 - 180 lbs</td>
-        </tr>
-        <tr>
-          <td><strong>2XL / 3XL</strong></td>
-          <td>34" - 39"</td>
-          <td>44" - 49"</td>
-          <td>185 - 230 lbs</td>
-        </tr>
-        <tr>
-          <td><strong>4XL / 5XL</strong></td>
-          <td>40" - 46"</td>
-          <td>50" - 56"</td>
-          <td>235 - 280 lbs</td>
-        </tr>
-      </tbody>
-    </table>
+    comment
+      Per-product size chart: a product metafield replaces the store-wide tables for that product.
+        custom.size_chart    (multi-line text) - table 1, same "one row per line, columns separated by |" format
+        custom.size_chart_2  (multi-line text) - optional table 2 (second unit)
+      Create them in Shopify admin > Settings > Custom data > Products. Empty = store-wide tables.
+    endcomment
+    assign sc_product_table_1 = product.metafields.custom.size_chart.value
+    if sc_product_table_1 != blank
+      assign sc_table_1 = sc_product_table_1
+      assign sc_table_2 = product.metafields.custom.size_chart_2.value | default: ''
+    endif
 
-    <div class="cro-sm__footer">
-      <span>🛡️ <strong>100% Free Exchange Guarantee:</strong> If it doesn't fit perfectly, we swap it for FREE.</span>
+    assign sc_muted = settings.cro_size_chart_muted_color | default: 'color-mix(in srgb, var(--cro-sc-text) 70%, transparent)'
+    assign sc_line = settings.cro_size_chart_line_color | default: 'color-mix(in srgb, var(--cro-sc-text) 12%, transparent)'
+    assign sc_head_bg = settings.cro_size_chart_table_header_bg | default: 'color-mix(in srgb, var(--cro-sc-text) 5%, transparent)'
+  -%}
+  {%- if sc_table_1 == nil -%}
+    {%- capture sc_table_1 -%}
+Size | A | B | C
+Small | 10 | 20 | 30
+Medium | 12 | 22 | 32
+Large | 14 | 24 | 34
+    {%- endcapture -%}
+  {%- endif -%}
+  {%- if sc_table_2 == nil -%}
+    {%- capture sc_table_2 -%}
+Size | A | B | C
+Small | 25 | 51 | 76
+Medium | 30 | 56 | 81
+Large | 36 | 61 | 86
+    {%- endcapture -%}
+  {%- endif -%}
+  {%- liquid
+    assign sc_table_1 = sc_table_1 | strip
+    assign sc_table_2 = sc_table_2 | strip
+
+    assign sc_has_toggle = false
+    if sc_table_1 != blank and sc_table_2 != blank
+      assign sc_has_toggle = true
+    endif
+
+    assign sc_active = '1'
+    if settings.cro_size_chart_default_unit == '2' and sc_table_2 != blank
+      assign sc_active = '2'
+    elsif sc_table_1 == blank
+      assign sc_active = '2'
+    endif
+
+    assign sc_text = settings.cro_size_chart_text_color | default: 'var(--color-foreground, #000000)'
+    assign sc_body = settings.cro_size_chart_body_color | default: 'color-mix(in srgb, var(--cro-sc-text) 75%, transparent)'
+    assign sc_accent = settings.cro_size_chart_accent_color | default: 'var(--color-foreground, #000000)'
+    assign sc_accent_soft = 'color-mix(in srgb, var(--cro-sc-accent) 8%, transparent)'
+    assign sc_bg = settings.cro_size_chart_bg_color | default: 'var(--color-background, #ffffff)'
+    assign sc_pill_bg = settings.cro_size_chart_pill_color | default: 'var(--color-foreground, #000000)'
+    assign sc_pill_text = settings.cro_size_chart_pill_text_color | default: 'var(--color-background, #ffffff)'
+    assign sc_note_bg = settings.cro_size_chart_guarantee_bg_color | default: 'color-mix(in srgb, var(--cro-sc-text) 5%, transparent)'
+    assign sc_note_text = settings.cro_size_chart_guarantee_text_color | default: 'var(--color-foreground, #000000)'
+    assign sc_note_icon = settings.cro_size_chart_guarantee_icon_color | default: 'var(--color-foreground, #000000)'
+    assign sc_note_border = 'color-mix(in srgb, var(--cro-sc-note-icon) 25%, transparent)'
+    assign sc_overlay_color = settings.cro_size_chart_overlay_color | default: '#000000'
+    assign sc_overlay_opacity = settings.cro_size_chart_overlay_opacity | default: 65
+    assign sc_overlay_alpha = sc_overlay_opacity | divided_by: 100.0
+    assign sc_overlay = sc_overlay_color | color_modify: 'alpha', sc_overlay_alpha
+    assign sc_radius = settings.cro_size_chart_radius | default: 18
+    assign sc_max_width = settings.cro_size_chart_max_width | default: 520
+
+    assign sc_id_suffix = ''
+    if is_inline
+      assign sc_id_suffix = '-inline'
+    endif
+  -%}
+  {%- capture sc_style -%}
+    --cro-sc-text: {{ sc_text }};
+    --cro-sc-body: {{ sc_body }};
+    --cro-sc-accent: {{ sc_accent }};
+    --cro-sc-accent-soft: {{ sc_accent_soft }};
+    --cro-sc-bg: {{ sc_bg }};
+    --cro-sc-pill-bg: {{ sc_pill_bg }};
+    --cro-sc-pill-text: {{ sc_pill_text }};
+    --cro-sc-note-bg: {{ sc_note_bg }};
+    --cro-sc-note-text: {{ sc_note_text }};
+    --cro-sc-note-icon: {{ sc_note_icon }};
+    --cro-sc-note-border: {{ sc_note_border }};
+    --cro-sc-overlay: {{ sc_overlay }};
+    --cro-sc-radius: {{ sc_radius }}px;
+    --cro-sc-max-width: {{ sc_max_width }}px;
+    --cro-sc-muted: {{ sc_muted }};
+    --cro-sc-line: {{ sc_line }};
+    --cro-sc-head-bg: {{ sc_head_bg }};
+  {%- endcapture -%}
+
+  {%- if sc_table_1 != blank or sc_table_2 != blank -%}
+  <div
+    class="cro-size-chart-trigger{% if is_inline %} cro-size-chart-trigger--inline{% endif %}"
+    data-cro-size-trigger
+    style="--cro-sc-text: {{ sc_text }}; --cro-sc-accent: {{ sc_accent }}; --cro-sc-accent-soft: {{ sc_accent_soft }};"
+  >
+    <button type="button" class="cro-sc__btn" data-cro-size-open aria-haspopup="dialog"{% if sc_trigger_label == blank %} aria-label="{{ sc_title | default: 'Size guide' | escape }}"{% endif %}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0l12.6 12.6z"/>
+        <path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>
+      </svg>
+      {%- if sc_trigger_label != blank -%}
+        <span>{{ sc_trigger_label | escape }}</span>
+      {%- endif -%}
+    </button>
+  </div>
+
+  <!-- Modal Container -->
+  <div
+    id="cro-size-modal{{ sc_id_suffix }}"
+    class="cro-size-modal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    {% if sc_title != blank %}
+      aria-labelledby="cro-size-modal-title{{ sc_id_suffix }}"
+    {% else %}
+      aria-label="{{ sc_trigger_label | default: 'Size guide' | escape }}"
+    {% endif %}
+    data-cro-size-modal
+    style="{{ sc_style | strip }}"
+  >
+    <div class="cro-sm__backdrop" data-cro-size-close></div>
+
+    <div class="cro-sm__content" tabindex="-1" data-cro-size-content>
+      <div class="cro-sm__header">
+        {%- if sc_title != blank -%}
+          <h3 id="cro-size-modal-title{{ sc_id_suffix }}" class="cro-sm__title">{{ sc_title | escape }}</h3>
+        {%- endif -%}
+        <button type="button" class="cro-sm__close" data-cro-size-close aria-label="{{ sc_close_label | escape }}">&times;</button>
+      </div>
+
+      {%- if sc_subtitle != blank -%}
+        <p class="cro-sm__subtitle">{{ sc_subtitle }}</p>
+      {%- endif -%}
+
+      {%- if sc_has_toggle -%}
+        <div class="cro-sm__unit-toggle">
+          <button type="button" class="cro-sm__unit-btn{% if sc_active == '1' %} is-active{% endif %}" data-unit="1" aria-pressed="{% if sc_active == '1' %}true{% else %}false{% endif %}">{{ sc_unit_1_label | escape }}</button>
+          <button type="button" class="cro-sm__unit-btn{% if sc_active == '2' %} is-active{% endif %}" data-unit="2" aria-pressed="{% if sc_active == '2' %}true{% else %}false{% endif %}">{{ sc_unit_2_label | escape }}</button>
+        </div>
+      {%- endif -%}
+
+      {%- assign sc_units = '1,2' | split: ',' -%}
+      {%- for sc_unit in sc_units -%}
+        {%- liquid
+          if sc_unit == '1'
+            assign sc_table = sc_table_1
+            assign sc_caption = sc_unit_1_label
+          else
+            assign sc_table = sc_table_2
+            assign sc_caption = sc_unit_2_label
+          endif
+          assign sc_rows = sc_table | newline_to_br | split: '<br />'
+          assign sc_head_done = false
+        -%}
+        {%- if sc_table != blank -%}
+          <table class="cro-sm__table" data-cro-size-table="{{ sc_unit }}" aria-label="{{ sc_caption | escape }}"{% if sc_unit != sc_active %} hidden{% endif %}>
+            {%- capture sc_head_html -%}{%- endcapture -%}
+            {%- capture sc_body_html -%}
+              {%- for sc_row in sc_rows -%}
+                {%- assign sc_row_clean = sc_row | strip -%}
+                {%- if sc_row_clean == blank -%}{%- continue -%}{%- endif -%}
+                {%- assign sc_cells = sc_row_clean | split: '|' -%}
+                {%- if sc_head_done == false -%}
+                  {%- assign sc_head_done = true -%}
+                  {%- capture sc_head_html -%}
+                    {%- for sc_cell in sc_cells -%}
+                      <th scope="col">{{ sc_cell | strip | escape }}</th>
+                    {%- endfor -%}
+                  {%- endcapture -%}
+                {%- else -%}
+                  <tr>
+                    {%- for sc_cell in sc_cells -%}
+                      {%- if forloop.first -%}
+                        <td><span class="cro-sm__size-pill">{{ sc_cell | strip | escape }}</span></td>
+                      {%- else -%}
+                        <td>{{ sc_cell | strip | escape }}</td>
+                      {%- endif -%}
+                    {%- endfor -%}
+                  </tr>
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endcapture -%}
+            {%- if sc_head_done -%}
+              <thead>
+                <tr>{{ sc_head_html }}</tr>
+              </thead>
+              <tbody>{{ sc_body_html }}</tbody>
+            {%- endif -%}
+          </table>
+        {%- endif -%}
+      {%- endfor -%}
+
+      {%- if sc_guarantee != blank -%}
+        <div class="cro-sm__footer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" focusable="false">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>{{ sc_guarantee }}</span>
+        </div>
+      {%- endif -%}
     </div>
   </div>
-</div>
 
-<style>
-  .cro-size-chart-trigger {
-    margin-block: 0.75rem;
-  }
+  <style>
+    .cro-size-chart-trigger {
+      display: block;
+      margin-block: 0.5rem;
+    }
 
-  .cro-sc__btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: none;
-    border: none;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: #0f172a;
-    text-decoration: underline;
-    cursor: pointer;
-    padding: 0;
-  }
+    .cro-size-chart-trigger--inline {
+      display: inline-flex;
+      margin: 0;
+      margin-left: auto;
+    }
 
-  .cro-sc__btn:hover {
-    color: #38bdf8;
-  }
+    .cro-sc__btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: none;
+      border: none;
+      font-size: 0.775rem;
+      font-weight: 700;
+      color: var(--cro-sc-text);
+      cursor: pointer;
+      padding: 0.2rem 0.4rem;
+      border-radius: 4px;
+      transition: color 0.15s ease, background-color 0.15s ease;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
 
-  .cro-size-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem;
-  }
+    .cro-sc__btn:hover {
+      color: var(--cro-sc-accent);
+      background-color: var(--cro-sc-accent-soft);
+    }
 
-  .cro-sm__backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.7);
-    backdrop-filter: blur(4px);
-  }
+    .cro-sc__btn svg {
+      color: var(--cro-sc-accent);
+    }
 
-  .cro-sm__content {
-    position: relative;
-    z-index: 2;
-    background: #ffffff;
-    border-radius: 16px;
-    padding: 2rem;
-    max-width: 540px;
-    width: 100%;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-  }
+    .cro-size-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
 
-  .cro-sm__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-  }
+    .cro-size-modal[hidden],
+    .cro-size-modal [hidden] {
+      display: none;
+    }
 
-  .cro-sm__title {
-    font-family: 'Hunter', sans-serif;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #0f172a;
-    margin: 0;
-  }
+    .cro-sm__backdrop {
+      position: absolute;
+      inset: 0;
+      background: var(--cro-sc-overlay);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      animation: cro-fade-in 0.2s ease forwards;
+    }
 
-  .cro-sm__close {
-    background: none;
-    border: none;
-    font-size: 1.75rem;
-    cursor: pointer;
-    color: #64748b;
-    line-height: 1;
-  }
+    .cro-sm__content {
+      position: relative;
+      z-index: 2;
+      background: var(--cro-sc-bg);
+      border-radius: var(--cro-sc-radius, 18px);
+      padding: 2rem;
+      max-width: var(--cro-sc-max-width, 520px);
+      width: 100%;
+      max-height: 100%;
+      overflow-y: auto;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--cro-sc-line);
+      animation: cro-scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      outline: none;
+    }
 
-  .cro-sm__subtitle {
-    font-size: 0.85rem;
-    color: #64748b;
-    margin-bottom: 1.25rem;
-    line-height: 1.5;
-  }
+    @keyframes cro-fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
 
-  .cro-sm__table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 1.25rem;
-  }
+    @keyframes cro-scale-in {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
 
-  .cro-sm__table th,
-  .cro-sm__table td {
-    padding: 0.75rem;
-    text-align: center;
-    border-bottom: 1px solid #e2e8f0;
-    font-size: 0.85rem;
-  }
+    @media (prefers-reduced-motion: reduce) {
+      .cro-sm__backdrop,
+      .cro-sm__content {
+        animation: none;
+      }
+    }
 
-  .cro-sm__table th {
-    background: #f8fafc;
-    font-weight: 700;
-    color: #0f172a;
-  }
+    .cro-sm__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+      gap: 1rem;
+    }
 
-  .cro-sm__footer {
-    background: #ecfdf5;
-    padding: 0.85rem;
-    border-radius: 8px;
-    font-size: 0.8125rem;
-    color: #065f46;
-    text-align: center;
-  }
-</style>
+    .cro-sm__title {
+      font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif)) !important;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--cro-sc-text);
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .cro-sm__close {
+      background: none;
+      border: none;
+      font-size: 1.85rem;
+      cursor: pointer;
+      color: var(--cro-sc-muted);
+      line-height: 1;
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: background-color 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .cro-sm__close:hover {
+      background-color: var(--cro-sc-line);
+      color: var(--cro-sc-text);
+    }
+
+    .cro-sm__subtitle {
+      font-size: 0.85rem;
+      color: var(--cro-sc-body);
+      margin-bottom: 1.25rem;
+      line-height: 1.5;
+    }
+
+    .cro-sm__unit-toggle {
+      display: flex;
+      background: var(--cro-sc-line);
+      padding: 3px;
+      border-radius: 8px;
+      margin-bottom: 1.25rem;
+      gap: 3px;
+    }
+
+    .cro-sm__unit-btn {
+      flex: 1;
+      padding: 0.45rem;
+      font-size: 0.775rem;
+      font-weight: 700;
+      border: none;
+      background: none;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--cro-sc-muted);
+      transition: all 0.15s ease;
+    }
+
+    .cro-sm__unit-btn.is-active {
+      background: var(--cro-sc-bg);
+      color: var(--cro-sc-text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .cro-sm__table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 1.25rem;
+    }
+
+    .cro-sm__table th,
+    .cro-sm__table td {
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+      border-bottom: 1px solid var(--cro-sc-line);
+      color: var(--cro-sc-text);
+      font-size: 0.85rem;
+    }
+
+    .cro-sm__table th {
+      background: var(--cro-sc-head-bg);
+      font-weight: 700;
+      color: var(--cro-sc-text);
+      font-size: 0.775rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .cro-sm__table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cro-sm__size-pill {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      background: var(--cro-sc-pill-bg);
+      color: var(--cro-sc-pill-text);
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    .cro-sm__footer {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      background: var(--cro-sc-note-bg);
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      font-size: 0.8125rem;
+      color: var(--cro-sc-note-text);
+      line-height: 1.4;
+      border: 1px solid var(--cro-sc-note-border);
+    }
+
+    .cro-sm__footer svg {
+      color: var(--cro-sc-note-icon);
+      flex-shrink: 0;
+    }
+  </style>
+
+  <script>
+    (function () {
+      // The snippet can be rendered more than once per page (and re-rendered on
+      // variant change), so listeners are delegated and registered only once.
+      if (window.__croSizeChartInit) return;
+      window.__croSizeChartInit = true;
+
+      const MODAL = '[data-cro-size-modal]';
+      let lastTrigger = null;
+
+      const openModal = (trigger) => {
+        const wrap = trigger ? trigger.closest('[data-cro-size-trigger]') : null;
+        let modal = wrap ? wrap.nextElementSibling : null;
+        if (!modal || !modal.matches(MODAL)) modal = document.querySelector(MODAL);
+        if (!modal) return;
+        lastTrigger = trigger || null;
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        const content = modal.querySelector('[data-cro-size-content]');
+        if (content) content.focus({ preventScroll: true });
+      };
+
+      const closeModal = (modal) => {
+        if (!modal || modal.hidden) return;
+        modal.hidden = true;
+        document.body.style.overflow = '';
+        if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus({ preventScroll: true });
+        lastTrigger = null;
+      };
+
+      const switchUnit = (modal, unit) => {
+        modal.querySelectorAll('.cro-sm__unit-btn').forEach((btn) => {
+          const active = btn.dataset.unit === unit;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        modal.querySelectorAll('[data-cro-size-table]').forEach((table) => {
+          table.hidden = table.dataset.croSizeTable !== unit;
+        });
+      };
+
+      document.addEventListener('click', (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+
+        const trigger = target.closest('[data-cro-size-open]');
+        if (trigger) {
+          e.preventDefault();
+          return openModal(trigger);
+        }
+
+        const modal = target.closest(MODAL);
+        if (!modal) return;
+        if (target.closest('[data-cro-size-close]')) return closeModal(modal);
+        const unitBtn = target.closest('.cro-sm__unit-btn');
+        if (unitBtn) switchUnit(modal, unitBtn.dataset.unit);
+      });
+
+      // Keyboard accessibility: ESC key closes modal
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll(MODAL + ':not([hidden])').forEach(closeModal);
+      });
+
+      // Backwards compatible global helpers
+      window.openCroSizeModal = () => openModal(null);
+      window.closeCroSizeModal = () => document.querySelectorAll(MODAL).forEach(closeModal);
+    })();
+  </script>
+  {%- endif -%}
+{%- endif -%}

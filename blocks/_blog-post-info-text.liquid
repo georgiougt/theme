@@ -27,6 +27,7 @@
         --color-details: {{ block_settings.text_color }};
       {% endif %}
     "
+    {{ block.shopify_attributes }}
   >
     {%- if block_settings.show_date -%}
       <span>{{- display_date | time_tag: format: 'date' -}}</span>

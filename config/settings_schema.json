@@ -92,6 +92,10 @@
         "content": "t:content.fonts"
       },
       {
+        "type": "paragraph",
+        "content": "Headings use the brand font from Theme settings > CRO: Header, fonts & SEO > Brand font while it is switched on. Turn it off there, or choose your own brand font there, for the heading, subheading and accent fonts below to apply to headings."
+      },
+      {
         "type": "font_picker",
         "id": "type_body_font",
         "default": "work_sans_n4",
@@ -2118,7 +2122,7 @@
     ]
   },
   {
-    "name": "CRO: Conversion Studio",
+    "name": "CRO: Cart",
     "settings": [
       {
         "type": "header",
@@ -2128,59 +2132,411 @@
         "type": "checkbox",
         "id": "free_shipping_enable",
         "label": "Enable Free Shipping Bar in Cart Drawer",
-        "default": true
+        "default": false,
+        "info": "Only turn on if your store offers free shipping above the amount below. Create the matching shipping rate in Shopify admin > Settings > Shipping and delivery."
       },
       {
         "type": "number",
         "id": "free_shipping_threshold",
         "label": "Free shipping goal threshold (in store currency)",
-        "default": 50
+        "default": 50,
+        "info": "Enter the amount in your store currency, e.g. 50. For shoppers paying in another currency (Shopify Markets) it is converted automatically.",
+        "visible_if": "{{ settings.free_shipping_enable }}"
       },
       {
         "type": "text",
         "id": "free_shipping_message_initial",
         "label": "Progress message (Use [amount] token)",
-        "default": "Add [amount] more to unlock FREE Shipping!"
+        "default": "Add [amount] more for free shipping",
+        "visible_if": "{{ settings.free_shipping_enable }}"
       },
       {
         "type": "text",
         "id": "free_shipping_message_success",
         "label": "Goal unlocked message",
-        "default": "🎉 Congratulations! You have unlocked FREE Shipping!"
+        "default": "Your order qualifies for free shipping",
+        "visible_if": "{{ settings.free_shipping_enable }}"
       },
       {
         "type": "color",
         "id": "free_shipping_bar_color",
         "label": "Progress Bar Accent Color",
-        "default": "#10b981"
+        "default": "{{ settings.color_palette.foreground }}",
+        "info": "Uses the text color of your theme palette by default.",
+        "visible_if": "{{ settings.free_shipping_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_free_shipping_bar_height",
+        "label": "Progress bar thickness",
+        "min": 4,
+        "max": 20,
+        "step": 1,
+        "unit": "px",
+        "default": 8,
+        "visible_if": "{{ settings.free_shipping_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_free_shipping_track_color",
+        "label": "Progress bar track color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.free_shipping_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_free_shipping_bg_color",
+        "label": "Bar background color",
+        "info": "Leave empty to use the theme colors.",
+        "visible_if": "{{ settings.free_shipping_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_free_shipping_text_color",
+        "label": "Message text color",
+        "info": "Leave empty to use the theme colors.",
+        "visible_if": "{{ settings.free_shipping_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_free_shipping_show_cart_page",
+        "label": "Also show on the cart page",
+        "default": false,
+        "info": "The bar always shows in the cart drawer. Turn on to show it above the items on the cart page too.",
+        "visible_if": "{{ settings.free_shipping_enable }}"
       },
       {
         "type": "header",
-        "content": "Sticky Add to Cart Bar"
+        "content": "Cart Reservation Timer"
       },
       {
         "type": "checkbox",
-        "id": "sticky_atc_enable",
-        "label": "Enable Sticky ATC on Desktop",
-        "default": true
+        "id": "cro_cart_timer_enable",
+        "label": "Show reservation timer in cart drawer",
+        "default": false,
+        "info": "Shopify does not hold stock for items in the cart. Only turn on if you really reserve carts: an untrue countdown may breach consumer-protection rules."
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_timer_text",
+        "label": "Timer message",
+        "default": "Your cart is reserved for [timer] minutes",
+        "info": "Use [timer] where the countdown should appear.",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_cart_timer_minutes",
+        "label": "Countdown length",
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "unit": "min",
+        "default": 10,
+        "info": "The countdown starts one second below this value (10 min shows 09:59) and restarts once it has ended.",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_timer_expired_text",
+        "label": "Message when the timer ends",
+        "info": "Optional. Leave empty to keep the message and show 00:00.",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
       },
       {
         "type": "checkbox",
-        "id": "sticky_atc_enable_mobile",
-        "label": "Enable Sticky ATC on Mobile",
-        "default": true
+        "id": "cro_cart_timer_show_icon",
+        "label": "Show clock icon",
+        "default": true,
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_timer_bg_color",
+        "label": "Timer background color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_timer_border_color",
+        "label": "Timer border color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_timer_text_color",
+        "label": "Timer text color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_timer_accent_color",
+        "label": "Countdown and icon color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
       },
       {
         "type": "checkbox",
-        "id": "sticky_atc_show_quantity",
-        "label": "Show Quantity Selector in Sticky Bar",
-        "default": true
+        "id": "cro_cart_timer_show_cart_page",
+        "label": "Also show on the cart page",
+        "default": false,
+        "info": "The timer always shows in the cart drawer.",
+        "visible_if": "{{ settings.cro_cart_timer_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Cart upsells"
       },
       {
         "type": "checkbox",
-        "id": "sticky_atc_show_variants",
-        "label": "Show Variant Dropdown in Sticky Bar",
+        "id": "cro_cart_upsells_enable",
+        "label": "Show product upsells in cart drawer",
         "default": true
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_upsells_heading",
+        "label": "Upsell heading",
+        "default": "You may also like",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "collection",
+        "id": "cro_cart_upsells_collection",
+        "label": "Upsell products collection",
+        "info": "Products are offered in collection order; products already in the cart and sold-out products are skipped. Leave empty to use all products."
+      },
+      {
+        "type": "range",
+        "id": "cro_cart_upsells_limit",
+        "label": "Number of upsell products",
+        "min": 1,
+        "max": 6,
+        "step": 1,
+        "default": 2,
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_upsells_show_image",
+        "label": "Show product image",
+        "default": true,
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_upsells_show_price",
+        "label": "Show product price",
+        "default": true,
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_upsells_link_product",
+        "label": "Link product title to the product page",
+        "default": false,
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_upsells_button_label",
+        "label": "Add button text",
+        "default": "Add",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_upsells_adding_label",
+        "label": "Button text while adding",
+        "default": "Adding...",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_upsells_added_label",
+        "label": "Button text after adding",
+        "default": "Added",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_upsells_show_cart_page",
+        "label": "Also show on the cart page",
+        "default": false,
+        "info": "Upsells always show in the cart drawer. Turn on to show them below the items on the cart page too.",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_upsells_bg_color",
+        "label": "Upsell area background",
+        "info": "Leave empty to use the theme colors.",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_upsells_card_bg_color",
+        "label": "Upsell card background",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_upsells_text_color",
+        "label": "Upsell text color",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_upsells_button_bg_color",
+        "label": "Upsell button background",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_upsells_button_text_color",
+        "label": "Upsell button text color",
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_cart_upsells_radius",
+        "label": "Upsell card corner radius",
+        "min": 0,
+        "max": 24,
+        "step": 1,
+        "unit": "px",
+        "default": 6,
+        "visible_if": "{{ settings.cro_cart_upsells_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Cart savings banner"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_savings_enable",
+        "label": "Show total savings banner in cart",
+        "default": true,
+        "info": "Appears above the checkout button when the cart contains discounted items."
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_savings_text",
+        "label": "Savings banner text",
+        "default": "You are saving [amount] on this order",
+        "info": "Use [amount] where the saved amount should appear.",
+        "visible_if": "{{ settings.cro_cart_savings_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_savings_bg_color",
+        "label": "Savings banner background",
+        "default": "#ecfdf5",
+        "visible_if": "{{ settings.cro_cart_savings_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_savings_border_color",
+        "label": "Savings banner border",
+        "default": "#6ee7b7",
+        "visible_if": "{{ settings.cro_cart_savings_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_savings_text_color",
+        "label": "Savings banner text color",
+        "default": "#065f46",
+        "visible_if": "{{ settings.cro_cart_savings_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_cart_savings_radius",
+        "label": "Savings banner corner radius",
+        "min": 0,
+        "max": 40,
+        "step": 1,
+        "unit": "px",
+        "default": 8,
+        "visible_if": "{{ settings.cro_cart_savings_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Cart terms checkbox"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_terms_enable",
+        "label": "Show terms checkbox in cart",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_terms_checked",
+        "label": "Checkbox ticked by default",
+        "default": false,
+        "info": "In many countries a consent box may not be ticked in advance.",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_cart_terms_required",
+        "label": "Customers must tick the box to check out",
+        "default": false,
+        "info": "On: the checkout button asks the customer to tick the box first, and express checkout buttons stay dimmed until it is ticked.",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_terms_text",
+        "label": "Terms sentence",
+        "default": "I agree to the [link1] and [link2].",
+        "info": "Use [link1] and [link2] where the two links should appear.",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_terms_link_1_label",
+        "label": "Link 1 text",
+        "default": "Terms of service",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "url",
+        "id": "cro_cart_terms_link_1_url",
+        "label": "Link 1 page",
+        "info": "Leave empty to use the store's Terms of service policy.",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_cart_terms_link_2_label",
+        "label": "Link 2 text",
+        "default": "Refund policy",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "url",
+        "id": "cro_cart_terms_link_2_url",
+        "label": "Link 2 page",
+        "info": "Leave empty to use the store's Refund policy.",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_terms_text_color",
+        "label": "Terms text color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_cart_terms_accent_color",
+        "label": "Terms checkbox and link color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_cart_terms_enable }}"
       },
       {
         "type": "header",
@@ -2190,71 +2546,3140 @@
         "type": "checkbox",
         "id": "trust_badges_enable",
         "label": "Enable Trust Badges Section",
-        "default": true
+        "default": true,
+        "info": "Main switch. Use the two options below to hide the badges on product pages or in the cart drawer only."
       },
       {
         "type": "text",
         "id": "trust_badge_1_text",
         "label": "Trust Badge 1 Text",
-        "default": "Free & Fast Shipping"
+        "default": "Secure checkout",
+        "info": "Only add claims your store can keep. Leave a badge text blank to hide that badge.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
       },
       {
         "type": "text",
         "id": "trust_badge_2_text",
         "label": "Trust Badge 2 Text",
-        "default": "30-Day Money-Back Guarantee"
+        "info": "Optional. Leave empty to hide.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
       },
       {
         "type": "text",
         "id": "trust_badge_3_text",
         "label": "Trust Badge 3 Text",
-        "default": "100% Encrypted Checkout"
+        "info": "Optional. Leave empty to hide.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
       },
       {
         "type": "text",
         "id": "trust_badge_4_text",
         "label": "Trust Badge 4 Text",
-        "default": "24/7 Dedicated Support"
+        "info": "Optional. Leave empty to hide.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "trust_badge_5_text",
+        "label": "Trust Badge 5 Text",
+        "info": "Optional. Leave empty to hide.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "trust_badge_6_text",
+        "label": "Trust Badge 6 Text",
+        "info": "Optional. Leave empty to hide.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
       },
       {
         "type": "checkbox",
         "id": "show_payment_icons",
-        "label": "Show Payment Provider Icons in Cart Drawer",
-        "default": true
+        "label": "Show payment icons under trust badges",
+        "default": true,
+        "info": "Shown on product pages and in the cart drawer.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
       },
       {
-        "type": "header",
-        "content": "Urgency & Social Proof"
+        "type": "text",
+        "id": "cro_trust_payments_label",
+        "label": "Payment icons heading",
+        "default": "Payment methods",
+        "info": "Shown above the payment icons. Leave blank to hide the heading.",
+        "visible_if": "{{ settings.show_payment_icons }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_trust_payment_types",
+        "label": "Payment icons to show",
+        "info": "Leave blank to automatically show the payment methods enabled in your store. To choose them yourself, enter comma-separated Shopify payment names (for example visa, master, american_express, paypal, apple_pay, google_pay, shopify_pay), shown in this order.",
+        "visible_if": "{{ settings.show_payment_icons }}"
       },
       {
         "type": "checkbox",
-        "id": "urgency_stock_enable",
-        "label": "Enable Low Stock Urgency Badge",
+        "id": "cro_trust_show_pdp",
+        "label": "Show trust badges on product pages",
+        "default": true,
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_trust_show_drawer",
+        "label": "Show trust badges in the cart drawer",
+        "default": true,
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_trust_show_cart_page",
+        "label": "Show on the cart page",
+        "default": false,
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_trust_columns",
+        "label": "Trust badge columns",
+        "min": 1,
+        "max": 4,
+        "step": 1,
+        "default": 1,
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_trust_badge_1_icon",
+        "label": "Trust Badge 1 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "lock",
+            "label": "Padlock"
+          },
+          {
+            "value": "chat",
+            "label": "Chat bubble"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "lock",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_trust_badge_2_icon",
+        "label": "Trust Badge 2 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "lock",
+            "label": "Padlock"
+          },
+          {
+            "value": "chat",
+            "label": "Chat bubble"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "shield",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_trust_badge_3_icon",
+        "label": "Trust Badge 3 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "lock",
+            "label": "Padlock"
+          },
+          {
+            "value": "chat",
+            "label": "Chat bubble"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "truck",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_trust_badge_4_icon",
+        "label": "Trust Badge 4 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "lock",
+            "label": "Padlock"
+          },
+          {
+            "value": "chat",
+            "label": "Chat bubble"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "chat",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_trust_badge_5_icon",
+        "label": "Trust Badge 5 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "lock",
+            "label": "Padlock"
+          },
+          {
+            "value": "chat",
+            "label": "Chat bubble"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "return",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_trust_badge_6_icon",
+        "label": "Trust Badge 6 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "lock",
+            "label": "Padlock"
+          },
+          {
+            "value": "chat",
+            "label": "Chat bubble"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "check",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Custom icons: upload your own image (square PNG or SVG) to replace the built-in icon of a badge."
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_trust_badge_1_image",
+        "label": "Trust Badge 1 custom icon",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_trust_badge_2_image",
+        "label": "Trust Badge 2 custom icon",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_trust_badge_3_image",
+        "label": "Trust Badge 3 custom icon",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_trust_badge_4_image",
+        "label": "Trust Badge 4 custom icon",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_trust_badge_5_image",
+        "label": "Trust Badge 5 custom icon",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_trust_badge_6_image",
+        "label": "Trust Badge 6 custom icon",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_trust_icon_size",
+        "label": "Icon size",
+        "min": 12,
+        "max": 40,
+        "step": 2,
+        "unit": "px",
+        "default": 16,
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_trust_icon_color",
+        "label": "Icon color",
+        "info": "Leave empty to use the theme text color. Does not recolor uploaded images.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_trust_text_color",
+        "label": "Text color",
+        "info": "Leave empty to use the theme text color.",
+        "visible_if": "{{ settings.trust_badges_enable }}"
+      }
+    ]
+  },
+  {
+    "name": "CRO: Product page",
+    "settings": [
+      {
+        "type": "header",
+        "content": "Sticky Add to Cart Bar"
+      },
+      {
+        "type": "checkbox",
+        "id": "sticky_atc_enable",
+        "label": "Enable sticky add to cart bar",
         "default": true
       },
       {
-        "type": "number",
-        "id": "urgency_stock_threshold",
-        "label": "Low Stock Threshold Count",
-        "default": 10
+        "type": "checkbox",
+        "id": "sticky_atc_enable_mobile",
+        "label": "Also show on mobile",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_enable_desktop",
+        "label": "Show on desktop",
+        "default": true,
+        "info": "Turn off for a mobile-only bar.",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_sticky_atc_trigger",
+        "label": "When to show",
+        "options": [
+          {
+            "value": "after_buy",
+            "label": "After scrolling past the buy button"
+          },
+          {
+            "value": "always",
+            "label": "Always"
+          }
+        ],
+        "default": "after_buy",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "sticky_atc_show_quantity",
+        "label": "Show Quantity Selector in Sticky Bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "sticky_atc_show_variants",
+        "label": "Show Variant Dropdown in Sticky Bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_show_image",
+        "label": "Show product image in sticky bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_show_title",
+        "label": "Show product title in sticky bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_show_price",
+        "label": "Show price in sticky bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_show_compare_price",
+        "label": "Show compare-at (crossed out) price",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable and settings.cro_sticky_atc_show_price }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_sticky_atc_button_label",
+        "label": "Sticky bar button text",
+        "default": "Add to cart",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_sticky_atc_sold_out_label",
+        "label": "Sold out text",
+        "default": "Sold out",
+        "info": "Shown on the button and next to unavailable variants.",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_sticky_atc_variant_label",
+        "label": "Variant dropdown label (screen readers)",
+        "default": "Select variant",
+        "visible_if": "{{ settings.sticky_atc_enable and settings.sticky_atc_show_variants }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_bg_color",
+        "label": "Sticky bar background color",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_sticky_atc_bg_opacity",
+        "label": "Sticky bar background opacity",
+        "min": 50,
+        "max": 100,
+        "step": 5,
+        "unit": "%",
+        "default": 95,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_blur",
+        "label": "Blur the page behind the sticky bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_sticky_atc_shadow",
+        "label": "Show shadow above the bar",
+        "default": true,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_text_color",
+        "label": "Sticky bar text color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_compare_color",
+        "label": "Compare-at price color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_field_bg_color",
+        "label": "Dropdown and quantity background color",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_border_color",
+        "label": "Dropdown and quantity border color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_button_bg_color",
+        "label": "Button color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_button_hover_color",
+        "label": "Button hover color",
+        "info": "Leave empty to use a slightly softer shade of the button color.",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_sticky_atc_button_text_color",
+        "label": "Button text color",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_sticky_atc_radius",
+        "label": "Corner radius (button, fields, image)",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "unit": "px",
+        "default": 6,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_sticky_atc_max_width",
+        "label": "Sticky bar content max width",
+        "min": 800,
+        "max": 1600,
+        "step": 50,
+        "unit": "px",
+        "default": 1200,
+        "visible_if": "{{ settings.sticky_atc_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Urgency badges: live viewers"
       },
       {
         "type": "checkbox",
         "id": "urgency_viewers_enable",
-        "label": "Enable Live Viewers Count Simulation",
-        "default": true
+        "label": "Show simulated live viewers count",
+        "default": false,
+        "info": "The number is simulated: it changes at random between the minimum and maximum and is not based on real visitors. Showing invented numbers may breach consumer-protection rules in your country."
       },
       {
         "type": "number",
         "id": "urgency_viewers_min",
         "label": "Minimum Viewers Count",
-        "default": 14
+        "default": 14,
+        "visible_if": "{{ settings.urgency_viewers_enable }}"
       },
       {
         "type": "number",
         "id": "urgency_viewers_max",
         "label": "Maximum Viewers Count",
-        "default": 42
+        "default": 42,
+        "visible_if": "{{ settings.urgency_viewers_enable }}"
+      },
+      {
+        "type": "number",
+        "id": "cro_urgency_viewers_initial",
+        "label": "Starting viewer count",
+        "default": 24,
+        "info": "Number shown when the page loads. Keep it between the minimum and maximum.",
+        "visible_if": "{{ settings.urgency_viewers_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_urgency_viewers_text",
+        "label": "Live viewers message",
+        "default": "<strong>[count]</strong> people are viewing this item right now",
+        "info": "[count] is replaced by the simulated number. Leave blank to hide.",
+        "visible_if": "{{ settings.urgency_viewers_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_urgency_viewers_interval",
+        "label": "Viewer count refresh speed",
+        "min": 3,
+        "max": 30,
+        "step": 1,
+        "unit": "s",
+        "default": 9,
+        "info": "How often the number changes.",
+        "visible_if": "{{ settings.urgency_viewers_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Urgency badges: low stock"
+      },
+      {
+        "type": "checkbox",
+        "id": "urgency_stock_enable",
+        "label": "Enable Low Stock Urgency Badge",
+        "default": false,
+        "info": "Uses only the real stock of the selected variant. Nothing is shown when inventory is not tracked."
+      },
+      {
+        "type": "number",
+        "id": "urgency_stock_threshold",
+        "label": "Low Stock Threshold Count",
+        "default": 10,
+        "info": "The message is shown when the real stock is at or below this number.",
+        "visible_if": "{{ settings.urgency_stock_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_urgency_stock_text",
+        "label": "Low stock message",
+        "default": "Only <strong>[stock] left in stock</strong>",
+        "info": "[stock] is replaced by the number of units. Bold text uses the highlight color. Leave blank to hide.",
+        "visible_if": "{{ settings.urgency_stock_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_urgency_stock_fallback",
+        "label": "Stock number when real stock is unknown (not used)",
+        "min": 0,
+        "max": 20,
+        "step": 1,
+        "default": 0,
+        "info": "No longer used. The message only ever shows the real, tracked stock of a product. Keep at 0.",
+        "visible_if": "{{ settings.urgency_stock_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_urgency_stock_bar_enable",
+        "label": "Show stock level bar",
+        "default": false,
+        "info": "Decorative. The bar has a fixed length and does not measure your stock.",
+        "visible_if": "{{ settings.urgency_stock_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_urgency_stock_bar_fill",
+        "label": "Stock level bar fill",
+        "min": 5,
+        "max": 100,
+        "step": 5,
+        "unit": "%",
+        "default": 25,
+        "visible_if": "{{ settings.urgency_stock_enable and settings.cro_urgency_stock_bar_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Urgency badges: delivery countdown"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_urgency_delivery_enable",
+        "label": "Show delivery countdown badge",
+        "default": false,
+        "info": "Only turn on after setting the cutoff hour and delivery time below to what your store can really keep."
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_urgency_delivery_text",
+        "label": "Delivery message",
+        "default": "Order within <strong>[timer]</strong> for estimated delivery by <strong>[date]</strong>",
+        "info": "[timer] is the countdown to the daily cutoff, [date] is the estimated delivery date.",
+        "visible_if": "{{ settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_urgency_timer_format",
+        "label": "Countdown format",
+        "default": "[hours] hrs [minutes] mins",
+        "info": "Use [hours] and [minutes].",
+        "visible_if": "{{ settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_urgency_delivery_cutoff_hour",
+        "label": "Daily order cutoff hour",
+        "min": 0,
+        "max": 23,
+        "step": 1,
+        "default": 18,
+        "info": "24-hour clock in the shopper’s local time. 18 = 6:00 PM.",
+        "visible_if": "{{ settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_urgency_delivery_days",
+        "label": "Delivery time",
+        "min": 1,
+        "max": 30,
+        "step": 1,
+        "unit": "d",
+        "default": 3,
+        "info": "Days added to today to get the estimated delivery date. Can be overridden per product template in the Product details block under \"Content for this product template\".",
+        "visible_if": "{{ settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Urgency badges: style"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_bg_color",
+        "label": "Badge background",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.urgency_viewers_enable or settings.urgency_stock_enable or settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_text_color",
+        "label": "Badge text",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.urgency_viewers_enable or settings.urgency_stock_enable or settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_border_color",
+        "label": "Badge border color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "info": "Shown as a soft, semi-transparent line.",
+        "visible_if": "{{ settings.urgency_viewers_enable or settings.urgency_stock_enable or settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_urgency_radius",
+        "label": "Badge corner radius",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "unit": "px",
+        "default": 10,
+        "visible_if": "{{ settings.urgency_viewers_enable or settings.urgency_stock_enable or settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_live_color",
+        "label": "Live viewers dot",
+        "default": "#10b981",
+        "visible_if": "{{ settings.urgency_viewers_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_stock_icon_color",
+        "label": "Low stock icon",
+        "default": "#d97706",
+        "visible_if": "{{ settings.urgency_stock_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_stock_highlight_color",
+        "label": "Low stock highlighted text",
+        "default": "#dc2626",
+        "visible_if": "{{ settings.urgency_stock_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_stock_bar_start_color",
+        "label": "Stock bar gradient start",
+        "default": "#f59e0b",
+        "visible_if": "{{ settings.urgency_stock_enable and settings.cro_urgency_stock_bar_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_stock_bar_end_color",
+        "label": "Stock bar gradient end",
+        "default": "#ef4444",
+        "visible_if": "{{ settings.urgency_stock_enable and settings.cro_urgency_stock_bar_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_stock_bar_track_color",
+        "label": "Stock bar track color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.urgency_stock_enable and settings.cro_urgency_stock_bar_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_urgency_delivery_icon_color",
+        "label": "Delivery icon",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_urgency_delivery_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Review avatars (product page)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_reviews_enable",
+        "label": "Show review avatars under the product title",
+        "default": false,
+        "info": "Only show ratings, numbers and photos that come from real customers."
+      },
+      {
+        "type": "range",
+        "id": "cro_reviews_avatar_count",
+        "label": "Number of customer photos",
+        "min": 0,
+        "max": 4,
+        "step": 1,
+        "default": 4,
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_reviews_avatar_1",
+        "label": "Customer photo 1",
+        "info": "Square images work best. Empty slots are hidden unless placeholder pictures are turned on below.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_reviews_avatar_2",
+        "label": "Customer photo 2",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_reviews_avatar_3",
+        "label": "Customer photo 3",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_reviews_avatar_4",
+        "label": "Customer photo 4",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_reviews_show_demo_avatars",
+        "label": "Show placeholder pictures for empty photo slots",
+        "default": false,
+        "info": "Useful while setting up the store. Turn off before launch so that only photos you uploaded are shown.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_reviews_star_count",
+        "label": "Number of stars",
+        "min": 0,
+        "max": 5,
+        "step": 1,
+        "default": 0,
+        "info": "Used when a product has no real review rating. Set to 0 to show no stars.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_reviews_stars_label",
+        "label": "Star rating label (screen readers)",
+        "default": "Rated [count] out of 5 stars",
+        "info": "Read aloud instead of the star icons. [count] is the number of stars.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_reviews_rating_text",
+        "label": "Rating text",
+        "info": "Example: 4.5 / 5. Leave blank to hide. Only use a rating you can back up with real reviews.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_reviews_text",
+        "label": "Review summary",
+        "info": "Leave blank to hide. Only use figures you can back up with real reviews.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_reviews_use_product_rating",
+        "label": "Use the product's real review rating",
+        "default": true,
+        "info": "On: products with reviews from a Shopify-compatible review app show their own rating, stars and review count instead of the two texts above. Products without reviews use the texts above, if filled in.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_reviews_product_text",
+        "label": "Text next to the real rating",
+        "default": "Based on [count] reviews",
+        "info": "[count] is replaced by the product's number of reviews.",
+        "visible_if": "{{ settings.cro_reviews_enable and settings.cro_reviews_use_product_rating }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_reviews_star_color",
+        "label": "Star color",
+        "default": "#f59e0b",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_reviews_bg_color",
+        "label": "Background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_reviews_border_color",
+        "label": "Border",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_reviews_avatar_border_color",
+        "label": "Avatar ring color",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_reviews_rating_color",
+        "label": "Rating text color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_reviews_text_color",
+        "label": "Summary text color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_reviews_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Delivery timeline (product page)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_checkpoints_enable",
+        "label": "Show delivery timeline on product pages",
+        "default": false,
+        "info": "Only turn on after setting the delivery time below to what your store can really keep."
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_icon",
+        "label": "Heading icon (emoji)",
+        "info": "Optional. Leave blank to hide.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_title",
+        "label": "Heading",
+        "default": "Delivery timeline",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_1_label",
+        "label": "Step 1 label",
+        "default": "Order placed",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_1_text",
+        "label": "Step 1 text",
+        "default": "Today",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_2_label",
+        "label": "Step 2 label",
+        "default": "Order processed",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_2_text",
+        "label": "Step 2 text",
+        "info": "Optional. Example: your usual handling time.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_2_icon",
+        "label": "Step 2 icon or emoji",
+        "info": "Only shown while step 2 is still upcoming (current step set to 1).",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_3_label",
+        "label": "Step 3 label",
+        "default": "Estimated delivery",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_checkpoints_step_3_icon",
+        "label": "Step 3 icon (emoji)",
+        "info": "Optional. Leave blank for no icon.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_checkpoints_delivery_days",
+        "label": "Estimated delivery time",
+        "min": 1,
+        "max": 30,
+        "step": 1,
+        "unit": "d",
+        "default": 3,
+        "info": "Days added to today to get the date shown under step 3.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_checkpoints_active_step",
+        "label": "Current step",
+        "options": [
+          {
+            "value": "1",
+            "label": "Step 1"
+          },
+          {
+            "value": "2",
+            "label": "Step 2"
+          },
+          {
+            "value": "3",
+            "label": "Step 3"
+          }
+        ],
+        "default": "2",
+        "info": "The pulsing step. Earlier steps show a check mark, later steps are shown as upcoming.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_bg_color",
+        "label": "Background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_border_color",
+        "label": "Border and connecting line",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_text_color",
+        "label": "Heading and label text",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_done_color",
+        "label": "Completed step",
+        "default": "#047857",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_active_color",
+        "label": "Current step",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_done_icon_color",
+        "label": "Completed step check mark color",
+        "default": "#ffffff",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_node_bg_color",
+        "label": "Upcoming step background",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_node_border_color",
+        "label": "Upcoming step border",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_checkpoints_muted_color",
+        "label": "Date and upcoming icon color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_checkpoints_radius",
+        "label": "Corner radius",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "unit": "px",
+        "default": 10,
+        "visible_if": "{{ settings.cro_checkpoints_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Product benefits (product page)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_benefits_enable",
+        "label": "Show benefit bullets on product pages",
+        "default": false,
+        "info": "Replace the example texts below with your own before turning this on."
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_benefits_bullet_1",
+        "label": "Benefit 1",
+        "default": "Add your first product benefit here",
+        "info": "Leave blank to hide.",
+        "visible_if": "{{ settings.cro_benefits_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_benefits_bullet_2",
+        "label": "Benefit 2",
+        "default": "Add your second product benefit here",
+        "visible_if": "{{ settings.cro_benefits_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_benefits_bullet_3",
+        "label": "Benefit 3",
+        "default": "Add your third product benefit here",
+        "visible_if": "{{ settings.cro_benefits_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Product info accordions (product page)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_benefits_accordions_enable",
+        "label": "Show info accordions on product pages",
+        "default": false,
+        "info": "Replace the example texts below with your own before turning this on."
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_benefits_accordion_open_first",
+        "label": "Open the first accordion by default",
+        "default": true,
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_benefits_accordion_1_title",
+        "label": "Accordion 1 title",
+        "default": "Shipping",
+        "info": "An accordion is hidden when its title or text is blank.",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "richtext",
+        "id": "cro_benefits_accordion_1_content",
+        "label": "Accordion 1 text",
+        "default": "<p>Use this text to describe your shipping options, costs and delivery times.</p>",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_benefits_accordion_1_icon",
+        "label": "Accordion 1 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "info",
+            "label": "Info"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "truck",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_benefits_accordion_2_title",
+        "label": "Accordion 2 title",
+        "default": "Returns",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "richtext",
+        "id": "cro_benefits_accordion_2_content",
+        "label": "Accordion 2 text",
+        "default": "<p>Use this text to explain how customers can return or exchange an item.</p>",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_benefits_accordion_2_icon",
+        "label": "Accordion 2 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "info",
+            "label": "Info"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "return",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_benefits_accordion_3_title",
+        "label": "Accordion 3 title",
+        "default": "Product details",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "richtext",
+        "id": "cro_benefits_accordion_3_content",
+        "label": "Accordion 3 text",
+        "default": "<p>Use this text to share materials, ingredients, dimensions or care instructions.</p>",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_benefits_accordion_3_icon",
+        "label": "Accordion 3 icon",
+        "options": [
+          {
+            "value": "truck",
+            "label": "Delivery truck"
+          },
+          {
+            "value": "shield",
+            "label": "Shield"
+          },
+          {
+            "value": "info",
+            "label": "Info"
+          },
+          {
+            "value": "return",
+            "label": "Return arrow"
+          },
+          {
+            "value": "check",
+            "label": "Check mark"
+          },
+          {
+            "value": "none",
+            "label": "No icon"
+          }
+        ],
+        "default": "info",
+        "visible_if": "{{ settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Product benefits & accordions: style"
+      },
+      {
+        "type": "color",
+        "id": "cro_benefits_accent_color",
+        "label": "Benefit bullets accent color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_benefits_enable or settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_benefits_icon_color",
+        "label": "Accordion icon color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_benefits_enable or settings.cro_benefits_accordions_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_benefits_radius",
+        "label": "Corner radius",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "unit": "px",
+        "default": 8,
+        "visible_if": "{{ settings.cro_benefits_enable or settings.cro_benefits_accordions_enable }}"
+      }
+    ]
+  },
+  {
+    "name": "CRO: Offers & size chart",
+    "settings": [
+      {
+        "type": "header",
+        "content": "Quantity breaks (product page)"
+      },
+      {
+        "type": "paragraph",
+        "content": "The prices shown here are display only. Create matching automatic discounts in Shopify admin > Discounts so the savings are applied at checkout."
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_qb_enable",
+        "label": "Show quantity breaks on product pages",
+        "default": false,
+        "info": "Set your own discounts below first, and create the matching automatic discounts in Shopify admin."
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_title",
+        "label": "Heading",
+        "default": "Choose your quantity",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_subtitle",
+        "label": "Subheading",
+        "info": "Leave blank to hide.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_qb_default_tier",
+        "label": "Pre-selected option",
+        "info": "Also sets the starting quantity of the add-to-cart form.",
+        "options": [
+          {
+            "value": "1",
+            "label": "Option 1"
+          },
+          {
+            "value": "2",
+            "label": "Option 2"
+          },
+          {
+            "value": "3",
+            "label": "Option 3"
+          },
+          {
+            "value": "4",
+            "label": "Option 4"
+          }
+        ],
+        "default": "1",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_price_suffix",
+        "label": "Per-item price suffix",
+        "default": "/ea",
+        "info": "Shown after the price when the option is for more than 1 item.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Quantity breaks: option 1"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_qb_tier_1_enable",
+        "label": "Show option 1",
+        "default": true,
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_1_quantity",
+        "label": "Quantity",
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "default": 1,
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_1_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_1_discount",
+        "label": "Discount",
+        "min": 0,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "default": 0,
+        "info": "Used to calculate the displayed price per item. Only enter a discount that customers really get at checkout.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_1_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_1_title",
+        "label": "Title",
+        "default": "Buy 1",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_1_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_1_subtitle",
+        "label": "Description",
+        "info": "Leave blank to hide.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_1_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_1_badge",
+        "label": "Badge text",
+        "info": "Leave blank for no badge.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_1_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_qb_tier_1_style",
+        "label": "Style",
+        "options": [
+          {
+            "value": "standard",
+            "label": "Standard (accent color)"
+          },
+          {
+            "value": "highlight",
+            "label": "Highlighted (highlight color)"
+          }
+        ],
+        "default": "standard",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_1_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Quantity breaks: option 2"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_qb_tier_2_enable",
+        "label": "Show option 2",
+        "default": true,
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_2_quantity",
+        "label": "Quantity",
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "default": 2,
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_2_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_2_discount",
+        "label": "Discount",
+        "min": 0,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "default": 0,
+        "info": "Used to calculate the displayed price per item. Only enter a discount that customers really get at checkout.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_2_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_2_title",
+        "label": "Title",
+        "default": "Buy 2",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_2_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_2_subtitle",
+        "label": "Description",
+        "info": "Leave blank to hide.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_2_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_2_badge",
+        "label": "Badge text",
+        "info": "Leave blank for no badge.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_2_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_qb_tier_2_style",
+        "label": "Style",
+        "options": [
+          {
+            "value": "standard",
+            "label": "Standard (accent color)"
+          },
+          {
+            "value": "highlight",
+            "label": "Highlighted (highlight color)"
+          }
+        ],
+        "default": "standard",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_2_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Quantity breaks: option 3"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_qb_tier_3_enable",
+        "label": "Show option 3",
+        "default": true,
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_3_quantity",
+        "label": "Quantity",
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "default": 3,
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_3_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_3_discount",
+        "label": "Discount",
+        "min": 0,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "default": 0,
+        "info": "Used to calculate the displayed price per item. Only enter a discount that customers really get at checkout.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_3_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_3_title",
+        "label": "Title",
+        "default": "Buy 3",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_3_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_3_subtitle",
+        "label": "Description",
+        "info": "Leave blank to hide.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_3_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_3_badge",
+        "label": "Badge text",
+        "info": "Leave blank for no badge.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_3_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_qb_tier_3_style",
+        "label": "Style",
+        "options": [
+          {
+            "value": "standard",
+            "label": "Standard (accent color)"
+          },
+          {
+            "value": "highlight",
+            "label": "Highlighted (highlight color)"
+          }
+        ],
+        "default": "standard",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_3_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Quantity breaks: option 4"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_qb_tier_4_enable",
+        "label": "Show option 4",
+        "default": false,
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_4_quantity",
+        "label": "Quantity",
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "default": 4,
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_4_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_tier_4_discount",
+        "label": "Discount",
+        "min": 0,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "default": 0,
+        "info": "Used to calculate the displayed price per item. Only enter a discount that customers really get at checkout.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_4_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_4_title",
+        "label": "Title",
+        "default": "Buy 4",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_4_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_4_subtitle",
+        "label": "Description",
+        "info": "Leave blank to hide.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_4_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_qb_tier_4_badge",
+        "label": "Badge text",
+        "info": "Leave blank for no badge.",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_4_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_qb_tier_4_style",
+        "label": "Style",
+        "options": [
+          {
+            "value": "standard",
+            "label": "Standard (accent color)"
+          },
+          {
+            "value": "highlight",
+            "label": "Highlighted (highlight color)"
+          }
+        ],
+        "default": "standard",
+        "visible_if": "{{ settings.cro_qb_enable and settings.cro_qb_tier_4_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Quantity breaks: style"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_bg_color",
+        "label": "Background",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_text_color",
+        "label": "Text",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_muted_color",
+        "label": "Subtitle and description color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_border_color",
+        "label": "Option border color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_compare_color",
+        "label": "Compare price and radio ring color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_accent_color",
+        "label": "Accent (selected option and standard badge)",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_selected_bg_color",
+        "label": "Selected option background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_highlight_color",
+        "label": "Highlight (highlighted option and badge)",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_highlight_bg_color",
+        "label": "Highlighted option background when selected",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_qb_badge_text_color",
+        "label": "Badge text",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_radius",
+        "label": "Box corner radius",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "unit": "px",
+        "default": 14,
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_qb_card_radius",
+        "label": "Option corner radius",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "unit": "px",
+        "default": 10,
+        "visible_if": "{{ settings.cro_qb_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Click-to-apply discount banner (product page)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_discount_enable",
+        "label": "Enable discount banner",
+        "default": false,
+        "info": "Also enter a discount code below. The banner stays hidden until you do."
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_code",
+        "label": "Banner discount code",
+        "info": "Must match an active discount code created in Shopify admin > Discounts. Leave blank to hide the banner.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_badge",
+        "label": "Banner badge text",
+        "default": "Discount code",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_text",
+        "label": "Banner text",
+        "default": "Tap to apply code [code]",
+        "info": "Use [code] to insert the discount code in bold.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_button",
+        "label": "Banner button label",
+        "default": "Apply",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_applied_label",
+        "label": "Banner button label after applying",
+        "default": "Applied",
+        "info": "Shown only when Shopify accepts the code for the current cart.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_saved_label",
+        "label": "Banner button label when the cart is empty",
+        "default": "Code saved",
+        "info": "Shopify remembers the code and uses it once products are added, if the code is valid.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_discount_rejected_label",
+        "label": "Banner button label when the code is not accepted",
+        "default": "Not valid for this cart",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_bg_color",
+        "label": "Banner background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_hover_bg_color",
+        "label": "Banner background on hover",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_border_color",
+        "label": "Banner border",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_badge_color",
+        "label": "Banner badge text color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_text_color",
+        "label": "Banner text color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_button_color",
+        "label": "Banner button background",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_button_text_color",
+        "label": "Banner button text",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_applied_bg_color",
+        "label": "Applied state: background",
+        "default": "#ecfdf5",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_applied_accent_color",
+        "label": "Applied state: border and button",
+        "default": "#047857",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_applied_badge_color",
+        "label": "Applied state: badge text",
+        "default": "#047857",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_discount_applied_text_color",
+        "label": "Applied state: text",
+        "default": "#065f46",
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_discount_radius",
+        "label": "Banner corner radius",
+        "min": 0,
+        "max": 30,
+        "step": 2,
+        "unit": "px",
+        "default": 10,
+        "visible_if": "{{ settings.cro_discount_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Size chart (product page)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_size_chart_enable",
+        "label": "Enable size chart",
+        "default": false,
+        "info": "The tables below hold example values. Replace them with your own measurements before turning this on."
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_size_chart_show_inline",
+        "label": "Show link next to the Size option",
+        "default": true,
+        "info": "Appears beside the matching variant option name.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_size_chart_option_keywords",
+        "label": "Option names that show the size guide link",
+        "default": "size",
+        "info": "Comma-separated, not case sensitive. The size guide link shows in the variant picker next to any option whose name contains one of these words, e.g. size, taille, größe. Leave empty to show it on no option.",
+        "visible_if": "{{ settings.cro_size_chart_enable and settings.cro_size_chart_show_inline }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_size_chart_show_block",
+        "label": "Show link below product details",
+        "default": true,
+        "info": "Used on products without a matching Size option. Can also be switched off per product template in the product details block.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_size_chart_trigger_label",
+        "label": "Link label",
+        "default": "Size guide",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_size_chart_title",
+        "label": "Size chart heading",
+        "default": "Size guide",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_size_chart_subtitle",
+        "label": "Intro text",
+        "default": "Compare your measurements with the table below to find the right size.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Size tables: one row per line, columns separated by | . The first line is the header row. Leave a table empty to hide it and the unit switch."
+      },
+      {
+        "type": "text",
+        "id": "cro_size_chart_unit_1_label",
+        "label": "Table 1 tab label",
+        "default": "Inches",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "textarea",
+        "id": "cro_size_chart_table_1",
+        "label": "Table 1 rows",
+        "default": "Size | A | B | C\nSmall | 10 | 20 | 30\nMedium | 12 | 22 | 32\nLarge | 14 | 24 | 34",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_size_chart_unit_2_label",
+        "label": "Table 2 tab label",
+        "default": "Centimeters",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "textarea",
+        "id": "cro_size_chart_table_2",
+        "label": "Table 2 rows",
+        "default": "Size | A | B | C\nSmall | 25 | 51 | 76\nMedium | 30 | 56 | 81\nLarge | 36 | 61 | 86",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Different chart per product: add the product metafields custom.size_chart and (optional) custom.size_chart_2 as multi-line text in Shopify admin > Settings > Custom data > Products, using the same format. Products without them use the tables above."
+      },
+      {
+        "type": "select",
+        "id": "cro_size_chart_default_unit",
+        "label": "Table shown first",
+        "options": [
+          {
+            "value": "1",
+            "label": "Table 1"
+          },
+          {
+            "value": "2",
+            "label": "Table 2"
+          }
+        ],
+        "default": "1",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "inline_richtext",
+        "id": "cro_size_chart_guarantee",
+        "label": "Highlighted note",
+        "info": "Optional, for example your exchange policy. Leave blank to hide.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_size_chart_close_label",
+        "label": "Close button label (screen readers)",
+        "default": "Close size guide",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Size chart design"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_bg_color",
+        "label": "Size chart background",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_text_color",
+        "label": "Size chart heading and link color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_body_color",
+        "label": "Size chart intro text color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_accent_color",
+        "label": "Size chart link icon and hover color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_pill_color",
+        "label": "Size pill background",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_pill_text_color",
+        "label": "Size pill text",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_table_header_bg",
+        "label": "Table header row background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_line_color",
+        "label": "Table lines and unit switch background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_muted_color",
+        "label": "Close button and inactive unit color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_guarantee_bg_color",
+        "label": "Highlighted note background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_guarantee_text_color",
+        "label": "Highlighted note text",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_guarantee_icon_color",
+        "label": "Highlighted note icon and border",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_size_chart_overlay_color",
+        "label": "Size chart overlay color",
+        "default": "#000000",
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_size_chart_overlay_opacity",
+        "label": "Size chart overlay opacity",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "unit": "%",
+        "default": 65,
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_size_chart_radius",
+        "label": "Size chart corner radius",
+        "min": 0,
+        "max": 40,
+        "step": 2,
+        "unit": "px",
+        "default": 18,
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_size_chart_max_width",
+        "label": "Size chart max width",
+        "min": 320,
+        "max": 800,
+        "step": 20,
+        "unit": "px",
+        "default": 520,
+        "visible_if": "{{ settings.cro_size_chart_enable }}"
+      }
+    ]
+  },
+  {
+    "name": "CRO: Product cards & grid",
+    "settings": [
+      {
+        "type": "header",
+        "content": "Product card images"
+      },
+      {
+        "type": "select",
+        "id": "cro_card_image_ratio",
+        "label": "Product card image shape",
+        "options": [
+          {
+            "value": "3 / 4",
+            "label": "Portrait 3:4"
+          },
+          {
+            "value": "4 / 5",
+            "label": "Portrait 4:5"
+          },
+          {
+            "value": "2 / 3",
+            "label": "Tall 2:3"
+          },
+          {
+            "value": "1 / 1",
+            "label": "Square 1:1"
+          },
+          {
+            "value": "4 / 3",
+            "label": "Landscape 4:3"
+          },
+          {
+            "value": "auto",
+            "label": "Original image shape"
+          },
+          {
+            "value": "block",
+            "label": "Use each card's own setting"
+          }
+        ],
+        "default": "3 / 4",
+        "info": "Applies to product card images across the store. Choose \"Use each card's own setting\" to control the shape per section with the Aspect ratio setting of the Product card > Media block instead."
+      },
+      {
+        "type": "select",
+        "id": "cro_card_image_fit",
+        "label": "Product card image fit",
+        "options": [
+          {
+            "value": "cover",
+            "label": "Fill the frame (crop)"
+          },
+          {
+            "value": "contain",
+            "label": "Show whole image"
+          }
+        ],
+        "default": "cover",
+        "visible_if": "{{ settings.cro_card_image_ratio != 'block' }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_card_image_position",
+        "label": "Product card image focal point",
+        "options": [
+          {
+            "value": "center top",
+            "label": "Top"
+          },
+          {
+            "value": "center",
+            "label": "Center"
+          },
+          {
+            "value": "center bottom",
+            "label": "Bottom"
+          }
+        ],
+        "default": "center top",
+        "visible_if": "{{ settings.cro_card_image_ratio != 'block' and settings.cro_card_image_fit == 'cover' }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_card_image_radius",
+        "label": "Image corner radius",
+        "min": 0,
+        "max": 40,
+        "step": 1,
+        "unit": "px",
+        "default": 8,
+        "info": "Rounds the corners of product card images across the store. Set to 0 for square corners."
+      },
+      {
+        "type": "header",
+        "content": "Product catalog grid"
+      },
+      {
+        "type": "paragraph",
+        "content": "Content and colors of the \"Gaia: Product Grid\" section. Add that section to any page in the theme editor to show this grid. The section also has its own colors, columns, spacing and corner radius; the values here are used when a section leaves them empty."
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_demo_catalog_enable",
+        "label": "Enable product catalog grid",
+        "default": true
+      },
+      {
+        "type": "text",
+        "id": "cro_demo_catalog_heading",
+        "label": "Heading",
+        "default": "Featured products",
+        "info": "Leave empty to hide.",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "textarea",
+        "id": "cro_demo_catalog_subheading",
+        "label": "Subheading",
+        "default": "Browse a selection of our products.",
+        "info": "Leave empty to hide.",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "collection",
+        "id": "cro_demo_catalog_collection",
+        "label": "Collection",
+        "info": "Products from this collection are shown with their real images, prices and links."
+      },
+      {
+        "type": "range",
+        "id": "cro_demo_catalog_limit",
+        "label": "Maximum products",
+        "min": 2,
+        "max": 24,
+        "step": 1,
+        "default": 10,
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_demo_catalog_show_placeholders",
+        "label": "Show placeholder cards when no collection is selected",
+        "default": false,
+        "info": "Placeholder cards use simple illustrations instead of real products. Keep off to hide the grid until a collection is selected.",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_demo_catalog_button_label",
+        "label": "Button label",
+        "default": "View product",
+        "info": "Leave empty to hide the button.",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_demo_catalog_save_label",
+        "label": "Saving badge text",
+        "default": "Save [percent]%",
+        "info": "Use [percent] for the discount percentage. Leave empty to hide.",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_demo_catalog_text_color",
+        "label": "Heading and title color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_demo_catalog_card_background",
+        "label": "Card background color",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_demo_catalog_button_background",
+        "label": "Button background color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "info": "The hover color is a slightly softer shade of this color.",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_demo_catalog_button_text_color",
+        "label": "Button text color",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_demo_catalog_card_radius",
+        "label": "Card corner radius",
+        "min": 0,
+        "max": 40,
+        "step": 1,
+        "unit": "px",
+        "default": 12,
+        "visible_if": "{{ settings.cro_demo_catalog_enable }}"
+      }
+    ]
+  },
+  {
+    "name": "CRO: Popups & overlays",
+    "settings": [
+      {
+        "type": "header",
+        "content": "Promo popup (email sign-up)"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_enable",
+        "label": "Enable promo popup",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_preview",
+        "label": "Preview popup in theme editor",
+        "default": false,
+        "info": "Shows the popup immediately while you customize. Visitors are not affected.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_exit_intent",
+        "label": "Show on exit intent (desktop)",
+        "default": true,
+        "info": "Opens when the cursor leaves the top of the page.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_exit_intent_mobile",
+        "label": "Open on mobile exit intent",
+        "default": false,
+        "info": "Phones have no mouse: the popup opens when a visitor who scrolled down flicks quickly back up.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_timer_enable",
+        "label": "Show after a delay",
+        "default": false,
+        "info": "Phones have no exit intent by default. Turn this on, or turn on mobile exit intent, to show the popup on phones.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_popup_delay",
+        "label": "Delay before showing",
+        "min": 0,
+        "max": 60,
+        "step": 1,
+        "unit": "s",
+        "default": 8,
+        "visible_if": "{{ settings.cro_popup_enable and settings.cro_popup_timer_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_popup_frequency",
+        "label": "Show again after closing",
+        "options": [
+          {
+            "value": "session",
+            "label": "Next visit (once per session)"
+          },
+          {
+            "value": "1",
+            "label": "After 1 day"
+          },
+          {
+            "value": "7",
+            "label": "After 7 days"
+          },
+          {
+            "value": "30",
+            "label": "After 30 days"
+          }
+        ],
+        "default": "session",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_popup_show_on",
+        "label": "Show on",
+        "options": [
+          {
+            "value": "all",
+            "label": "All pages"
+          },
+          {
+            "value": "home",
+            "label": "Home page only"
+          },
+          {
+            "value": "product",
+            "label": "Product pages only"
+          },
+          {
+            "value": "collection",
+            "label": "Collection pages only"
+          },
+          {
+            "value": "not_cart",
+            "label": "All pages except the cart"
+          }
+        ],
+        "default": "all",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_show_mobile",
+        "label": "Show on mobile",
+        "default": true,
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_code",
+        "label": "Discount code",
+        "info": "Optional. Must match an active discount code created in Shopify admin > Discounts. Leave blank to use the popup for email sign-up only: no code, copy button or apply button is shown.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_popup_save_email",
+        "label": "Save email as newsletter subscriber",
+        "default": true,
+        "info": "Adds the email to Shopify customers with the tags below. When off, the popup has no email field and the button only reveals the success step: change the popup texts so they do not ask for an email.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_customer_tags",
+        "label": "Customer tags for popup subscribers",
+        "default": "newsletter",
+        "info": "Comma-separated tags added to the customer in Shopify, for example: newsletter, popup. Leave empty to add no tag.",
+        "visible_if": "{{ settings.cro_popup_enable and settings.cro_popup_save_email }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Popup step 1: email form"
+      },
+      {
+        "type": "image_picker",
+        "id": "cro_popup_image",
+        "label": "Image",
+        "info": "Optional. Shown at the top of the popup. Landscape image, about 960 x 480 px.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_badge",
+        "label": "Badge text",
+        "default": "Newsletter",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_title",
+        "label": "Heading",
+        "default": "Join our newsletter",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "textarea",
+        "id": "cro_popup_text",
+        "label": "Text",
+        "default": "Enter your email address to receive news and updates from our store.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_placeholder",
+        "label": "Email field placeholder",
+        "default": "Enter your email address",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_button",
+        "label": "Submit button label",
+        "default": "Sign up",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_guarantee",
+        "label": "Small print under the form",
+        "default": "You can unsubscribe at any time.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Popup step 2: after sign-up"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_success_badge",
+        "label": "Success badge text",
+        "info": "Optional. Leave blank to hide.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_success_title",
+        "label": "Success heading",
+        "default": "You are signed up",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "textarea",
+        "id": "cro_popup_success_text",
+        "label": "Success text",
+        "default": "Thank you for joining our newsletter.",
+        "info": "Use [code] to insert the discount code. Only use it when a discount code is entered above.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_copy_label",
+        "label": "Copy button label",
+        "default": "Copy code",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_copied_label",
+        "label": "Copy button label after copying",
+        "default": "Copied",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_apply_label",
+        "label": "Apply button label",
+        "default": "Apply code",
+        "info": "Leave blank to hide the button.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "url",
+        "id": "cro_popup_apply_link",
+        "label": "Apply button link (optional)",
+        "info": "Where to send the shopper after the code is applied. Leave empty to stay on the current page.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_popup_close_label",
+        "label": "Close button label (screen readers)",
+        "default": "Close popup",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "paragraph",
+        "content": "Popup design"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_bg_color",
+        "label": "Popup background",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_heading_color",
+        "label": "Popup heading color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_text_color",
+        "label": "Popup text color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_button_color",
+        "label": "Popup button background",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_button_text_color",
+        "label": "Popup button text",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_accent_color",
+        "label": "Popup accent color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "info": "Used for the discount code, success badge, apply button and button hover.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_muted_color",
+        "label": "Close button and small print color",
+        "info": "Leave empty to use a softer shade of the text color.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_soft_bg_color",
+        "label": "Badge and code box background",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_field_border_color",
+        "label": "Email field and badge border color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_field_bg_color",
+        "label": "Email field background",
+        "info": "Leave empty to use the popup background.",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_field_text_color",
+        "label": "Email field text color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "info": "Leave empty to use the popup heading color.",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_popup_overlay_color",
+        "label": "Popup overlay color",
+        "default": "#000000",
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_popup_overlay_opacity",
+        "label": "Popup overlay opacity",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "unit": "%",
+        "default": 75,
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_popup_radius",
+        "label": "Popup corner radius",
+        "min": 0,
+        "max": 40,
+        "step": 2,
+        "unit": "px",
+        "default": 20,
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_popup_max_width",
+        "label": "Popup max width",
+        "min": 320,
+        "max": 720,
+        "step": 20,
+        "unit": "px",
+        "default": 480,
+        "visible_if": "{{ settings.cro_popup_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Back-to-top button"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_scroll_top_enable",
+        "label": "Enable back-to-top button",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_scroll_top_mobile",
+        "label": "Show back-to-top button on mobile",
+        "default": true,
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_scroll_top_show_progress",
+        "label": "Show scroll progress ring",
+        "default": true,
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_scroll_top_position",
+        "label": "Back-to-top position",
+        "options": [
+          {
+            "value": "right",
+            "label": "Bottom right"
+          },
+          {
+            "value": "left",
+            "label": "Bottom left"
+          }
+        ],
+        "default": "right",
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_scroll_top_show_after",
+        "label": "Show after scrolling",
+        "min": 0,
+        "max": 2000,
+        "step": 100,
+        "unit": "px",
+        "default": 300,
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_scroll_top_size",
+        "label": "Back-to-top button size",
+        "min": 36,
+        "max": 72,
+        "step": 4,
+        "unit": "px",
+        "default": 48,
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_scroll_top_offset_bottom",
+        "label": "Distance from bottom",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "unit": "px",
+        "default": 25,
+        "info": "The button moves up automatically while the sticky add-to-cart bar is visible.",
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_scroll_top_offset_side",
+        "label": "Distance from side",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "unit": "px",
+        "default": 25,
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_scroll_top_bg_color",
+        "label": "Back-to-top background",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_scroll_top_color",
+        "label": "Back-to-top arrow and progress color",
+        "default": "{{ settings.color_palette.foreground }}",
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_scroll_top_track_color",
+        "label": "Back-to-top ring track color",
+        "info": "Leave empty to use a light shade of the text color.",
+        "visible_if": "{{ settings.cro_scroll_top_enable and settings.cro_scroll_top_show_progress }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_scroll_top_border_color",
+        "label": "Back-to-top border color",
+        "info": "Leave empty for the default subtle border.",
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_scroll_top_shadow",
+        "label": "Show shadow",
+        "default": true,
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      },
+      {
+        "type": "text",
+        "id": "cro_scroll_top_label",
+        "label": "Back-to-top label (screen readers)",
+        "default": "Back to top",
+        "visible_if": "{{ settings.cro_scroll_top_enable }}"
+      }
+    ]
+  },
+  {
+    "name": "CRO: Header, fonts & SEO",
+    "settings": [
+      {
+        "type": "header",
+        "content": "Header overlay"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_header_overlay_enable",
+        "label": "Use the overlay header",
+        "default": true,
+        "info": "On: the header is transparent over the first section and turns into a solid sticky bar when scrolling. Off: the Header section's own settings (sticky header, transparent header, colors) are used instead."
+      },
+      {
+        "type": "paragraph",
+        "content": "While the overlay header is on, the header bar, announcement bar and open desktop menu use the overlay colors set here instead of the Header section's color and transparent-header colors on the pages chosen below. The mobile menu drawer and the country/language dropdown keep their own colors. Keep Header > Sticky header on Always for the smoothest result.",
+        "visible_if": "{{ settings.cro_header_overlay_enable }}"
+      },
+      {
+        "type": "select",
+        "id": "cro_header_overlay_pages",
+        "label": "Use overlay header on",
+        "options": [
+          {
+            "value": "all",
+            "label": "All pages"
+          },
+          {
+            "value": "home",
+            "label": "Home page only"
+          }
+        ],
+        "default": "home",
+        "info": "On Home page only, all other pages use the Header section's own settings. Choose All pages only if your product, collection and text pages also start with a dark image, otherwise the header text can be hard to read.",
+        "visible_if": "{{ settings.cro_header_overlay_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_header_top_bg",
+        "label": "Header background before scrolling",
+        "info": "Leave empty for a fully transparent header.",
+        "visible_if": "{{ settings.cro_header_overlay_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_header_menu_panel_bg",
+        "label": "Open menu panel background before scrolling",
+        "info": "Background of the open desktop dropdown menu while the header is still transparent. Leave empty for a transparent panel. Pick a color that contrasts with the header text color if menu links are hard to read over your first image.",
+        "visible_if": "{{ settings.cro_header_overlay_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_header_text_color",
+        "label": "Header text and icon color",
+        "default": "#ffffff",
+        "info": "Header links, icons and announcement text before scrolling. White is meant for a dark image at the top of the page.",
+        "visible_if": "{{ settings.cro_header_overlay_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_header_sticky_enable",
+        "label": "Sticky solid bar when scrolling",
+        "default": true,
+        "visible_if": "{{ settings.cro_header_overlay_enable }}"
+      },
+      {
+        "type": "range",
+        "id": "cro_header_scroll_threshold",
+        "label": "Show solid header after scrolling",
+        "min": 0,
+        "max": 200,
+        "step": 10,
+        "unit": "px",
+        "default": 40,
+        "info": "How far a visitor scrolls before the transparent header becomes the solid sticky bar.",
+        "visible_if": "{{ settings.cro_header_overlay_enable and settings.cro_header_sticky_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_header_scrolled_bg",
+        "label": "Sticky header background",
+        "default": "{{ settings.color_palette.foreground }}",
+        "info": "Background of the header and announcement bar once the page is scrolled.",
+        "visible_if": "{{ settings.cro_header_overlay_enable and settings.cro_header_sticky_enable }}"
+      },
+      {
+        "type": "color",
+        "id": "cro_header_text_color_scrolled",
+        "label": "Sticky header text and icon color",
+        "info": "Leave empty to use the same color as before scrolling.",
+        "default": "{{ settings.color_palette.background }}",
+        "visible_if": "{{ settings.cro_header_overlay_enable and settings.cro_header_sticky_enable }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_header_scrolled_shadow",
+        "label": "Shadow under the sticky header",
+        "default": true,
+        "visible_if": "{{ settings.cro_header_overlay_enable and settings.cro_header_sticky_enable }}"
+      },
+      {
+        "type": "header",
+        "content": "Brand font"
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_brand_font_enable",
+        "label": "Use a brand font for headings",
+        "default": false,
+        "info": "On: headings and the Gaia sections use the brand font chosen below. Off: the fonts chosen under Typography are used everywhere."
+      },
+      {
+        "type": "select",
+        "id": "cro_brand_font_source",
+        "label": "Brand font",
+        "options": [
+          {
+            "value": "hunter",
+            "label": "Included display font"
+          },
+          {
+            "value": "picker",
+            "label": "Choose a font"
+          }
+        ],
+        "default": "hunter",
+        "visible_if": "{{ settings.cro_brand_font_enable }}"
+      },
+      {
+        "type": "font_picker",
+        "id": "cro_brand_font",
+        "label": "Your brand font",
+        "default": "anonymous_pro_n4",
+        "info": "Used for headings and by the Gaia sections and conversion elements set to the brand font.",
+        "visible_if": "{{ settings.cro_brand_font_enable and settings.cro_brand_font_source == 'picker' }}"
+      },
+      {
+        "type": "header",
+        "content": "SEO & browser"
+      },
+      {
+        "type": "text",
+        "id": "cro_seo_title_separator",
+        "label": "Page title separator",
+        "default": "–",
+        "info": "Shown between the page name and the store name in the browser tab and search results."
+      },
+      {
+        "type": "checkbox",
+        "id": "cro_seo_title_show_shop",
+        "label": "Add store name to page titles",
+        "default": true
+      },
+      {
+        "type": "text",
+        "id": "cro_seo_title_tagged",
+        "label": "Word before active filter tags in page titles",
+        "default": "tagged",
+        "info": "Example: Lamps – tagged \"Brass\""
+      },
+      {
+        "type": "color",
+        "id": "cro_browser_theme_color",
+        "label": "Mobile browser toolbar color",
+        "info": "Tints the address bar in mobile browsers. Leave empty to let the browser decide."
+      },
+      {
+        "type": "text",
+        "id": "social_twitter_link",
+        "label": "X (Twitter) profile link or @handle",
+        "info": "Used for the twitter:site tag when your pages are shared. Example: https://x.com/yourbrand"
       }
     ]
   }

@@ -1,81 +1,288 @@
 {% comment %}
-  Trustpilot Reviews & Social Proof Grid (Shrine Pro Feature)
-  ConvertStudio Theme
+  Gaia: Reviews grid (rating summary + review cards)
+
+  Every customer-facing part is driven by section/block settings. Values reach
+  the CSS through custom properties on the wrapper.
 {% endcomment %}
 
-<div class="trustpilot-reviews-section page-width color-custom-{{ section.id }}">
-  <div class="tr-header text-center">
-    <div class="tr-summary">
-      <span class="tr-trustpilot-logo" style="color: {{ section.settings.star_color | default: '#00b67a' }};">
-        {{- section.settings.header_logo_text | default: '★ Trustpilot' -}}
-      </span>
-      <div class="tr-stars" style="color: {{ section.settings.star_color | default: '#00b67a' }};">★★★★★</div>
-      <span class="tr-score">
-        Rated <strong>{{ section.settings.rating_score | default: '4.9 / 5.0' }}</strong> based on
-        <strong>{{ section.settings.total_reviews_text | default: '2,480+ Reviews' }}</strong>
-      </span>
-    </div>
-  </div>
+{%- liquid
+  assign s = section.settings
+  assign star_color = s.star_color | default: '#f59e0b'
+  assign header_stars = s.header_stars | default: 0
+  assign verified_label = s.verified_label
+  assign stars_label_template = s.stars_aria_label | default: 'Rated [rating] out of 5 stars'
 
-  <div class="tr-grid">
+  assign show_quotes = true
+  if s.show_title_quotes == false
+    assign show_quotes = false
+  endif
+
+  assign show_examples = true
+  if s.show_example_reviews == false
+    assign show_examples = false
+  endif
+
+  assign header_alignment = s.header_alignment | default: 'center'
+  assign columns_mobile = s.columns_mobile | default: 1
+  assign content_width = s.content_width | default: 'full'
+-%}
+
+<div
+  class="trustpilot-reviews-section page-width color-custom-{{ section.id }}"
+  style="
+    {%- if s.padding_top != nil %} --tr-padding-top: {{ s.padding_top }}px;{% endif -%}
+    {%- if s.padding_bottom != nil %} --tr-padding-bottom: {{ s.padding_bottom }}px;{% endif -%}
+    {%- if s.padding_top_mobile != nil %} --tr-padding-top-mobile: {{ s.padding_top_mobile }}px;{% endif -%}
+    {%- if s.padding_bottom_mobile != nil %} --tr-padding-bottom-mobile: {{ s.padding_bottom_mobile }}px;{% endif -%}
+    {%- if s.padding_inline != nil %} --tr-padding-inline: {{ s.padding_inline }}px;{% endif -%}
+    {%- if s.padding_inline_mobile != nil %} --tr-padding-inline-mobile: {{ s.padding_inline_mobile }}px;{% endif -%}
+    {%- if content_width != 'full' %} --tr-max-width: {{ content_width | plus: 0 }}px;{% endif -%}
+    {%- if s.columns_desktop != nil %} --tr-columns: {{ s.columns_desktop }};{% endif -%}
+    --tr-columns-mobile: {{ columns_mobile }};
+    {%- if s.logo_height != nil %} --tr-logo-height: {{ s.logo_height }}px;{% endif -%}
+    {%- if s.heading_size != nil %} --tr-heading-scale: {{ s.heading_size | divided_by: 100.0 }};{% endif -%}
+    {%- if s.heading_font == 'theme' %} --tr-heading-font: {{ settings.type_heading_font.family | escape }}, {{ settings.type_heading_font.fallback_families | escape }};{% endif -%}
+    {%- if s.subheading_color != blank %} --tr-tagline-color: {{ s.subheading_color }};{% endif -%}
+    {%- if s.heading_color != blank %} --tr-heading-color: {{ s.heading_color }};{% endif -%}
+    {%- if s.description_color != blank %} --tr-description-color: {{ s.description_color }};{% endif -%}
+    {%- if s.card_gap != nil %} --tr-gap: {{ s.card_gap }}px;{% endif -%}
+    {%- if s.card_radius != nil %} --tr-radius: {{ s.card_radius }}px;{% endif -%}
+    {%- if s.background_color != blank and s.background_color.alpha != 0 %} --tr-section-bg: {{ s.background_color }};{% endif -%}
+    {%- if s.summary_text_color != blank %} --tr-summary-color: {{ s.summary_text_color }};{% endif -%}
+    {%- if s.card_background != blank %} --tr-card-bg: {{ s.card_background }};{% endif -%}
+    {%- if s.card_border_color != blank %} --tr-card-border: {{ s.card_border_color }};{% endif -%}
+    {%- if s.card_title_color != blank %} --tr-title-color: {{ s.card_title_color }};{% endif -%}
+    {%- if s.card_text_color != blank %} --tr-text-color: {{ s.card_text_color }};{% endif -%}
+    {%- if s.card_divider_color != blank %} --tr-divider: {{ s.card_divider_color }};{% endif -%}
+    {%- if s.verified_color != blank %} --tr-verified: {{ s.verified_color }};{% endif -%}
+  "
+>
+  {%- liquid
+    assign has_score = false
+    if s.rating_score != blank or s.total_reviews_text != blank
+      assign has_score = true
+    endif
+  -%}
+  {%- liquid
+    assign has_intro = false
+    if s.subheading != blank or s.heading != blank or s.description != blank
+      assign has_intro = true
+    endif
+    assign has_summary = false
+    if s.header_logo != blank or s.header_logo_text != blank or header_stars > 0 or has_score
+      assign has_summary = true
+    endif
+  -%}
+  {%- if has_intro or has_summary -%}
+    <div class="tr-header{% if header_alignment == 'center' %} text-center{% else %} tr-header--{{ header_alignment }}{% endif %}">
+      {%- if has_intro -%}
+        <div class="tr-intro">
+          {%- if s.subheading != blank -%}
+            <span class="tr-tagline">{{ s.subheading | escape }}</span>
+          {%- endif -%}
+          {%- if s.heading != blank -%}
+            <{{ s.heading_tag | default: 'h2' }} class="tr-title">{{ s.heading | escape }}</{{ s.heading_tag | default: 'h2' }}>
+          {%- endif -%}
+          {%- if s.description != blank -%}
+            <p class="tr-description">{{ s.description | escape | newline_to_br }}</p>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+      {%- if has_summary -%}
+      <div class="tr-summary">
+        {%- if s.header_logo != blank -%}
+          {%- assign header_logo_alt = s.header_logo.alt | default: s.header_logo_text -%}
+          {{
+            s.header_logo
+            | image_url: width: 600
+            | image_tag: class: 'tr-logo-image', loading: 'lazy', decoding: 'async', widths: '150, 300, 600', sizes: '200px', alt: header_logo_alt
+          }}
+        {%- elsif s.header_logo_text != blank -%}
+          <span class="tr-trustpilot-logo" style="color: {{ star_color }};">
+            {{- s.header_logo_text | escape -}}
+          </span>
+        {%- endif -%}
+        {%- if header_stars > 0 -%}
+          <div class="tr-stars" style="color: {{ star_color }};" role="img" aria-label="{{ stars_label_template | replace: '[rating]', header_stars | escape }}">
+            {%- for i in (1..header_stars) -%}★{%- endfor -%}
+          </div>
+        {%- endif -%}
+        {%- if has_score -%}
+          <span class="tr-score">
+            {%- if s.rating_score != blank %}
+              {{ s.rating_prefix | escape }} <strong>{{ s.rating_score | escape }}</strong>
+            {%- endif -%}
+            {%- if s.total_reviews_text != blank %}
+              {{ s.reviews_prefix | escape }}
+              <strong>{{ s.total_reviews_text | escape }}</strong>
+            {%- endif %}
+          </span>
+        {%- endif -%}
+      </div>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+
+  <div class="tr-grid{% if s.mobile_layout == 'slider' %} tr-grid--slider-mobile{% endif %}{% if s.show_card_shadow == false %} tr-grid--flat{% endif %}">
     {%- if section.blocks.size > 0 -%}
       {%- for block in section.blocks -%}
+        {%- liquid
+          assign rating = block.settings.rating | default: 0
+          assign author = block.settings.author | default: s.author_fallback
+        -%}
         <div class="tr-card" {{ block.shopify_attributes }}>
-          <div class="tr-card-stars" style="color: {{ section.settings.star_color | default: '#00b67a' }};">
-            {%- assign rating = block.settings.rating | default: 5 -%}
-            {%- for i in (1..rating) -%}★{%- endfor -%}
-          </div>
+          {%- if rating > 0 -%}
+            <div class="tr-card-stars" style="color: {{ star_color }};" role="img" aria-label="{{ stars_label_template | replace: '[rating]', rating | escape }}">
+              {%- for i in (1..rating) -%}★{%- endfor -%}
+              {%- if s.show_empty_stars and rating < 5 -%}
+                {%- assign empty_stars = 5 | minus: rating -%}
+                <span class="tr-card-stars__empty" aria-hidden="true">{%- for i in (1..empty_stars) -%}★{%- endfor -%}</span>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
           {%- if block.settings.title != blank -%}
-            <h4 class="tr-card-title">"{{ block.settings.title }}"</h4>
+            <h4 class="tr-card-title">{% if show_quotes %}"{% endif %}{{ block.settings.title | escape }}{% if show_quotes %}"{% endif %}</h4>
           {%- endif -%}
           {%- if block.settings.quote != blank -%}
-            <p class="tr-card-text">{{ block.settings.quote }}</p>
+            <p class="tr-card-text">{{ block.settings.quote | escape | newline_to_br }}</p>
           {%- endif -%}
+          {%- liquid
+            assign show_verified = false
+            if block.settings.verified and verified_label != blank
+              assign show_verified = true
+            endif
+            assign has_author_extras = false
+            if block.settings.avatar != blank or block.settings.date != blank
+              assign has_author_extras = true
+            endif
+          -%}
+          {%- if author != blank or show_verified or has_author_extras -%}
+            <div class="tr-card-author">
+              {%- if has_author_extras -%}
+                <span class="tr-author-main">
+                  {%- if block.settings.avatar != blank -%}
+                    {{
+                      block.settings.avatar
+                      | image_url: width: 96, height: 96, crop: 'center'
+                      | image_tag: class: 'tr-avatar', loading: 'lazy', decoding: 'async', width: 40, height: 40, alt: ''
+                    }}
+                  {%- endif -%}
+                  <span class="tr-author-text">
+                    <strong>{{ author | escape }}</strong>
+                    {%- if block.settings.date != blank -%}
+                      <span class="tr-date">{{ block.settings.date | escape }}</span>
+                    {%- endif -%}
+                  </span>
+                </span>
+              {%- else -%}
+                <strong>{{ author | escape }}</strong>
+              {%- endif -%}
+              {%- if show_verified -%}
+                <span class="tr-verified">{{ verified_label | escape }}</span>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+          {%- if block.settings.link != blank and block.settings.link_label != blank -%}
+            <a class="tr-card-link" href="{{ block.settings.link }}">{{ block.settings.link_label | escape }}</a>
+          {%- endif -%}
+        </div>
+      {%- endfor -%}
+    {%- elsif show_examples -%}
+      <!-- Example reviews shown until "Customer Review Card" blocks are added (toggle: "Show example reviews") -->
+      {%- for i in (1..3) -%}
+        <div class="tr-card">
+          <h4 class="tr-card-title">Add a customer review here</h4>
+          <p class="tr-card-text">Use this text to share what a customer said about your products or service.</p>
           <div class="tr-card-author">
-            <strong>{{ block.settings.author | default: 'Verified Customer' }}</strong>
-            {%- if block.settings.verified -%}
-              <span class="tr-verified">✓ Verified Buyer</span>
-            {%- endif -%}
+            <strong>Customer name</strong>
           </div>
         </div>
       {%- endfor -%}
-    {%- else -%}
-      <!-- Default Fallback Reviews if no blocks added yet -->
-      <div class="tr-card">
-        <div class="tr-card-stars" style="color: {{ section.settings.star_color | default: '#00b67a' }};">★★★★★</div>
-        <h4 class="tr-card-title">"Invisible under my wedding dress!"</h4>
-        <p class="tr-card-text">I was terrified of shapewear lines showing on my big day. ConvertStudio smoothed my belly completely and felt like second skin all night long!</p>
-        <div class="tr-card-author">
-          <strong>Jessica M.</strong> <span class="tr-verified">✓ Verified Buyer</span>
-        </div>
-      </div>
-      <div class="tr-card">
-        <div class="tr-card-stars" style="color: {{ section.settings.star_color | default: '#00b67a' }};">★★★★★</div>
-        <h4 class="tr-card-title">"Zero rolling down!"</h4>
-        <p class="tr-card-text">Every other shapewear I bought rolled down after 10 minutes. The silicone bands on this pair actually WORK. Ordering 2 more pairs right now!</p>
-        <div class="tr-card-author">
-          <strong>Amanda K.</strong> <span class="tr-verified">✓ Verified Buyer</span>
-        </div>
-      </div>
-      <div class="tr-card">
-        <div class="tr-card-stars" style="color: {{ section.settings.star_color | default: '#00b67a' }};">★★★★★</div>
-        <h4 class="tr-card-title">"Confidence boosted 100%"</h4>
-        <p class="tr-card-text">Dropped 2 dress sizes instantly. My husband noticed immediately and I feel incredible wearing my favorite bodycon dresses again.</p>
-        <div class="tr-card-author">
-          <strong>Rachel T.</strong> <span class="tr-verified">✓ Verified Buyer</span>
-        </div>
-      </div>
     {%- endif -%}
   </div>
+
+  {%- if s.button_label != blank -%}
+    <div class="tr-footer">
+      <a
+        class="{% if s.button_style == 'secondary' %}button-secondary{% else %}button{% endif %}"
+        {% if s.button_link != blank %}
+          href="{{ s.button_link }}"
+        {% else %}
+          role="link" aria-disabled="true"
+        {% endif %}
+        {% if s.button_new_tab and s.button_link != blank %}
+          target="_blank" rel="noopener"
+        {% endif %}
+      >
+        {{- s.button_label | escape -}}
+      </a>
+    </div>
+  {%- endif -%}
 </div>
 
 <style>
   .trustpilot-reviews-section {
-    padding-block: 4rem;
+    padding-block: var(--tr-padding-top, 4rem) var(--tr-padding-bottom, 4rem);
+    padding-inline: var(--tr-padding-inline, 0px);
+    background: var(--tr-section-bg, transparent);
+  }
+
+  @media screen and (max-width: 749px) {
+    .trustpilot-reviews-section {
+      padding-block: var(--tr-padding-top-mobile, var(--tr-padding-top, 4rem)) var(--tr-padding-bottom-mobile, var(--tr-padding-bottom, 4rem));
+      padding-inline: var(--tr-padding-inline-mobile, 0px);
+    }
+  }
+
+  .tr-header,
+  .tr-grid,
+  .tr-footer {
+    max-width: var(--tr-max-width, none);
+    margin-inline: auto;
   }
 
   .tr-header {
     margin-bottom: 2.5rem;
+  }
+
+  .tr-header--left {
+    text-align: left;
+  }
+
+  .tr-header--right {
+    text-align: right;
+  }
+
+  .tr-intro {
+    margin-bottom: 1.25rem;
+  }
+
+  .tr-intro:last-child {
+    margin-bottom: 0;
+  }
+
+  .tr-tagline {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--tr-tagline-color, var(--color-foreground));
+    text-transform: uppercase;
+    display: inline-block;
+    margin-bottom: 0.5rem;
+  }
+
+  .tr-title {
+    font-family: var(--tr-heading-font, var(--cro-brand-font, var(--font-heading--family, sans-serif))) !important;
+    font-size: calc(clamp(1.8rem, 4vw, 2.5rem) * var(--tr-heading-scale, 1));
+    font-weight: 700;
+    color: var(--tr-heading-color, var(--color-foreground));
+    margin: 0 0 0.5rem 0;
+  }
+
+  .tr-description {
+    font-size: 1rem;
+    color: var(--tr-description-color, color-mix(in srgb, var(--tr-heading-color, var(--color-foreground)) 72%, transparent));
+    margin: 0;
   }
 
   .tr-summary {
@@ -83,6 +290,22 @@
     flex-direction: column;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .tr-header--left .tr-summary {
+    align-items: flex-start;
+  }
+
+  .tr-header--right .tr-summary {
+    align-items: flex-end;
+  }
+
+  .tr-logo-image {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: var(--tr-logo-height, 32px);
+    object-fit: contain;
   }
 
   .tr-trustpilot-logo {
@@ -97,29 +320,54 @@
 
   .tr-score {
     font-size: 0.9375rem;
-    color: #475569;
+    color: var(--tr-summary-color, color-mix(in srgb, var(--tr-heading-color, var(--color-foreground)) 72%, transparent));
   }
 
   .tr-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: repeat(var(--tr-columns, 3), 1fr);
+    gap: var(--tr-gap, 1.5rem);
   }
 
   @media screen and (max-width: 850px) {
     .tr-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(var(--tr-columns-mobile, 1), 1fr);
+    }
+
+    /* Mobile layout "Swipeable row": CSS scroll snapping, no JavaScript. */
+    .tr-grid--slider-mobile {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: calc(86% / var(--tr-columns-mobile, 1));
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      padding-bottom: 1rem;
+    }
+
+    .tr-grid--slider-mobile::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tr-grid--slider-mobile .tr-card {
+      scroll-snap-align: start;
     }
   }
 
   .tr-card {
-    background: #ffffff;
+    background: var(--tr-card-bg, var(--color-background));
     padding: 1.75rem;
-    border-radius: 14px;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    border-radius: var(--tr-radius, 14px);
+    border: 1px solid var(--tr-card-border, color-mix(in srgb, var(--tr-title-color, var(--color-foreground)) 14%, transparent));
+    box-shadow: 0 4px 20px rgb(0 0 0 / 0.05);
     display: flex;
     flex-direction: column;
+    min-width: 0;
+  }
+
+  .tr-grid--flat .tr-card {
+    box-shadow: none;
   }
 
   .tr-card-stars {
@@ -127,70 +375,584 @@
     margin-bottom: 0.75rem;
   }
 
+  .tr-card-stars__empty {
+    opacity: 0.25;
+  }
+
+  .tr-card-link {
+    display: inline-block;
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--tr-title-color, var(--color-foreground));
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
   .tr-card-title {
     font-weight: 700;
     font-size: 1.05rem;
-    color: #0f172a;
+    color: var(--tr-title-color, var(--color-foreground));
     margin: 0 0 0.5rem 0;
   }
 
   .tr-card-text {
     font-size: 0.9rem;
     line-height: 1.6;
-    color: #475569;
+    color: var(--tr-text-color, color-mix(in srgb, var(--tr-title-color, var(--color-foreground)) 75%, transparent));
     flex-grow: 1;
     margin-bottom: 1.25rem;
   }
 
   .tr-card-author {
     font-size: 0.8125rem;
-    color: #0f172a;
+    color: var(--tr-title-color, var(--color-foreground));
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--tr-divider, color-mix(in srgb, var(--tr-title-color, var(--color-foreground)) 10%, transparent));
     padding-top: 0.85rem;
   }
 
   .tr-verified {
-    color: #10b981;
+    color: var(--tr-verified, color-mix(in srgb, #059669 65%, var(--tr-title-color, var(--color-foreground))));
     font-weight: 700;
   }
+
+  .tr-author-main {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .tr-author-text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tr-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .tr-date {
+    font-size: 0.75rem;
+    color: var(--tr-text-color, color-mix(in srgb, var(--tr-title-color, var(--color-foreground)) 75%, transparent));
+  }
+
+  .tr-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+  }
 </style>
+
+{%- if request.design_mode -%}
+  <script>
+    (function () {
+      // Theme editor only: bring the selected review card into view in the swipeable mobile row.
+      if (window.__trEditorBound) return;
+      window.__trEditorBound = true;
+      document.addEventListener('shopify:block:select', function (e) {
+        var card = e.target;
+        if (!card || !card.classList || !card.classList.contains('tr-card')) return;
+        var grid = card.closest('.tr-grid--slider-mobile');
+        if (grid && grid.scrollWidth > grid.clientWidth) {
+          grid.scrollTo({ left: card.offsetLeft - grid.offsetLeft, behavior: 'smooth' });
+        }
+      });
+    })();
+  </script>
+{%- endif -%}
 
 {% schema %}
 {
   "name": "Gaia: Reviews Grid",
   "tag": "section",
   "class": "section-trustpilot-reviews",
+  "max_blocks": 24,
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
   "settings": [
+    {
+      "type": "header",
+      "content": "Heading text"
+    },
+    {
+      "type": "paragraph",
+      "content": "Optional heading shown above the rating summary. Leave any text field empty to hide it."
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Customer reviews"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h2",
+      "info": "Use H1 only when this heading is the main title of the page."
+    },
+    {
+      "type": "textarea",
+      "id": "description",
+      "label": "Description"
+    },
+    {
+      "type": "select",
+      "id": "header_alignment",
+      "label": "Heading and rating summary alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "select",
+      "id": "heading_font",
+      "label": "Heading font",
+      "options": [
+        {
+          "value": "display",
+          "label": "Brand font (theme heading font if off)"
+        },
+        {
+          "value": "theme",
+          "label": "Theme heading font (Theme settings > Typography)"
+        }
+      ],
+      "default": "display"
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading size",
+      "min": 50,
+      "max": 150,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
     {
       "type": "header",
       "content": "Section Header Settings"
     },
     {
+      "type": "paragraph",
+      "content": "Leave any text field empty to hide it. Only show ratings and reviews you can back up with real customer feedback."
+    },
+    {
+      "type": "image_picker",
+      "id": "header_logo",
+      "label": "Logo image",
+      "info": "Optional. Shown instead of the logo header text, for example the logo of your review platform."
+    },
+    {
+      "type": "range",
+      "id": "logo_height",
+      "label": "Logo image height",
+      "min": 16,
+      "max": 96,
+      "step": 2,
+      "unit": "px",
+      "default": 32
+    },
+    {
       "type": "text",
       "id": "header_logo_text",
       "label": "Logo Header Text",
-      "default": "★ Trustpilot"
+      "info": "Optional, for example the name of your review platform."
+    },
+    {
+      "type": "range",
+      "id": "header_stars",
+      "label": "Stars under the logo text",
+      "info": "Match your real average rating. Set to 0 to hide the star row.",
+      "min": 0,
+      "max": 5,
+      "step": 1,
+      "default": 0
+    },
+    {
+      "type": "text",
+      "id": "rating_prefix",
+      "label": "Text before the rating score",
+      "default": "Rated"
     },
     {
       "type": "text",
       "id": "rating_score",
       "label": "Overall Rating Score",
-      "default": "4.9 / 5.0"
+      "info": "Enter your real average rating, for example 4.6 / 5."
+    },
+    {
+      "type": "text",
+      "id": "reviews_prefix",
+      "label": "Text before the review count",
+      "default": "based on"
     },
     {
       "type": "text",
       "id": "total_reviews_text",
       "label": "Total Reviews Count Text",
-      "default": "2,480+ Reviews"
+      "info": "Enter your real number of reviews, for example 120 reviews."
+    },
+    {
+      "type": "header",
+      "content": "Review cards"
+    },
+    {
+      "type": "paragraph",
+      "content": "Add one \"Customer Review Card\" block per review."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_example_reviews",
+      "label": "Show example reviews until cards are added",
+      "info": "Three cards with instructions, without names or ratings. They disappear as soon as you add your first review card.",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_title_quotes",
+      "label": "Wrap review headlines in quotation marks",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "verified_label",
+      "label": "Verified buyer tag text",
+      "info": "Shown on cards with \"Show Verified Buyer Tag\" turned on. Use it only for reviews from real purchases.",
+      "default": "Verified buyer"
+    },
+    {
+      "type": "text",
+      "id": "author_fallback",
+      "label": "Name shown when a card has no customer name",
+      "default": "Customer"
+    },
+    {
+      "type": "text",
+      "id": "stars_aria_label",
+      "label": "Star rating text for screen readers",
+      "info": "[rating] is replaced with the number of stars.",
+      "default": "Rated [rating] out of 5 stars"
+    },
+    {
+      "type": "header",
+      "content": "Button"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "info": "Optional button below the reviews, for example a link to all reviews. Leave empty to hide it."
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Button link"
+    },
+    {
+      "type": "select",
+      "id": "button_style",
+      "label": "Button style",
+      "info": "Button colors and shape follow Theme settings > Buttons.",
+      "options": [
+        {
+          "value": "primary",
+          "label": "Primary"
+        },
+        {
+          "value": "secondary",
+          "label": "Secondary"
+        }
+      ],
+      "default": "primary"
+    },
+    {
+      "type": "checkbox",
+      "id": "button_new_tab",
+      "label": "Open button link in a new tab",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "select",
+      "id": "content_width",
+      "label": "Content width",
+      "options": [
+        {
+          "value": "full",
+          "label": "Full width"
+        },
+        {
+          "value": "1000",
+          "label": "Narrow (1000px)"
+        },
+        {
+          "value": "1200",
+          "label": "Medium (1200px)"
+        },
+        {
+          "value": "1400",
+          "label": "Wide (1400px)"
+        },
+        {
+          "value": "1600",
+          "label": "Extra wide (1600px)"
+        }
+      ],
+      "default": "full"
+    },
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Cards per row (desktop)",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "default": 3
+    },
+    {
+      "type": "select",
+      "id": "columns_mobile",
+      "label": "Cards per row (mobile and tablet)",
+      "options": [
+        { "value": "1", "label": "1" },
+        { "value": "2", "label": "2" }
+      ],
+      "default": "1"
+    },
+    {
+      "type": "select",
+      "id": "mobile_layout",
+      "label": "Mobile layout",
+      "options": [
+        {
+          "value": "stack",
+          "label": "Stacked"
+        },
+        {
+          "value": "slider",
+          "label": "Swipeable row"
+        }
+      ],
+      "default": "stack"
+    },
+    {
+      "type": "range",
+      "id": "card_gap",
+      "label": "Space between cards",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "card_radius",
+      "label": "Card corner radius",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "default": 14
+    },
+    {
+      "type": "checkbox",
+      "id": "show_card_shadow",
+      "label": "Show card shadow",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_empty_stars",
+      "label": "Show empty stars",
+      "info": "A review with fewer than 5 stars also shows the remaining stars, faded.",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top spacing",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom spacing",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top spacing (mobile)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom spacing (mobile)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_inline",
+      "label": "Side spacing (desktop)",
+      "info": "Space between the section content and the left and right screen edges.",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_inline_mobile",
+      "label": "Side spacing (mobile)",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "header",
+      "content": "Colors"
     },
     {
       "type": "color",
       "id": "star_color",
       "label": "Star & Logo Accent Color",
-      "default": "#00b67a"
+      "default": "#f59e0b"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Section background",
+      "info": "Leave empty for a transparent background."
+    },
+    {
+      "type": "color",
+      "id": "subheading_color",
+      "label": "Subheading",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "description_color",
+      "label": "Description",
+      "info": "Leave empty for a softer shade of the heading color."
+    },
+    {
+      "type": "color",
+      "id": "summary_text_color",
+      "label": "Rating summary text",
+      "info": "Leave empty for a softer shade of the heading color."
+    },
+    {
+      "type": "color",
+      "id": "card_background",
+      "label": "Card background",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "color",
+      "id": "card_border_color",
+      "label": "Card border",
+      "info": "Leave empty for a light shade of the headline color."
+    },
+    {
+      "type": "color",
+      "id": "card_divider_color",
+      "label": "Line above the customer name",
+      "info": "Leave empty for a light shade of the headline color."
+    },
+    {
+      "type": "color",
+      "id": "card_title_color",
+      "label": "Review headline and customer name",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "card_text_color",
+      "label": "Review text",
+      "info": "Leave empty for a softer shade of the headline color."
+    },
+    {
+      "type": "color",
+      "id": "verified_color",
+      "label": "Verified buyer tag",
+      "info": "Leave empty for a readable green."
     }
   ],
   "blocks": [
@@ -202,34 +964,58 @@
           "type": "range",
           "id": "rating",
           "label": "Star Rating (1-5)",
-          "min": 1,
+          "info": "Use the rating the customer gave. Set to 0 to hide the stars.",
+          "min": 0,
           "max": 5,
           "step": 1,
-          "default": 5
+          "default": 0
         },
         {
           "type": "text",
           "id": "title",
           "label": "Review Headline",
-          "default": "Invisible under my wedding dress!"
+          "default": "Add a customer review here"
         },
         {
           "type": "textarea",
           "id": "quote",
           "label": "Review Body",
-          "default": "I was terrified of shapewear lines showing on my big day. ConvertStudio smoothed my belly completely and felt like second skin all night long!"
+          "default": "Use this text to share what a customer said about your products or service."
         },
         {
           "type": "text",
           "id": "author",
           "label": "Customer Name",
-          "default": "Jessica M."
+          "default": "Customer name"
+        },
+        {
+          "type": "image_picker",
+          "id": "avatar",
+          "label": "Customer photo",
+          "info": "Optional. Shown as a small round photo next to the name."
+        },
+        {
+          "type": "text",
+          "id": "date",
+          "label": "Review date or detail",
+          "info": "Optional, for example a date or the product bought. Shown under the name."
         },
         {
           "type": "checkbox",
           "id": "verified",
           "label": "Show Verified Buyer Tag",
-          "default": true
+          "default": false
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Link",
+          "info": "Optional, for example the reviewed product or the original review. Shown only when a link label is entered."
+        },
+        {
+          "type": "text",
+          "id": "link_label",
+          "label": "Link label"
         }
       ]
     }
@@ -237,35 +1023,39 @@
   "presets": [
     {
       "name": "Gaia: Reviews Grid",
+      "settings": {
+        "padding_inline": 40,
+        "padding_inline_mobile": 16
+      },
       "blocks": [
         {
           "type": "trustpilot_card",
           "settings": {
-            "title": "Invisible under my wedding dress!",
-            "quote": "I was terrified of shapewear lines showing on my big day. ConvertStudio smoothed my belly completely and felt like second skin all night long!",
-            "author": "Jessica M.",
-            "rating": 5,
-            "verified": true
+            "title": "Add a customer review here",
+            "quote": "Use this text to share what a customer said about your products or service.",
+            "author": "Customer name",
+            "rating": 0,
+            "verified": false
           }
         },
         {
           "type": "trustpilot_card",
           "settings": {
-            "title": "Zero rolling down!",
-            "quote": "Every other shapewear I bought rolled down after 10 minutes. The silicone bands on this pair actually WORK. Ordering 2 more pairs right now!",
-            "author": "Amanda K.",
-            "rating": 5,
-            "verified": true
+            "title": "Add a customer review here",
+            "quote": "Use this text to share what a customer said about your products or service.",
+            "author": "Customer name",
+            "rating": 0,
+            "verified": false
           }
         },
         {
           "type": "trustpilot_card",
           "settings": {
-            "title": "Confidence boosted 100%",
-            "quote": "Dropped 2 dress sizes instantly. My husband noticed immediately and I feel incredible wearing my favorite bodycon dresses again.",
-            "author": "Rachel T.",
-            "rating": 5,
-            "verified": true
+            "title": "Add a customer review here",
+            "quote": "Use this text to share what a customer said about your products or service.",
+            "author": "Customer name",
+            "rating": 0,
+            "verified": false
           }
         }
       ]

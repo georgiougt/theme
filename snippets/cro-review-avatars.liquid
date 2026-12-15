@@ -1,27 +1,152 @@
 {% comment %}
-  Trustpilot Review Avatars Social Proof (Shrine Pro Feature)
-  ConvertStudio Theme
+  Review avatars social proof (customer photos, stars, rating summary)
+  Usage: {% render 'cro-review-avatars', rating_override: '', text_override: '', review_product: product %}
 {% endcomment %}
 
-<div class="cro-review-avatars">
-  <div class="cro-ra__avatars">
-    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Customer Avatar" class="cro-ra__avatar">
-    <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=100&auto=format&fit=crop&q=80" alt="Customer Avatar" class="cro-ra__avatar">
-    <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100&auto=format&fit=crop&q=80" alt="Customer Avatar" class="cro-ra__avatar">
-    <img src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=100&auto=format&fit=crop&q=80" alt="Customer Avatar" class="cro-ra__avatar">
-  </div>
+{%- liquid
+  comment
+    All content comes from Theme settings > CRO groups > Review avatars.
+    Fallbacks below match the defaults in config/settings_schema.json; blank colors are derived from the theme colors.
+    Avatars: upload your own in theme settings (served from the Shopify CDN, responsive, lazy-loaded).
+    Slots without an uploaded image stay empty, or show a placeholder illustration when that option is on.
+    Nothing is rendered when there is no photo, rating or text to show.
+  endcomment
 
-  <div class="cro-ra__info">
-    <div class="cro-ra__stars">
-      <span class="cro-ra__star">★</span>
-      <span class="cro-ra__star">★</span>
-      <span class="cro-ra__star">★</span>
-      <span class="cro-ra__star">★</span>
-      <span class="cro-ra__star">★</span>
-      <span class="cro-ra__rating">4.9 / 5.0</span>
+  assign ra_enabled = false
+  if settings.cro_reviews_enable
+    assign ra_enabled = true
+  endif
+
+  assign ra_avatar_count = settings.cro_reviews_avatar_count | default: 4
+  assign ra_star_count = settings.cro_reviews_star_count | default: 0
+  assign ra_rating = settings.cro_reviews_rating_text
+  assign ra_text = settings.cro_reviews_text
+
+  comment
+    Optional per-template / per-product texts passed by the Product details block
+    (rating_override, text_override). Blank = store-wide texts above.
+  endcomment
+  if rating_override != blank
+    assign ra_rating = rating_override
+  endif
+  if text_override != blank
+    assign ra_text = text_override
+  endif
+
+  comment
+    Optional: real review data. With "Use the product's real review rating" on, a product that has the standard
+    review metafields (reviews.rating / reviews.rating_count, filled by Shopify-compatible review apps) shows its
+    own rating, star count and review count instead of the typed texts. Products without reviews keep the texts above.
+  endcomment
+  if settings.cro_reviews_use_product_rating != false and review_product != blank
+    assign ra_real_rating = review_product.metafields.reviews.rating.value
+    assign ra_real_count = review_product.metafields.reviews.rating_count.value
+    assign ra_real_value = ra_real_rating.rating | plus: 0
+    if ra_real_rating != blank and ra_real_value > 0
+      assign ra_rating = ra_real_rating.rating | append: ' / ' | append: ra_real_rating.scale_max
+      assign ra_star_count = ra_real_rating.rating | round
+      assign ra_real_text = settings.cro_reviews_product_text
+      if ra_real_text == nil
+        assign ra_real_text = 'Based on [count] reviews'
+      endif
+      if ra_real_count != blank
+        assign ra_text = ra_real_text | escape | replace: '[count]', ra_real_count
+      else
+        assign ra_text = ''
+      endif
+    endif
+  endif
+
+  assign ra_show_demo = false
+  if settings.cro_reviews_show_demo_avatars
+    assign ra_show_demo = true
+  endif
+  assign ra_avatar_border = settings.cro_reviews_avatar_border_color | default: 'var(--color-background, #ffffff)'
+  assign ra_stars_label = settings.cro_reviews_stars_label
+  if ra_stars_label == nil
+    assign ra_stars_label = 'Rated [count] out of 5 stars'
+  endif
+  assign ra_stars_label = ra_stars_label | replace: '[count]', ra_star_count
+
+  assign ra_bg = settings.cro_reviews_bg_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 5%, transparent)'
+  assign ra_border = settings.cro_reviews_border_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 15%, transparent)'
+  assign ra_star = settings.cro_reviews_star_color | default: '#f59e0b'
+  assign ra_rating_color = settings.cro_reviews_rating_color | default: 'var(--color-foreground, #000000)'
+  assign ra_text_color = settings.cro_reviews_text_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 75%, transparent)'
+-%}
+
+{%- capture ra_avatars_html -%}
+  {%- if ra_enabled and ra_avatar_count > 0 -%}
+    {%- for i in (1..ra_avatar_count) -%}
+      {%- liquid
+        assign ra_key = 'cro_reviews_avatar_' | append: i
+        assign ra_image = settings[ra_key]
+      -%}
+      {%- if ra_image != blank -%}
+        {{
+          ra_image
+          | image_url: width: 96
+          | image_tag:
+            width: 32,
+            height: 32,
+            widths: '32, 64, 96',
+            sizes: '32px',
+            loading: 'lazy',
+            decoding: 'async',
+            alt: ra_image.alt,
+            class: 'cro-ra__avatar'
+        }}
+      {%- elsif ra_show_demo -%}
+        {{ 'product-' | append: i | placeholder_svg_tag: 'cro-ra__avatar cro-ra__avatar--placeholder' }}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
+
+{%- liquid
+  assign ra_avatars_html = ra_avatars_html | strip
+  assign ra_has_info = false
+  if ra_star_count > 0 or ra_rating != blank or ra_text != blank
+    assign ra_has_info = true
+  endif
+  if ra_avatars_html == blank and ra_has_info == false
+    assign ra_enabled = false
+  endif
+-%}
+
+{%- if ra_enabled -%}
+<div
+  class="cro-review-avatars"
+  style="--ra-bg: {{ ra_bg }}; --ra-border: {{ ra_border }}; --ra-star: {{ ra_star }}; --ra-rating: {{ ra_rating_color }}; --ra-text: {{ ra_text_color }}; --ra-avatar-border: {{ ra_avatar_border }};"
+>
+  {%- if ra_avatars_html != blank -%}
+    <div class="cro-ra__avatars">
+      {{ ra_avatars_html }}
     </div>
-    <span class="cro-ra__text">Rated Excellent by <strong>2,480+ Verified Buyers</strong></span>
-  </div>
+  {%- endif -%}
+
+  {%- if ra_has_info -%}
+    <div class="cro-ra__info">
+      {%- if ra_star_count > 0 or ra_rating != blank -%}
+        <div class="cro-ra__stars">
+          {%- if ra_star_count > 0 -%}
+            {%- for i in (1..ra_star_count) -%}
+              <span class="cro-ra__star" aria-hidden="true">★</span>
+            {%- endfor -%}
+            {%- if ra_stars_label != blank -%}
+              <span class="visually-hidden">{{ ra_stars_label | escape }}</span>
+            {%- endif -%}
+          {%- endif -%}
+          {%- if ra_rating != blank -%}
+            <span class="cro-ra__rating">{{ ra_rating | escape }}</span>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+      {%- if ra_text != blank -%}
+        <span class="cro-ra__text">{{ ra_text }}</span>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
 </div>
 
 <style>
@@ -31,10 +156,10 @@
     gap: 0.85rem;
     margin-block: 1rem;
     padding: 0.65rem 1rem;
-    background: #f8fafc;
+    background: var(--ra-bg);
     border-radius: 50px;
     width: fit-content;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ra-border);
   }
 
   .cro-ra__avatars {
@@ -46,13 +171,18 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--ra-avatar-border);
     object-fit: cover;
     margin-left: -10px;
   }
 
   .cro-ra__avatar:first-child {
     margin-left: 0;
+  }
+
+  .cro-ra__avatar--placeholder {
+    background: color-mix(in srgb, var(--color-foreground, #000000) 10%, var(--color-background, #ffffff));
+    fill: currentColor;
   }
 
   .cro-ra__info {
@@ -67,19 +197,20 @@
   }
 
   .cro-ra__star {
-    color: #00b67a; /* Trustpilot Green */
+    color: var(--ra-star);
     font-size: 0.9375rem;
   }
 
   .cro-ra__rating {
     font-size: 0.775rem;
     font-weight: 800;
-    color: #0f172a;
+    color: var(--ra-rating);
     margin-left: 0.35rem;
   }
 
   .cro-ra__text {
     font-size: 0.75rem;
-    color: #475569;
+    color: var(--ra-text);
   }
 </style>
+{%- endif -%}

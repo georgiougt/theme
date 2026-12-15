@@ -13,9 +13,13 @@
   name="viewport"
   content="width=device-width,initial-scale=1"
 >
+{%- comment -%}
+  Browser toolbar colour (mobile Chrome / Safari). Blank = let the browser decide (previous behaviour).
+  Theme settings > CRO groups > SEO & browser: cro_browser_theme_color
+{%- endcomment -%}
 <meta
   name="theme-color"
-  content=""
+  content="{{ settings.cro_browser_theme_color }}"
 >
 
 {%- liquid
@@ -87,7 +91,7 @@
 {%- if settings.social_twitter_link != blank -%}
   <meta
     name="twitter:site"
-    content="{{ settings.social_twitter_link | split: 'twitter.com/' | last | prepend: '@' }}"
+    content="{{ settings.social_twitter_link | split: 'twitter.com/' | last | split: 'x.com/' | last | split: '?' | first | remove: '/' | remove: '@' | strip | prepend: '@' | escape }}"
   >
 {%- endif -%}
 <meta
@@ -103,11 +107,30 @@
   content="{{ og_description | escape }}"
 >
 
+{%- comment -%}
+  Browser tab / search result title.
+  Theme settings > CRO groups > SEO & browser:
+    cro_seo_title_separator  (text, default "–")
+    cro_seo_title_tagged     (text, default "tagged") - word shown before the active collection/blog tags
+    cro_seo_title_show_shop  (checkbox, default on)   - append the store name
+  The page number label reuses the existing translation 'content.pagination.page'.
+  Fallbacks reproduce the previous hardcoded title exactly.
+{%- endcomment -%}
+{%- liquid
+  assign seo_title_separator = settings.cro_seo_title_separator | default: '–' | strip | escape
+  assign seo_title_tagged = settings.cro_seo_title_tagged | default: 'tagged' | strip | escape
+  assign seo_title_show_shop = true
+  if settings.cro_seo_title_show_shop == false
+    assign seo_title_show_shop = false
+  endif
+-%}
 <title>
   {{ page_title }}
-  {%- if current_tags %} &ndash; tagged "{{ current_tags | join: ', ' }}"{% endif -%}
-  {%- if current_page != 1 %} &ndash; Page {{ current_page }}{% endif -%}
-  {%- unless page_title contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}
+  {%- if current_tags %} {{ seo_title_separator }} {{ seo_title_tagged }} "{{ current_tags | join: ', ' }}"{% endif -%}
+  {%- if current_page != 1 %} {{ seo_title_separator }} {{ 'content.pagination.page' | t: page: current_page }}{% endif -%}
+  {%- if seo_title_show_shop -%}
+    {%- unless page_title contains shop.name %} {{ seo_title_separator }} {{ shop.name }}{% endunless -%}
+  {%- endif -%}
 </title>
 
 <link

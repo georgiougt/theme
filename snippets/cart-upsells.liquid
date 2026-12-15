@@ -1,173 +1,355 @@
 {% comment %}
   Renders in-drawer product upsell / recommendation cards
   Usage: {% render 'cart-upsells' %}
+
+  Optional param `only`:
+    'markup' - renders only the upsell cards (used inside the re-rendered drawer body)
+    'assets' - renders only the <style> + <script> (rendered once, outside the re-rendered drawer body,
+               so the "add" buttons also work when the drawer content is injected after page load)
+    (blank)  - renders everything
+
+  Theme editor settings (Theme settings > CRO groups), all with code fallbacks:
+    cro_cart_upsells_enable, cro_cart_upsells_heading, cro_cart_upsells_collection,
+    cro_cart_upsells_limit, cro_cart_upsells_show_image, cro_cart_upsells_show_price,
+    cro_cart_upsells_button_label, cro_cart_upsells_adding_label, cro_cart_upsells_added_label,
+    cro_cart_upsells_link_product (off by default: product title links to the product page)
 {% endcomment %}
 
-<div class="cart-drawer-upsells">
-  <div class="cart-drawer-upsells__header">
-    <span class="cart-drawer-upsells__title">Pairs Perfectly With:</span>
-  </div>
+{%- liquid
+  assign only = only | default: 'all'
 
-  <div class="cart-drawer-upsells__items">
-    {%- assign upsell_collection = collections['all'] -%}
-    {%- assign count = 0 -%}
-    {%- for product in upsell_collection.products -%}
-      {%- unless cart.items | map: 'product' contains product -%}
-        {%- if product.available and count < 2 -%}
-          {%- assign count = count | plus: 1 -%}
-          {%- assign first_variant = product.selected_or_first_available_variant -%}
-          <div class="cart-drawer-upsells__card">
-            <div class="cart-drawer-upsells__media">
-              {%- if product.featured_media -%}
-                <img
-                  src="{{ product.featured_media | image_url: width: 120 }}"
-                  alt="{{ product.title | escape }}"
-                  loading="lazy"
-                  width="60"
-                  height="60"
-                >
+  assign cart_upsells_enabled = true
+  if settings.cro_cart_upsells_enable == false
+    assign cart_upsells_enabled = false
+  endif
+-%}
+
+{%- if cart_upsells_enabled -%}
+  {%- unless only == 'assets' -%}
+    {%- liquid
+      assign upsell_heading = settings.cro_cart_upsells_heading
+      if upsell_heading == nil
+        assign upsell_heading = 'You may also like'
+      endif
+      assign upsell_limit = settings.cro_cart_upsells_limit | default: 2
+      assign upsell_button_label = settings.cro_cart_upsells_button_label | default: 'Add'
+      assign upsell_adding_label = settings.cro_cart_upsells_adding_label | default: 'Adding...'
+      assign upsell_added_label = settings.cro_cart_upsells_added_label | default: 'Added'
+
+      # Merchant-picked collection, falling back to all products
+      assign upsell_collection = settings.cro_cart_upsells_collection
+      if upsell_collection == blank or upsell_collection.products_count == 0
+        assign upsell_collection = collections['all']
+      endif
+
+      assign upsell_show_image = true
+      if settings.cro_cart_upsells_show_image == false
+        assign upsell_show_image = false
+      endif
+      assign upsell_show_price = true
+      if settings.cro_cart_upsells_show_price == false
+        assign upsell_show_price = false
+      endif
+
+      comment
+        Optional colours: when left empty the theme colours are used (see CSS fallbacks).
+      endcomment
+      assign upsell_radius = settings.cro_cart_upsells_radius | default: 6
+      capture upsell_style
+        echo '--cu-radius: ' | append: upsell_radius | append: 'px;'
+        if settings.cro_cart_upsells_bg_color != blank
+          echo ' --cu-bg: ' | append: settings.cro_cart_upsells_bg_color | append: ';'
+        endif
+        if settings.cro_cart_upsells_card_bg_color != blank
+          echo ' --cu-card-bg: ' | append: settings.cro_cart_upsells_card_bg_color | append: ';'
+        endif
+        if settings.cro_cart_upsells_text_color != blank
+          echo ' --cu-text: ' | append: settings.cro_cart_upsells_text_color | append: ';'
+        endif
+        if settings.cro_cart_upsells_button_bg_color != blank
+          echo ' --cu-btn-bg: ' | append: settings.cro_cart_upsells_button_bg_color | append: ';'
+        endif
+        if settings.cro_cart_upsells_button_text_color != blank
+          echo ' --cu-btn-text: ' | append: settings.cro_cart_upsells_button_text_color | append: ';'
+        endif
+      endcapture
+
+      assign cart_product_ids = cart.items | map: 'product_id'
+      assign count = 0
+    -%}
+
+    {%- capture upsell_cards -%}
+      {%- for product in upsell_collection.products -%}
+        {%- if count >= upsell_limit -%}
+          {%- break -%}
+        {%- endif -%}
+        {%- unless cart_product_ids contains product.id -%}
+          {%- if product.available -%}
+            {%- assign count = count | plus: 1 -%}
+            {%- assign first_variant = product.selected_or_first_available_variant -%}
+            <div class="cart-drawer-upsells__card">
+              {%- if upsell_show_image -%}
+                <div class="cart-drawer-upsells__media">
+                  {%- if product.featured_media -%}
+                    {{
+                      product.featured_media
+                      | image_url: width: 120
+                      | image_tag:
+                        alt: product.title,
+                        loading: 'lazy',
+                        width: 60,
+                        height: 60,
+                        widths: '60, 120, 180',
+                        sizes: '60px'
+                    }}
+                  {%- else -%}
+                    {{ 'product-1' | placeholder_svg_tag: 'cart-drawer-upsells__placeholder' }}
+                  {%- endif -%}
+                </div>
               {%- endif -%}
+              <div class="cart-drawer-upsells__info">
+                {%- if settings.cro_cart_upsells_link_product -%}
+                  <a class="cart-drawer-upsells__product-title" href="{{ product.url }}">{{ product.title | escape }}</a>
+                {%- else -%}
+                  <span class="cart-drawer-upsells__product-title">{{ product.title | escape }}</span>
+                {%- endif -%}
+                {%- if upsell_show_price -%}
+                  <span class="cart-drawer-upsells__price">{{ first_variant.price | money }}</span>
+                {%- endif -%}
+              </div>
+              <div class="cart-drawer-upsells__action">
+                <button
+                  type="button"
+                  class="cart-drawer-upsells__btn"
+                  data-variant-id="{{ first_variant.id }}"
+                  on:click="#cart-drawer-upsell-add"
+                >
+                  {{- upsell_button_label | escape -}}
+                </button>
+              </div>
             </div>
-            <div class="cart-drawer-upsells__info">
-              <span class="cart-drawer-upsells__product-title">{{ product.title }}</span>
-              <span class="cart-drawer-upsells__price">{{ first_variant.price | money }}</span>
-            </div>
-            <div class="cart-drawer-upsells__action">
-              <button
-                type="button"
-                class="cart-drawer-upsells__btn"
-                data-variant-id="{{ first_variant.id }}"
-                on:click="#cart-drawer-upsell-add"
-              >
-                + Add
-              </button>
-            </div>
+          {%- endif -%}
+        {%- endunless -%}
+      {%- endfor -%}
+    {%- endcapture -%}
+
+    {%- comment -%} Nothing is rendered when there is no product left to offer {%- endcomment -%}
+    {%- if count > 0 -%}
+      <div
+        class="cart-drawer-upsells"
+        data-label-add="{{ upsell_button_label | escape }}"
+        data-label-adding="{{ upsell_adding_label | escape }}"
+        data-label-added="{{ upsell_added_label | escape }}"
+        data-cart-add-url="{{ routes.cart_add_url }}"
+        data-cart-url="{{ routes.cart_url }}"
+        data-context="{{ context | default: 'drawer' | escape }}"
+        style="{{ upsell_style | strip }}"
+      >
+        {%- if upsell_heading != blank -%}
+          <div class="cart-drawer-upsells__header">
+            <span class="cart-drawer-upsells__title">{{ upsell_heading | escape }}</span>
           </div>
         {%- endif -%}
-      {%- endunless -%}
-    {%- endfor -%}
-  </div>
-</div>
 
-<style>
-  .cart-drawer-upsells {
-    padding: 0.75rem 1.25rem;
-    background-color: var(--color-background, #ffffff);
-    border-top: 1px dashed rgb(var(--color-foreground-rgb, 0 0 0) / 0.15);
-    border-bottom: 1px dashed rgb(var(--color-foreground-rgb, 0 0 0) / 0.15);
-    margin-block: 0.5rem;
-  }
+        <div class="cart-drawer-upsells__items">
+          {{ upsell_cards }}
+        </div>
+      </div>
+    {%- endif -%}
+  {%- endunless -%}
 
-  .cart-drawer-upsells__header {
-    margin-bottom: 0.5rem;
-  }
+  {%- unless only == 'markup' -%}
+    <style>
+      .cart-drawer-upsells {
+        padding: 0.75rem 1.25rem;
+        background-color: var(--cu-bg, var(--color-background));
+        border-top: 1px dashed color-mix(in srgb, var(--color-foreground) 15%, transparent);
+        border-bottom: 1px dashed color-mix(in srgb, var(--color-foreground) 15%, transparent);
+        margin-block: 0.5rem;
+      }
 
-  .cart-drawer-upsells__title {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-foreground, #334155);
-  }
+      .cart-drawer-upsells__header {
+        margin-bottom: 0.5rem;
+      }
 
-  .cart-drawer-upsells__items {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
+      .cart-drawer-upsells__title {
+        font-size: 0.8125rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--cu-text, var(--color-foreground));
+      }
 
-  .cart-drawer-upsells__card {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem;
-    border-radius: 6px;
-    background-color: var(--color-background-secondary, #f8fafc);
-  }
+      .cart-drawer-upsells__items {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
 
-  .cart-drawer-upsells__media img {
-    border-radius: 4px;
-    object-fit: cover;
-    display: block;
-  }
+      .cart-drawer-upsells__card {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.5rem;
+        border-radius: var(--cu-radius, 6px);
+        background-color: var(--cu-card-bg, color-mix(in srgb, var(--color-foreground) 4%, transparent));
+      }
 
-  .cart-drawer-upsells__info {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-width: 0;
-  }
+      .cart-drawer-upsells__media img {
+        border-radius: 4px;
+        object-fit: cover;
+        display: block;
+      }
 
-  .cart-drawer-upsells__product-title {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+      .cart-drawer-upsells__placeholder {
+        display: block;
+        width: 60px;
+        height: 60px;
+        border-radius: 4px;
+        fill: currentColor;
+        background-color: color-mix(in srgb, var(--color-foreground) 8%, transparent);
+      }
 
-  .cart-drawer-upsells__price {
-    font-size: 0.75rem;
-    color: var(--color-foreground, #64748b);
-  }
+      .cart-drawer-upsells__info {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+      }
 
-  .cart-drawer-upsells__btn {
-    padding: 0.35rem 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--color-button-text, #ffffff);
-    background-color: var(--color-button-background, #0f172a);
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: transform 0.15s ease, opacity 0.15s ease;
-  }
+      .cart-drawer-upsells__product-title {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--cu-text, inherit);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
 
-  .cart-drawer-upsells__btn:hover {
-    opacity: 0.9;
-    transform: translateY(-1px);
-  }
-</style>
+      a.cart-drawer-upsells__product-title {
+        text-decoration: none;
+      }
 
-<script>
-  (function () {
-    document.addEventListener('click', function (e) {
-      const btn = e.target.closest('.cart-drawer-upsells__btn');
-      if (!btn) return;
+      a.cart-drawer-upsells__product-title:hover {
+        text-decoration: underline;
+      }
 
-      const variantId = btn.dataset.variantId;
-      if (!variantId) return;
+      .cart-drawer-upsells__price {
+        font-size: 0.75rem;
+        color: var(--cu-text, color-mix(in srgb, var(--color-foreground) 70%, transparent));
+      }
 
-      btn.disabled = true;
-      btn.textContent = 'Adding...';
+      .cart-drawer-upsells__btn {
+        padding: 0.35rem 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--cu-btn-text, var(--color-background));
+        background-color: var(--cu-btn-bg, var(--color-foreground));
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: transform 0.15s ease, opacity 0.15s ease;
+      }
 
-      fetch('/cart/add.js', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: [{ id: parseInt(variantId, 10), quantity: 1 }] })
-      })
-        .then(response => response.json())
-        .then(data => {
-          btn.textContent = 'Added ✓';
-          setTimeout(() => {
-            btn.disabled = false;
-            btn.textContent = '+ Add';
-          }, 1500);
+      .cart-drawer-upsells__btn:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+      }
 
-          // Dispatch standard cart update event
-          document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: data } }));
-          
-          // Trigger section rendering API or refresh cart drawer if available
-          if (typeof Shopify !== 'undefined' && Shopify.onCartUpdate) {
-            Shopify.onCartUpdate();
-          }
-          window.location.reload();
-        })
-        .catch(err => {
-          console.error('Upsell add error:', err);
-          btn.disabled = false;
-          btn.textContent = '+ Add';
+      @media (prefers-reduced-motion: reduce) {
+        .cart-drawer-upsells__btn {
+          transition: none;
+        }
+
+        .cart-drawer-upsells__btn:hover {
+          transform: none;
+        }
+      }
+    </style>
+
+    <script>
+      (function () {
+        // Bind once, even if this snippet is rendered again (section re-render / theme editor)
+        if (window.__croCartUpsellsBound) return;
+        window.__croCartUpsellsBound = true;
+
+        document.addEventListener('click', function (e) {
+          const btn = e.target.closest('.cart-drawer-upsells__btn');
+          if (!btn) return;
+
+          const variantId = btn.dataset.variantId;
+          if (!variantId) return;
+
+          // Button labels and cart URLs come from the theme settings via data-attributes
+          const wrapper = btn.closest('.cart-drawer-upsells');
+          const config = wrapper ? wrapper.dataset : {};
+          const labelAdd = config.labelAdd || 'Add';
+          const labelAdding = config.labelAdding || 'Adding...';
+          const labelAdded = config.labelAdded || 'Added';
+          const cartAddUrl = config.cartAddUrl || '/cart/add';
+          const cartUrl = config.cartUrl || '/cart';
+
+          btn.disabled = true;
+          btn.textContent = labelAdding;
+
+          fetch(cartAddUrl + '.js?sections=cart-drawer-section', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ items: [{ id: parseInt(variantId, 10), quantity: 1 }] })
+          })
+            .then((response) => response.json())
+            .then((data) => {
+              // Shopify answers with { status, message, description } when the item could not be added
+              if (data && data.status) throw new Error(data.description || data.message || 'Cart error');
+
+              btn.textContent = labelAdded;
+              setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = labelAdd;
+              }, 1800);
+
+              // Update cart drawer dynamically from rendered section HTML
+              if (data.sections && data.sections['cart-drawer-section']) {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(data.sections['cart-drawer-section'], 'text/html');
+                const newInner = doc.querySelector('.cart-drawer__inner');
+                const currentInner = document.querySelector('.cart-drawer__inner');
+                if (newInner && currentInner) {
+                  currentInner.className = newInner.className;
+                  currentInner.innerHTML = newInner.innerHTML;
+                }
+              }
+
+              // Cart page (no drawer to refresh): reload so the item list and totals are up to date
+              if (config.context === 'page') {
+                window.location.reload();
+                return;
+              }
+
+              // Fetch full cart data to broadcast to free shipping bar & header cart bubbles
+              fetch(cartUrl + '.js')
+                .then((res) => res.json())
+                .then((cart) => {
+                  document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart } }));
+
+                  // Update all cart count bubbles
+                  const bubbles = document.querySelectorAll(
+                    '.header-actions__cart-icon .cart-bubble, .theme-drawer__badge, [data-cart-count]'
+                  );
+                  bubbles.forEach((b) => {
+                    b.textContent = cart.item_count;
+                    b.classList.toggle('visually-hidden', cart.item_count === 0);
+                  });
+                })
+                .catch(() => {});
+            })
+            .catch((err) => {
+              console.error('Upsell add error:', err);
+              btn.disabled = false;
+              btn.textContent = labelAdd;
+            });
         });
-    });
-  })();
-</script>
+      })();
+    </script>
+  {%- endunless -%}
+{%- endif -%}

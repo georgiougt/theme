@@ -23,7 +23,7 @@
     {% render 'gap-style', value: gap_between_elements, name: 'marquee-gap' %}
     --marquee-direction: {{ section.settings.movement_direction }};
   "
-  data-speed-factor="25"
+  data-speed-factor="{{ section.settings.speed_factor | default: 25 }}"
   data-movement-direction="{{ section.settings.movement_direction }}"
 >
   <div
@@ -133,6 +133,16 @@
         }
       ],
       "default": "normal"
+    },
+    {
+      "type": "range",
+      "id": "speed_factor",
+      "label": "Loop duration",
+      "info": "Lower values scroll faster, higher values scroll slower.",
+      "min": 5,
+      "max": 100,
+      "step": 5,
+      "default": 25
     },
     {
       "type": "color",

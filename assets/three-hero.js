@@ -1,6 +1,6 @@
 /**
  * Three.js 3D Hero Canvas Web Component
- * ConvertStudio & Gaia Theme 3D Visual Effects Suite (10 Animations)
+ * Gaia: 3D Hero section - 3D visual effects (10 animations), all options come from data-attributes
  */
 if (!customElements.get('three-hero-canvas')) {
   customElements.define(
@@ -19,11 +19,58 @@ if (!customElements.get('three-hero-canvas')) {
         this.animationFrameId = null;
         this.clock = null;
         this.observer = null;
+        this.viewObserver = null;
+        this.started = false;
+        this.inView = false;
+        this.reducedMotion = false;
+        this.blending = null;
+        this.onWindowResize = this.onWindowResize.bind(this);
+        this.onMouseMove = this.onMouseMove.bind(this);
       }
 
       connectedCallback() {
+        // Merchant setting: skip the 3D effect entirely on small screens (data-mobile="false")
+        if (
+          this.getProp('data-mobile', 'true') === 'false' &&
+          window.matchMedia('(max-width: 749px)').matches
+        ) {
+          return;
+        }
+
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Only download Three.js and start rendering once the hero is near the viewport,
+        // and pause the render loop while it is scrolled out of view.
+        if ('IntersectionObserver' in window) {
+          this.viewObserver = new IntersectionObserver(
+            (entries) => {
+              this.inView = entries[entries.length - 1].isIntersecting;
+              if (this.inView) {
+                if (!this.started) {
+                  this.started = true;
+                  this.boot();
+                } else {
+                  this.startAnimationLoop();
+                }
+              } else {
+                this.stopAnimationLoop();
+              }
+            },
+            { rootMargin: '200px 0px' }
+          );
+          this.viewObserver.observe(this);
+        } else {
+          this.inView = true;
+          this.started = true;
+          this.boot();
+        }
+      }
+
+      boot() {
         this.loadThreeJS()
           .then(() => {
+            // Skip if removed meanwhile, or already initialised by a quick disconnect/reconnect
+            if (!this.isConnected || this.renderer) return;
             this.init3D();
             this.setupObserver();
           })
@@ -31,17 +78,36 @@ if (!customElements.get('three-hero-canvas')) {
       }
 
       disconnectedCallback() {
-        if (this.animationFrameId) {
-          cancelAnimationFrame(this.animationFrameId);
-        }
+        this.stopAnimationLoop();
         if (this.observer) {
           this.observer.disconnect();
+          this.observer = null;
+        }
+        if (this.viewObserver) {
+          this.viewObserver.disconnect();
+          this.viewObserver = null;
         }
         window.removeEventListener('resize', this.onWindowResize);
         document.removeEventListener('mousemove', this.onMouseMove);
+
+        // Free GPU memory (matters in the theme editor, where sections re-render often)
+        this.disposeGroup(this.activeGroup);
+        this.activeGroup = null;
+        if (this.renderer) {
+          this.renderer.dispose();
+          if (this.renderer.domElement && this.renderer.domElement.parentNode === this) {
+            this.removeChild(this.renderer.domElement);
+          }
+          this.renderer = null;
+        }
+        this.scene = null;
+        this.camera = null;
+        this.started = false;
+        this.inView = false;
       }
 
       setupObserver() {
+        if (this.observer) this.observer.disconnect();
         this.observer = new MutationObserver(() => {
           this.rebuild3D();
         });
@@ -49,16 +115,66 @@ if (!customElements.get('three-hero-canvas')) {
       }
 
       loadThreeJS() {
-        return new Promise((resolve, reject) => {
-          if (window.THREE) {
-            resolve();
-            return;
+        if (window.THREE) return Promise.resolve();
+        // Share one loader between all 3D hero sections on the page
+        if (!window.__threeHeroLoader) {
+          const src =
+            this.getProp('data-three-src', '') ||
+            'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+          window.__threeHeroLoader = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = true;
+            script.onload = () => resolve();
+            script.onerror = (e) => {
+              window.__threeHeroLoader = null;
+              reject(e);
+            };
+            document.head.appendChild(script);
+          });
+        }
+        return window.__threeHeroLoader;
+      }
+
+      getNumber(name, fallback) {
+        const value = parseFloat(this.getAttribute(name));
+        return Number.isFinite(value) ? value : fallback;
+      }
+
+      /**
+       * Turns any CSS colour the theme palette can output (hex, rgb(), rgba(), hsl(), colour names ...) into a
+       * THREE.Color. Returns null when the value is empty, invalid or fully transparent.
+       */
+      parseColor(value) {
+        const text = (value || '').trim();
+        if (!text) return null;
+        const ctx = document.createElement('canvas').getContext('2d');
+        if (!ctx) return new window.THREE.Color(text);
+
+        // The canvas normalises the value to "#rrggbb", "rgba(r, g, b, a)" or "color(srgb r g b / a)".
+        // An invalid value leaves the previous colour in place, so two different start colours reveal it.
+        ctx.fillStyle = '#000000';
+        ctx.fillStyle = text;
+        const normalized = ctx.fillStyle;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = text;
+        if (ctx.fillStyle !== normalized) return null;
+        if (normalized.charAt(0) === '#') return new window.THREE.Color(normalized);
+
+        const parts = (normalized.replace(/^[a-z]+\((?:[a-z][\w-]* )?/i, '').match(/[\d.]+(?:e-?\d+)?/gi) || []).map(Number);
+        if (parts.length < 3 || parts[3] === 0) return null;
+        const max = normalized.indexOf('rgb') === 0 ? 255 : 1;
+        return new window.THREE.Color(parts[0] / max, parts[1] / max, parts[2] / max);
+      }
+
+      disposeGroup(group) {
+        if (!group) return;
+        group.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (obj.material.map) obj.material.map.dispose();
+            obj.material.dispose();
           }
-          const script = document.createElement('script');
-          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-          script.onload = () => resolve();
-          script.onerror = (e) => reject(e);
-          document.head.appendChild(script);
         });
       }
 
@@ -94,34 +210,43 @@ if (!customElements.get('three-hero-canvas')) {
         this.buildSceneGroup();
 
         // 5. Listeners
-        this.onWindowResize = this.onWindowResize.bind(this);
-        this.onMouseMove = this.onMouseMove.bind(this);
+        window.addEventListener('resize', this.onWindowResize, { passive: true });
+        document.addEventListener('mousemove', this.onMouseMove, { passive: true });
 
-        window.addEventListener('resize', this.onWindowResize, false);
-        document.addEventListener('mousemove', this.onMouseMove, false);
-
-        // 6. Animation Loop
-        this.startAnimationLoop();
+        // 6. Animation Loop (a single static frame when the visitor prefers reduced motion)
+        if (this.reducedMotion) {
+          this.renderFrame();
+        } else if (this.inView) {
+          this.startAnimationLoop();
+        }
       }
 
       rebuild3D() {
         if (!this.scene || !window.THREE) return;
         if (this.activeGroup) {
           this.scene.remove(this.activeGroup);
+          this.disposeGroup(this.activeGroup);
           this.activeGroup = null;
         }
         this.buildSceneGroup();
+        if (this.reducedMotion) this.renderFrame();
       }
 
       buildSceneGroup() {
         const THREE = window.THREE;
         const animationType = this.getProp('data-animation', 'wave_field');
-        const primaryColorHex = this.getProp('data-primary-color', '#38bdf8');
-        const accentColorHex = this.getProp('data-accent-color', '#818cf8');
         const isWireframe = this.getProp('data-wireframe', 'true') === 'true';
 
-        const primaryColor = new THREE.Color(primaryColorHex);
-        const accentColor = new THREE.Color(accentColorHex);
+        const primaryColor = this.parseColor(this.getAttribute('data-primary-color')) || new THREE.Color(1, 1, 1);
+        // "Additive" blending glows on dark backgrounds but makes dark colours invisible: those are drawn normally
+        const isDark = primaryColor.r * 0.299 + primaryColor.g * 0.587 + primaryColor.b * 0.114 < 0.25;
+        this.blending = isDark ? THREE.NormalBlending : THREE.AdditiveBlending;
+        // No accent colour chosen: use a softer shade of the main colour
+        const accentColor =
+          this.parseColor(this.getAttribute('data-accent-color')) ||
+          (isDark
+            ? primaryColor.clone().lerp(new THREE.Color(1, 1, 1), 0.4)
+            : primaryColor.clone().multiplyScalar(0.6));
 
         this.activeGroup = new THREE.Group();
 
@@ -157,6 +282,12 @@ if (!customElements.get('three-hero-canvas')) {
           default:
             this.buildWaveField(primaryColor, accentColor);
             break;
+        }
+
+        // Merchant setting: overall size of the 3D object (percent, 100 = original size)
+        const scale = this.getNumber('data-scale', 100) / 100;
+        if (scale > 0 && scale !== 1) {
+          this.activeGroup.scale.setScalar(scale);
         }
 
         this.scene.add(this.activeGroup);
@@ -213,7 +344,7 @@ if (!customElements.get('three-hero-canvas')) {
           vertexColors: true,
           transparent: true,
           opacity: 0.8,
-          blending: THREE.AdditiveBlending,
+          blending: this.blending,
           depthWrite: false
         });
 
@@ -241,7 +372,7 @@ if (!customElements.get('three-hero-canvas')) {
           wireframe: isWireframe,
           transparent: true,
           opacity: 0.6,
-          blending: THREE.AdditiveBlending
+          blending: this.blending
         });
 
         const knotMesh = new THREE.Mesh(geometry, material);
@@ -330,7 +461,7 @@ if (!customElements.get('three-hero-canvas')) {
           vertexColors: true,
           transparent: true,
           opacity: 0.75,
-          blending: THREE.AdditiveBlending,
+          blending: this.blending,
           depthWrite: false
         });
 
@@ -382,7 +513,8 @@ if (!customElements.get('three-hero-canvas')) {
           vertexColors: true,
           transparent: true,
           opacity: 0.85,
-          blending: THREE.AdditiveBlending
+          blending: this.blending,
+          depthWrite: this.blending === THREE.AdditiveBlending
         });
 
         const points = new THREE.Points(geometry, material);
@@ -494,7 +626,8 @@ if (!customElements.get('three-hero-canvas')) {
           vertexColors: true,
           transparent: true,
           opacity: 0.8,
-          blending: THREE.AdditiveBlending
+          blending: this.blending,
+          depthWrite: this.blending === THREE.AdditiveBlending
         });
 
         const points = new THREE.Points(geometry, material);
@@ -592,6 +725,7 @@ if (!customElements.get('three-hero-canvas')) {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(width, height);
+        if (this.reducedMotion) this.renderFrame();
       }
 
       onMouseMove(event) {
@@ -599,36 +733,52 @@ if (!customElements.get('three-hero-canvas')) {
         this.mouseY = event.clientY - window.innerHeight / 2;
       }
 
+      renderFrame() {
+        if (!this.renderer || !this.scene || !this.camera) return;
+
+        const time = this.clock.getElapsedTime();
+        const speed = this.getNumber('data-speed', 5);
+        const rotation = this.getNumber('data-rotation', 5);
+        const enableParallax = this.getProp('data-parallax', 'true') === 'true';
+        // Merchant setting: how far the camera follows the mouse (8 = original strength)
+        const parallaxStrength = this.getNumber('data-parallax-strength', 8) / 100;
+
+        // Animate 3D Object Group
+        if (this.activeGroup && this.activeGroup.userData.animate) {
+          this.activeGroup.userData.animate(time, speed, rotation);
+        }
+
+        // Camera Parallax Easing
+        if (enableParallax && !this.reducedMotion) {
+          this.targetX = this.mouseX * parallaxStrength;
+          this.targetY = this.mouseY * parallaxStrength;
+          this.camera.position.x += (this.targetX - this.camera.position.x) * 0.05;
+          this.camera.position.y += (-this.targetY - this.camera.position.y) * 0.05;
+        } else {
+          this.camera.position.x += (0 - this.camera.position.x) * 0.05;
+          this.camera.position.y += (0 - this.camera.position.y) * 0.05;
+        }
+
+        this.camera.lookAt(this.scene.position);
+        this.renderer.render(this.scene, this.camera);
+      }
+
       startAnimationLoop() {
+        if (this.animationFrameId || this.reducedMotion || !this.renderer) return;
+
         const animate = () => {
           this.animationFrameId = requestAnimationFrame(animate);
-
-          const time = this.clock.getElapsedTime();
-          const speed = parseFloat(this.getProp('data-speed', 5));
-          const rotation = parseFloat(this.getProp('data-rotation', 5));
-          const enableParallax = this.getProp('data-parallax', 'true') === 'true';
-
-          // Animate 3D Object Group
-          if (this.activeGroup && this.activeGroup.userData.animate) {
-            this.activeGroup.userData.animate(time, speed, rotation);
-          }
-
-          // Camera Parallax Easing
-          if (enableParallax) {
-            this.targetX = this.mouseX * 0.08;
-            this.targetY = this.mouseY * 0.08;
-            this.camera.position.x += (this.targetX - this.camera.position.x) * 0.05;
-            this.camera.position.y += (-this.targetY - this.camera.position.y) * 0.05;
-          } else {
-            this.camera.position.x += (0 - this.camera.position.x) * 0.05;
-            this.camera.position.y += (0 - this.camera.position.y) * 0.05;
-          }
-
-          this.camera.lookAt(this.scene.position);
-          this.renderer.render(this.scene, this.camera);
+          this.renderFrame();
         };
 
         animate();
+      }
+
+      stopAnimationLoop() {
+        if (this.animationFrameId) {
+          cancelAnimationFrame(this.animationFrameId);
+          this.animationFrameId = null;
+        }
       }
     }
   );

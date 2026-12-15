@@ -1,54 +1,193 @@
 {% comment %}
-  Gaia 3D Visual Effects Hero Section
-  ConvertStudio Theme
+  Gaia: 3D Hero - hero banner with an optional Three.js animation (assets/three-hero.js)
 {% endcomment %}
 
-<script src="{{ 'three-hero.js' | asset_url }}" defer="defer"></script>
+{%- liquid
+  assign show_animation = true
+  if section.settings.show_animation == false
+    assign show_animation = false
+  endif
+
+  assign heading_tag = section.settings.heading_tag | default: 'h1'
+
+  assign justify = 'center'
+  assign text_align = section.settings.content_alignment | default: 'center'
+  case text_align
+    when 'left'
+      assign justify = 'flex-start'
+    when 'right'
+      assign justify = 'flex-end'
+  endcase
+
+  assign font_choice = section.settings.font_family | default: 'brand'
+  case font_choice
+    when 'heading'
+      assign hero_font = 'var(--font-heading--family)'
+    when 'body'
+      assign hero_font = 'var(--font-body--family)'
+    else
+      assign hero_font = "var(--cro-brand-font, var(--font-heading--family, sans-serif))"
+  endcase
+
+  assign tagline_transform = 'uppercase'
+  if section.settings.tagline_uppercase == false
+    assign tagline_transform = 'none'
+  endif
+
+  assign height_desktop = section.settings.section_height | default: '85vh'
+  if height_desktop == 'custom'
+    assign height_desktop = section.settings.section_height_custom | default: 85 | append: 'vh'
+  endif
+  assign height_mobile = section.settings.section_height_mobile | default: 'inherit'
+  if height_mobile == 'custom'
+    assign height_mobile = section.settings.section_height_custom_mobile | default: 85 | append: 'vh'
+  endif
+
+  assign text_align_mobile = section.settings.content_alignment_mobile | default: 'inherit'
+  assign justify_mobile = 'center'
+  case text_align_mobile
+    when 'left'
+      assign justify_mobile = 'flex-start'
+    when 'right'
+      assign justify_mobile = 'flex-end'
+  endcase
+
+  assign overlay_opacity = section.settings.overlay_opacity | default: 0
+  assign overlay_alpha = overlay_opacity | divided_by: 100.0
+  assign overlay_bg = section.settings.overlay_color | default: '#000000' | color_modify: 'alpha', overlay_alpha
+
+  # Colors: text and 3D object follow the theme background color, the gradient follows the theme text color.
+  # Blank optional colors are derived from these, so every pair stays readable.
+  assign heading_color = section.settings.heading_color | default: 'var(--color-background)'
+  assign soft_text_color = 'color-mix(in srgb, ' | append: heading_color | append: ' 85%, transparent)'
+  assign tagline_color = section.settings.tagline_color | default: soft_text_color
+  assign description_color = section.settings.text_color | default: soft_text_color
+  assign gradient_start = section.settings.bg_gradient_start | default: 'var(--color-foreground)'
+  assign gradient_end = 'color-mix(in srgb, ' | append: gradient_start | append: ' 85%, var(--color-background))'
+  if section.settings.bg_gradient_end != blank
+    assign gradient_end = section.settings.bg_gradient_end
+  endif
+
+  # The background image is the page's main image when this hero is one of the first sections: load it right away.
+  assign bg_loading = 'lazy'
+  assign bg_priority = 'auto'
+  if section.index != blank and section.index <= 2
+    assign bg_loading = 'eager'
+    assign bg_priority = 'high'
+  endif
+-%}
+
+{%- if show_animation -%}
+  <script src="{{ 'three-hero.js' | asset_url }}" defer="defer"></script>
+{%- endif -%}
 
 <div class="three-hero-section color-custom-{{ section.id }}" style="
-  min-height: {{ section.settings.section_height | default: '85vh' }};
-  background: linear-gradient(135deg, {{ section.settings.bg_gradient_start | default: '#0f172a' }} 0%, {{ section.settings.bg_gradient_end | default: '#1e1b4b' }} 100%);
+  --three-hero-min-height: {{ height_desktop }};
+  {%- if height_mobile != 'inherit' %} --three-hero-min-height-mobile: {{ height_mobile }};{% endif %}
+  {%- if text_align_mobile != 'inherit' %} --three-hero-text-align-mobile: {{ text_align_mobile }}; --three-hero-justify-mobile: {{ justify_mobile }};{% endif %}
+  --three-hero-padding-top: {{ section.settings.padding_top | default: 0 }}px;
+  --three-hero-padding-bottom: {{ section.settings.padding_bottom | default: 0 }}px;
+  {%- if section.settings.custom_padding_mobile %} --three-hero-padding-top-mobile: {{ section.settings.padding_top_mobile | default: 0 }}px; --three-hero-padding-bottom-mobile: {{ section.settings.padding_bottom_mobile | default: 0 }}px;{% endif %}
+  --three-hero-align: {{ section.settings.content_position | default: 'center' }};
+  --three-hero-justify: {{ justify }};
+  --three-hero-text-align: {{ text_align }};
+  --three-hero-max-width: {{ section.settings.content_max_width | default: 800 }}px;
+  --three-hero-font: {{ hero_font }};
+  --three-hero-tagline-scale: {{ section.settings.tagline_size | default: 100 | divided_by: 100.0 }};
+  --three-hero-tagline-transform: {{ tagline_transform }};
+  --three-hero-heading-scale: {{ section.settings.heading_size | default: 100 | divided_by: 100.0 }};
+  --three-hero-text-scale: {{ section.settings.text_size | default: 100 | divided_by: 100.0 }};
+  --three-hero-button-scale: {{ section.settings.button_size | default: 100 | divided_by: 100.0 }};
+  --three-hero-button-radius: {{ section.settings.button_radius | default: 50 }}px;
+  --three-hero-effect-opacity: {{ section.settings.effect_opacity | default: 30 | divided_by: 100.0 }};
+  --three-hero-image-opacity: {{ section.settings.background_image_opacity | default: 100 | divided_by: 100.0 }};
+  background: linear-gradient({{ section.settings.gradient_angle | default: 135 }}deg, {{ gradient_start }} 0%, {{ gradient_end }} 100%);
 ">
-  <three-hero-canvas
-    class="three-hero-canvas"
-    data-animation="{{ section.settings.animation_type | default: 'wave_field' }}"
-    data-primary-color="{{ section.settings.primary_color | default: '#38bdf8' }}"
-    data-accent-color="{{ section.settings.accent_color | default: '#818cf8' }}"
-    data-wireframe="{{ section.settings.wireframe_mode }}"
-    data-speed="{{ section.settings.animation_speed | default: 5 }}"
-    data-rotation="{{ section.settings.rotation_speed | default: 5 }}"
-    data-parallax="{{ section.settings.enable_parallax }}"
-  ></three-hero-canvas>
+  {%- if section.settings.background_image != blank -%}
+    {%- comment -%} Optional background image: also the fallback visual when the 3D effect is off or hidden on mobile. {%- endcomment -%}
+    {{
+      section.settings.background_image
+      | image_url: width: 2400
+      | image_tag:
+        class: 'three-hero-bg-image',
+        loading: bg_loading,
+        fetchpriority: bg_priority,
+        decoding: 'async',
+        alt: '',
+        widths: '480, 750, 1100, 1500, 2000, 2400',
+        sizes: '100vw'
+    }}
+  {%- endif -%}
+
+  {%- if overlay_opacity > 0 -%}
+    <div class="three-hero-overlay" style="background: {{ overlay_bg }};" aria-hidden="true"></div>
+  {%- endif -%}
+
+  {%- if show_animation -%}
+    <three-hero-canvas
+      class="three-hero-canvas"
+      {% if section.settings.three_library_url != blank %}
+        data-three-src="{{ section.settings.three_library_url | escape }}"
+      {% endif %}
+      aria-hidden="true"
+      data-animation="{{ section.settings.animation_type | default: 'wave_field' }}"
+      data-primary-color="{{ section.settings.primary_color | default: settings.page_background_color }}"
+      {% if section.settings.accent_color != blank %}
+        data-accent-color="{{ section.settings.accent_color }}"
+      {% endif %}
+      data-wireframe="{{ section.settings.wireframe_mode }}"
+      data-speed="{{ section.settings.animation_speed | default: 5 }}"
+      data-rotation="{{ section.settings.rotation_speed | default: 5 }}"
+      data-parallax="{{ section.settings.enable_parallax }}"
+      data-parallax-strength="{{ section.settings.parallax_strength | default: 8 }}"
+      data-scale="{{ section.settings.object_scale | default: 100 }}"
+      data-mobile="{% if section.settings.show_on_mobile == false %}false{% else %}true{% endif %}"
+    ></three-hero-canvas>
+  {%- endif -%}
 
   <div class="three-hero-content page-width">
     {%- if section.settings.subheading != blank -%}
-      <span class="three-hero-tagline" style="color: {{ section.settings.tagline_color | default: '#38bdf8' }};">
-        {{- section.settings.subheading -}}
+      <span class="three-hero-tagline" style="color: {{ tagline_color }};">
+        {{- section.settings.subheading | escape -}}
       </span>
     {%- endif -%}
 
     {%- if section.settings.heading != blank -%}
-      <h1 class="three-hero-title" style="color: {{ section.settings.heading_color | default: '#ffffff' }};">
-        {{- section.settings.heading -}}
-      </h1>
+      <{{ heading_tag }} class="three-hero-title" style="color: {{ heading_color }};">
+        {{- section.settings.heading | escape -}}
+      </{{ heading_tag }}>
     {%- endif -%}
 
     {%- if section.settings.text != blank -%}
-      <p class="three-hero-description" style="color: {{ section.settings.text_color | default: '#cbd5e1' }};">
-        {{- section.settings.text -}}
+      <p class="three-hero-description" style="color: {{ description_color }};">
+        {{- section.settings.text | escape | newline_to_br -}}
       </p>
     {%- endif -%}
 
     {%- if section.settings.button_label != blank -%}
       <a
-        href="{{ section.settings.button_link | default: '/collections/all' }}"
-        class="three-hero-button"
+        href="{{ section.settings.button_link | default: routes.all_products_collection_url }}"
+        class="three-hero-button{% if section.settings.button_bg_hover != blank %} three-hero-button--hover-bg{% endif %}{% if section.settings.button_text_hover != blank %} three-hero-button--hover-text{% endif %}"
+        {% if section.settings.button_new_tab %}target="_blank" rel="noopener"{% endif %}
         style="
-          background: {{ section.settings.button_bg | default: '#ffffff' }};
-          color: {{ section.settings.button_text | default: '#0f172a' }};
+          background: {{ section.settings.button_bg | default: 'var(--color-background)' }};
+          color: {{ section.settings.button_text | default: 'var(--color-foreground)' }};
+          {%- if section.settings.button_bg_hover != blank %} --three-hero-button-hover-bg: {{ section.settings.button_bg_hover }};{% endif %}
+          {%- if section.settings.button_text_hover != blank %} --three-hero-button-hover-text: {{ section.settings.button_text_hover }};{% endif %}
         "
       >
-        {{ section.settings.button_label }}
+        {{ section.settings.button_label | escape }}
+      </a>
+    {%- endif -%}
+
+    {%- if section.settings.button_2_label != blank -%}
+      <a
+        href="{{ section.settings.button_2_link | default: routes.all_products_collection_url }}"
+        class="three-hero-button three-hero-button--secondary"
+        {% if section.settings.button_2_new_tab %}target="_blank" rel="noopener"{% endif %}
+        style="color: {{ section.settings.button_2_color | default: 'var(--color-background)' }}; border-color: {{ section.settings.button_2_color | default: 'var(--color-background)' }};{% if section.settings.button_2_bg != blank and section.settings.button_2_bg.alpha != 0 %} background: {{ section.settings.button_2_bg }};{% endif %}"
+      >
+        {{ section.settings.button_2_label | escape }}
       </a>
     {%- endif -%}
   </div>
@@ -58,10 +197,32 @@
   .three-hero-section {
     position: relative;
     width: 100%;
+    min-height: var(--three-hero-min-height, 85vh);
+    padding-block: var(--three-hero-padding-top, 0px) var(--three-hero-padding-bottom, 0px);
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: var(--three-hero-align, center);
+    justify-content: var(--three-hero-justify, center);
     overflow: hidden;
+  }
+
+  @media screen and (max-width: 749px) {
+    .three-hero-section {
+      min-height: var(--three-hero-min-height-mobile, var(--three-hero-min-height, 85vh));
+      padding-block: var(--three-hero-padding-top-mobile, var(--three-hero-padding-top, 0px))
+        var(--three-hero-padding-bottom-mobile, var(--three-hero-padding-bottom, 0px));
+      justify-content: var(--three-hero-justify-mobile, var(--three-hero-justify, center));
+    }
+
+    .three-hero-section .three-hero-content {
+      text-align: var(--three-hero-text-align-mobile, var(--three-hero-text-align, center));
+    }
+  }
+
+  .three-hero-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
   }
 
   .three-hero-canvas {
@@ -71,6 +232,24 @@
     height: 100%;
     z-index: 1;
     pointer-events: auto;
+    opacity: var(--three-hero-effect-opacity, 0.3);
+  }
+
+  .three-hero-bg-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    opacity: var(--three-hero-image-opacity, 1);
+  }
+
+  .three-hero-button--secondary {
+    background: transparent;
+    border: 2px solid currentColor;
+    margin: 0.5rem 0 0 0.5rem;
+    box-shadow: none;
   }
 
   .three-hero-canvas canvas {
@@ -82,8 +261,8 @@
   .three-hero-content {
     position: relative;
     z-index: 2;
-    text-align: center;
-    max-width: 800px;
+    text-align: var(--three-hero-text-align, center);
+    max-width: var(--three-hero-max-width, 800px);
     padding-inline: 1.5rem;
     pointer-events: none;
   }
@@ -93,36 +272,36 @@
   }
 
   .three-hero-tagline {
-    font-size: 0.8125rem;
+    font-size: calc(0.8125rem * var(--three-hero-tagline-scale, 1));
     font-weight: 700;
     letter-spacing: 0.15em;
-    text-transform: uppercase;
+    text-transform: var(--three-hero-tagline-transform, uppercase);
     margin-bottom: 0.75rem;
     display: inline-block;
   }
 
   .three-hero-title {
-    font-family: 'Hunter', sans-serif !important;
-    font-size: clamp(2.2rem, 5vw, 4rem);
+    font-family: var(--three-hero-font, var(--cro-brand-font, var(--font-heading--family, sans-serif))) !important;
+    font-size: calc(clamp(2.2rem, 5vw, 4rem) * var(--three-hero-heading-scale, 1));
     font-weight: 700;
     line-height: 1.1;
     margin-bottom: 1rem;
   }
 
   .three-hero-description {
-    font-size: 1.1rem;
+    font-size: calc(1.1rem * var(--three-hero-text-scale, 1));
     line-height: 1.6;
     margin-bottom: 2rem;
   }
 
   .three-hero-button {
     display: inline-block;
-    padding: 0.85rem 2.25rem;
-    font-family: 'Hunter', sans-serif;
-    font-size: 0.9375rem;
+    padding: calc(0.85rem * var(--three-hero-button-scale, 1)) calc(2.25rem * var(--three-hero-button-scale, 1));
+    font-family: var(--three-hero-font, var(--cro-brand-font, var(--font-heading--family, sans-serif)));
+    font-size: calc(0.9375rem * var(--three-hero-button-scale, 1));
     font-weight: 700;
     letter-spacing: 0.05em;
-    border-radius: 50px;
+    border-radius: var(--three-hero-button-radius, 50px);
     text-decoration: none;
     transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
@@ -133,6 +312,26 @@
     opacity: 0.9;
     box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
   }
+
+  /* Optional hover colours (the button colours are inline, so these need !important) */
+  .three-hero-button--hover-bg:hover {
+    background: var(--three-hero-button-hover-bg) !important;
+    opacity: 1;
+  }
+
+  .three-hero-button--hover-text:hover {
+    color: var(--three-hero-button-hover-text) !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .three-hero-button {
+      transition: none;
+    }
+
+    .three-hero-button:hover {
+      transform: none;
+    }
+  }
 </style>
 
 {% schema %}
@@ -140,28 +339,83 @@
   "name": "Gaia: 3D Hero",
   "tag": "section",
   "class": "section-3d-hero",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
   "settings": [
     {
       "type": "header",
       "content": "3D Animation Settings"
     },
     {
+      "type": "checkbox",
+      "id": "show_animation",
+      "label": "Show 3D animation",
+      "default": true,
+      "info": "Turn off to show only the gradient background and text. The 3D library is then not loaded at all (fastest)."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_on_mobile",
+      "label": "Show 3D animation on mobile",
+      "default": true,
+      "info": "Turn off to skip the 3D effect on small screens for faster loading and less battery use.",
+      "visible_if": "{{ section.settings.show_animation }}"
+    },
+    {
+      "type": "text",
+      "id": "three_library_url",
+      "label": "3D library file URL (advanced)",
+      "info": "Leave empty to load the Three.js library from the cdnjs.com network. To serve it from your own store instead, upload three.min.js (version r128) under Content > Files and paste its URL here."
+    },
+    {
       "type": "select",
       "id": "animation_type",
       "label": "3D Animation Preset",
       "options": [
-        { "value": "wave_field", "label": "1. Dynamic Wave Field" },
-        { "value": "torus_knot", "label": "2. Sculpted Torus Knot" },
-        { "value": "icosahedron", "label": "3. Floating Crystal Mesh" },
-        { "value": "galaxy_orbs", "label": "4. Cosmic Galaxy Orbs" },
-        { "value": "dna_helix", "label": "5. DNA Double Helix" },
-        { "value": "cyber_ring", "label": "6. Pulsing Cyber Rings" },
-        { "value": "hyper_sphere", "label": "7. Deforming Hyper-Sphere" },
-        { "value": "particle_tunnel", "label": "8. Warp Speed Tunnel" },
-        { "value": "cube_matrix", "label": "9. Wireframe Cube Matrix" },
-        { "value": "diamond_grid", "label": "10. Diamond Lattice Grid" }
+        {
+          "value": "wave_field",
+          "label": "1. Dynamic Wave Field"
+        },
+        {
+          "value": "torus_knot",
+          "label": "2. Sculpted Torus Knot"
+        },
+        {
+          "value": "icosahedron",
+          "label": "3. Floating Crystal Mesh"
+        },
+        {
+          "value": "galaxy_orbs",
+          "label": "4. Cosmic Galaxy Orbs"
+        },
+        {
+          "value": "dna_helix",
+          "label": "5. DNA Double Helix"
+        },
+        {
+          "value": "cyber_ring",
+          "label": "6. Pulsing Cyber Rings"
+        },
+        {
+          "value": "hyper_sphere",
+          "label": "7. Deforming Hyper-Sphere"
+        },
+        {
+          "value": "particle_tunnel",
+          "label": "8. Warp Speed Tunnel"
+        },
+        {
+          "value": "cube_matrix",
+          "label": "9. Wireframe Cube Matrix"
+        },
+        {
+          "value": "diamond_grid",
+          "label": "10. Diamond Lattice Grid"
+        }
       ],
-      "default": "wave_field"
+      "default": "wave_field",
+      "visible_if": "{{ section.settings.show_animation }}"
     },
     {
       "type": "range",
@@ -170,7 +424,8 @@
       "min": 1,
       "max": 10,
       "step": 1,
-      "default": 5
+      "default": 5,
+      "visible_if": "{{ section.settings.show_animation }}"
     },
     {
       "type": "range",
@@ -179,19 +434,61 @@
       "min": 1,
       "max": 10,
       "step": 1,
-      "default": 5
+      "default": 5,
+      "visible_if": "{{ section.settings.show_animation }}"
+    },
+    {
+      "type": "range",
+      "id": "object_scale",
+      "label": "3D Object Size",
+      "min": 50,
+      "max": 150,
+      "step": 5,
+      "unit": "%",
+      "default": 100,
+      "info": "100% is the original size.",
+      "visible_if": "{{ section.settings.show_animation }}"
+    },
+    {
+      "type": "range",
+      "id": "effect_opacity",
+      "label": "3D Effect Opacity",
+      "min": 10,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 30,
+      "info": "Lower values make the animation more subtle so the text stands out. If you raise it, check that the text is still easy to read.",
+      "visible_if": "{{ section.settings.show_animation }}"
     },
     {
       "type": "checkbox",
       "id": "wireframe_mode",
       "label": "Enable Wireframe / Glow Mesh",
-      "default": true
+      "default": true,
+      "visible_if": "{{ section.settings.show_animation }}"
     },
     {
       "type": "checkbox",
       "id": "enable_parallax",
       "label": "Enable Interactive Mouse Parallax",
-      "default": true
+      "default": true,
+      "visible_if": "{{ section.settings.show_animation }}"
+    },
+    {
+      "type": "range",
+      "id": "parallax_strength",
+      "label": "Mouse Parallax Strength",
+      "min": 1,
+      "max": 20,
+      "step": 1,
+      "default": 8,
+      "info": "How far the scene follows the mouse. 8 is the original strength.",
+      "visible_if": "{{ section.settings.show_animation and section.settings.enable_parallax }}"
+    },
+    {
+      "type": "paragraph",
+      "content": "Visitors who ask their device to reduce motion see a still frame instead of the animation."
     },
     {
       "type": "header",
@@ -201,100 +498,525 @@
       "type": "color",
       "id": "primary_color",
       "label": "3D Object Main Color",
-      "default": "#38bdf8"
+      "default": "{{ settings.color_palette.background }}",
+      "visible_if": "{{ section.settings.show_animation }}"
     },
     {
       "type": "color",
       "id": "accent_color",
       "label": "3D Accent / Glow Color",
-      "default": "#818cf8"
+      "visible_if": "{{ section.settings.show_animation }}",
+      "info": "Leave empty for a softer shade of the main color."
     },
     {
       "type": "color",
       "id": "bg_gradient_start",
       "label": "Background Gradient Start",
-      "default": "#0f172a"
+      "default": "{{ settings.color_palette.foreground }}"
     },
     {
       "type": "color",
       "id": "bg_gradient_end",
       "label": "Background Gradient End",
-      "default": "#1e1b4b"
+      "info": "Leave empty for a softer shade of the gradient start color."
+    },
+    {
+      "type": "range",
+      "id": "gradient_angle",
+      "label": "Background Gradient Angle",
+      "min": 0,
+      "max": 360,
+      "step": 15,
+      "unit": "deg",
+      "default": 135
+    },
+    {
+      "type": "image_picker",
+      "id": "background_image",
+      "label": "Background Image",
+      "info": "Optional. Shown behind the 3D effect, and on its own when the 3D effect is turned off or hidden on mobile. Use the overlay below if the text is hard to read on the image."
+    },
+    {
+      "type": "range",
+      "id": "background_image_opacity",
+      "label": "Background Image Opacity",
+      "min": 10,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "color",
+      "id": "overlay_color",
+      "label": "Text Readability Overlay Color",
+      "default": "#000000"
+    },
+    {
+      "type": "range",
+      "id": "overlay_opacity",
+      "label": "Text Readability Overlay Opacity",
+      "min": 0,
+      "max": 90,
+      "step": 5,
+      "unit": "%",
+      "default": 0,
+      "info": "Tints the background (gradient and image) behind the 3D effect so the text is easier to read. 0% = off."
     },
     {
       "type": "header",
-      "content": "Content & Typography"
-    },
-    {
-      "type": "text",
-      "id": "subheading",
-      "label": "Subheading / Tagline",
-      "default": "INTERACTIVE 3D EXPERIENCE"
-    },
-    {
-      "type": "color",
-      "id": "tagline_color",
-      "label": "Tagline Color",
-      "default": "#38bdf8"
-    },
-    {
-      "type": "text",
-      "id": "heading",
-      "label": "Heading",
-      "default": "NEXT-GEN 3D BODY SCULPTING"
-    },
-    {
-      "type": "color",
-      "id": "heading_color",
-      "label": "Heading Color",
-      "default": "#ffffff"
-    },
-    {
-      "type": "textarea",
-      "id": "text",
-      "label": "Description Text",
-      "default": "Experience 360° targeted waist compression & seamless contouring with medical-grade precision."
-    },
-    {
-      "type": "color",
-      "id": "text_color",
-      "label": "Description Text Color",
-      "default": "#cbd5e1"
-    },
-    {
-      "type": "text",
-      "id": "button_label",
-      "label": "Button Label",
-      "default": "DISCOVER 3D COLLECTION"
-    },
-    {
-      "type": "url",
-      "id": "button_link",
-      "label": "Button Link"
-    },
-    {
-      "type": "color",
-      "id": "button_bg",
-      "label": "Button Background Color",
-      "default": "#ffffff"
-    },
-    {
-      "type": "color",
-      "id": "button_text",
-      "label": "Button Text Color",
-      "default": "#0f172a"
+      "content": "Layout"
     },
     {
       "type": "select",
       "id": "section_height",
       "label": "Section Height",
       "options": [
-        { "value": "60vh", "label": "Compact (60vh)" },
-        { "value": "75vh", "label": "Medium (75vh)" },
-        { "value": "85vh", "label": "Tall (85vh)" },
-        { "value": "100vh", "label": "Full Screen (100vh)" }
+        {
+          "value": "60vh",
+          "label": "Compact (60vh)"
+        },
+        {
+          "value": "75vh",
+          "label": "Medium (75vh)"
+        },
+        {
+          "value": "85vh",
+          "label": "Tall (85vh)"
+        },
+        {
+          "value": "100vh",
+          "label": "Full Screen (100vh)"
+        },
+        {
+          "value": "custom",
+          "label": "Custom"
+        }
       ],
       "default": "85vh"
+    },
+    {
+      "type": "range",
+      "id": "section_height_custom",
+      "label": "Custom Height",
+      "min": 30,
+      "max": 100,
+      "step": 5,
+      "unit": "vh",
+      "default": 85,
+      "info": "Percent of the screen height.",
+      "visible_if": "{{ section.settings.section_height == 'custom' }}"
+    },
+    {
+      "type": "select",
+      "id": "section_height_mobile",
+      "label": "Section Height on Mobile",
+      "options": [
+        {
+          "value": "inherit",
+          "label": "Same as desktop"
+        },
+        {
+          "value": "50vh",
+          "label": "Short (50vh)"
+        },
+        {
+          "value": "60vh",
+          "label": "Compact (60vh)"
+        },
+        {
+          "value": "75vh",
+          "label": "Medium (75vh)"
+        },
+        {
+          "value": "85vh",
+          "label": "Tall (85vh)"
+        },
+        {
+          "value": "100vh",
+          "label": "Full Screen (100vh)"
+        },
+        {
+          "value": "custom",
+          "label": "Custom"
+        }
+      ],
+      "default": "inherit"
+    },
+    {
+      "type": "range",
+      "id": "section_height_custom_mobile",
+      "label": "Custom Height on Mobile",
+      "min": 30,
+      "max": 100,
+      "step": 5,
+      "unit": "vh",
+      "default": 85,
+      "visible_if": "{{ section.settings.section_height_mobile == 'custom' }}"
+    },
+    {
+      "type": "select",
+      "id": "content_alignment",
+      "label": "Text Alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "select",
+      "id": "content_alignment_mobile",
+      "label": "Text Alignment on Mobile",
+      "options": [
+        {
+          "value": "inherit",
+          "label": "Same as desktop"
+        },
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "inherit"
+    },
+    {
+      "type": "select",
+      "id": "content_position",
+      "label": "Vertical Position",
+      "options": [
+        {
+          "value": "flex-start",
+          "label": "Top"
+        },
+        {
+          "value": "center",
+          "label": "Middle"
+        },
+        {
+          "value": "flex-end",
+          "label": "Bottom"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "range",
+      "id": "content_max_width",
+      "label": "Content Max Width",
+      "min": 400,
+      "max": 1400,
+      "step": 20,
+      "unit": "px",
+      "default": 800
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top Padding",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom Padding",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "checkbox",
+      "id": "custom_padding_mobile",
+      "label": "Use Different Padding on Mobile",
+      "default": false
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top Padding on Mobile",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0,
+      "visible_if": "{{ section.settings.custom_padding_mobile }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom Padding on Mobile",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0,
+      "visible_if": "{{ section.settings.custom_padding_mobile }}"
+    },
+    {
+      "type": "header",
+      "content": "Content & Typography"
+    },
+    {
+      "type": "select",
+      "id": "font_family",
+      "label": "Heading & Button Font",
+      "info": "Brand font is set under Theme settings. While it is off, the theme heading font is used.",
+      "options": [
+        {
+          "value": "brand",
+          "label": "Brand font"
+        },
+        {
+          "value": "heading",
+          "label": "Theme heading font"
+        },
+        {
+          "value": "body",
+          "label": "Theme body font"
+        }
+      ],
+      "default": "brand"
+    },
+    {
+      "type": "header",
+      "content": "Tagline"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading / Tagline",
+      "default": "Welcome",
+      "info": "Leave empty to hide."
+    },
+    {
+      "type": "color",
+      "id": "tagline_color",
+      "label": "Tagline Color",
+      "info": "Leave empty for a softer shade of the heading color."
+    },
+    {
+      "type": "range",
+      "id": "tagline_size",
+      "label": "Tagline Size",
+      "min": 50,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "default": 100,
+      "info": "100% is the original size."
+    },
+    {
+      "type": "checkbox",
+      "id": "tagline_uppercase",
+      "label": "Show tagline in uppercase",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Heading"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Talk about your brand",
+      "info": "Leave empty to hide."
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading Tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        },
+        {
+          "value": "p",
+          "label": "Paragraph"
+        }
+      ],
+      "default": "h1",
+      "info": "Use H1 only once per page. Choose H2 if this section is not the first heading on the page."
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading Color",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading Size",
+      "min": 50,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "default": 100,
+      "info": "100% is the original size."
+    },
+    {
+      "type": "header",
+      "content": "Description"
+    },
+    {
+      "type": "textarea",
+      "id": "text",
+      "label": "Description Text",
+      "default": "Use this section to introduce your store and point visitors to your products.",
+      "info": "Leave empty to hide."
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Description Text Color",
+      "info": "Leave empty for a softer shade of the heading color."
+    },
+    {
+      "type": "range",
+      "id": "text_size",
+      "label": "Description Text Size",
+      "min": 50,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "default": 100,
+      "info": "100% is the original size."
+    },
+    {
+      "type": "header",
+      "content": "Button"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button Label",
+      "default": "View products",
+      "info": "Leave empty to hide the button."
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Button Link",
+      "info": "If empty, the button links to all products."
+    },
+    {
+      "type": "checkbox",
+      "id": "button_new_tab",
+      "label": "Open button link in a new tab",
+      "default": false
+    },
+    {
+      "type": "color",
+      "id": "button_bg",
+      "label": "Button Background Color",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "color",
+      "id": "button_text",
+      "label": "Button Text Color",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "button_bg_hover",
+      "label": "Button Background Color on Hover",
+      "info": "Leave empty to keep the same color (the button fades slightly)."
+    },
+    {
+      "type": "color",
+      "id": "button_text_hover",
+      "label": "Button Text Color on Hover",
+      "info": "Leave empty to keep the same color."
+    },
+    {
+      "type": "range",
+      "id": "button_size",
+      "label": "Button Size",
+      "min": 50,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "default": 100,
+      "info": "100% is the original size."
+    },
+    {
+      "type": "range",
+      "id": "button_radius",
+      "label": "Button Corner Radius",
+      "min": 0,
+      "max": 50,
+      "step": 2,
+      "unit": "px",
+      "default": 50
+    },
+    {
+      "type": "header",
+      "content": "Second Button"
+    },
+    {
+      "type": "text",
+      "id": "button_2_label",
+      "label": "Second Button Label",
+      "info": "Optional outline button next to the first one. Leave empty to hide."
+    },
+    {
+      "type": "url",
+      "id": "button_2_link",
+      "label": "Second Button Link",
+      "info": "If empty, the button links to all products."
+    },
+    {
+      "type": "checkbox",
+      "id": "button_2_new_tab",
+      "label": "Open second button link in a new tab",
+      "default": false
+    },
+    {
+      "type": "color",
+      "id": "button_2_color",
+      "label": "Second Button Text and Border Color",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "color",
+      "id": "button_2_bg",
+      "label": "Second Button Background Color",
+      "info": "Leave empty for a transparent (outline) button."
     }
   ],
   "presets": [

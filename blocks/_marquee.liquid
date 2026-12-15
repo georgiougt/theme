@@ -24,8 +24,9 @@
     --marquee-direction: {{ block_settings.movement_direction }};
     {%- if block_settings.transparent_background == true -%}background-color: transparent;{%- endif -%}
   "
-  data-speed-factor="25"
+  data-speed-factor="{{ block_settings.speed_factor | default: 25 }}"
   data-movement-direction="{{ block_settings.movement_direction }}"
+  {{ block.shopify_attributes }}
 >
   <div
     class="marquee__wrapper"
@@ -137,6 +138,16 @@
         }
       ],
       "default": "normal"
+    },
+    {
+      "type": "range",
+      "id": "speed_factor",
+      "label": "Loop duration",
+      "info": "Lower values scroll faster, higher values scroll slower.",
+      "min": 5,
+      "max": 100,
+      "step": 5,
+      "default": 25
     },
     {
       "type": "color",

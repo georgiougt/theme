@@ -1,85 +1,198 @@
 {% comment %}
   Renders CRO Above-the-fold Benefit Bullets & Collapsible Accordions
   Usage: {% render 'cro-product-benefits', product: product %}
+
+  Accepts (all optional, set on the Product details block, can be connected to product metafields;
+  blank = store-wide text from Theme settings):
+  - bullet_1_override, bullet_2_override, bullet_3_override: {String} benefit bullets
+  - accordion_1_title_override .. accordion_3_title_override: {String} accordion headings
+  - accordion_1_content_override .. accordion_3_content_override: {String} accordion content (rich text)
 {% endcomment %}
 
-<div class="cro-product-benefits">
-  <!-- Key Value Props / Benefit Bullets -->
-  <div class="cro-product-benefits__list">
-    <div class="cro-product-benefits__item">
-      <svg class="cro-product-benefits__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <polyline points="20 6 9 17 4 12"></polyline>
-      </svg>
-      <span><strong>Free & Fast Worldwide Shipping</strong> on all orders over $50</span>
-    </div>
+{%- liquid
+  comment
+    All content comes from Theme settings > CRO groups > Product benefits & info accordions.
+    Fallbacks below match the defaults in config/settings_schema.json; blank colors are derived from the theme colors.
+  endcomment
 
-    <div class="cro-product-benefits__item">
-      <svg class="cro-product-benefits__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <polyline points="20 6 9 17 4 12"></polyline>
-      </svg>
-      <span><strong>30-Day Risk-Free Trial</strong> — 100% Money-Back Guarantee</span>
-    </div>
+  assign pb_list_enabled = false
+  if settings.cro_benefits_enable
+    assign pb_list_enabled = true
+  endif
+  assign pb_accordions_enabled = false
+  if settings.cro_benefits_accordions_enable
+    assign pb_accordions_enabled = true
+  endif
+  assign pb_open_first = true
+  if settings.cro_benefits_accordion_open_first == false
+    assign pb_open_first = false
+  endif
 
-    <div class="cro-product-benefits__item">
-      <svg class="cro-product-benefits__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <polyline points="20 6 9 17 4 12"></polyline>
-      </svg>
-      <span><strong>Premium Craftsmanship & Quality</strong> with 2-Year Warranty</span>
-    </div>
-  </div>
+  assign pb_d_bullets = 'Add your first product benefit here|Add your second product benefit here|Add your third product benefit here' | split: '|'
+  assign pb_d_titles = 'Shipping|Returns|Product details' | split: '|'
+  assign pb_d_contents = '<p>Use this text to describe your shipping options, costs and delivery times.</p>|<p>Use this text to explain how customers can return or exchange an item.</p>|<p>Use this text to share materials, ingredients, dimensions or care instructions.</p>' | split: '|'
+  assign pb_d_icons = 'truck|return|info' | split: '|'
 
-  <!-- Collapsible Product Accordions -->
-  <div class="cro-accordions">
-    <details class="cro-accordion" open>
-      <summary class="cro-accordion__summary">
-        <span class="cro-accordion__title">
-          <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="1" y="3" width="15" height="13"></rect>
-            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-            <circle cx="5.5" cy="18.5" r="2.5"></circle>
-            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+  assign pb_accent = settings.cro_benefits_accent_color | default: 'var(--color-foreground, #000000)'
+  assign pb_accent_bg = 'color-mix(in srgb, var(--pb-accent) 5%, transparent)'
+  assign pb_accent_border = 'color-mix(in srgb, var(--pb-accent) 20%, transparent)'
+  assign pb_icon_color = settings.cro_benefits_icon_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 70%, transparent)'
+  assign pb_radius = settings.cro_benefits_radius | default: 8
+-%}
+
+{%- capture pb_bullets_html -%}
+  {%- if pb_list_enabled -%}
+    {%- for i in (1..3) -%}
+      {%- liquid
+        assign pb_key = 'cro_benefits_bullet_' | append: i
+        assign pb_bullet = settings[pb_key]
+        if pb_bullet == nil
+          assign pb_bullet = pb_d_bullets[forloop.index0]
+        endif
+        comment
+          Optional per-template / per-product bullets passed by the Product details block.
+        endcomment
+        case i
+          when 1
+            assign pb_override = bullet_1_override
+          when 2
+            assign pb_override = bullet_2_override
+          when 3
+            assign pb_override = bullet_3_override
+        endcase
+        if pb_override != blank
+          assign pb_bullet = pb_override
+        endif
+      -%}
+      {%- if pb_bullet != blank -%}
+        <div class="cro-product-benefits__item">
+          <svg class="cro-product-benefits__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" focusable="false">
+            <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
-          Shipping & Delivery Information
-        </span>
-        <span class="cro-accordion__arrow">▼</span>
-      </summary>
-      <div class="cro-accordion__content">
-        <p>Orders are dispatched within 24 hours. Standard shipping takes 3-5 business days. Express 2-day delivery is available at checkout. Tracking number provided immediately after dispatch.</p>
-      </div>
-    </details>
+          <span>{{ pb_bullet }}</span>
+        </div>
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
 
-    <details class="cro-accordion">
-      <summary class="cro-accordion__summary">
-        <span class="cro-accordion__title">
-          <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-          </svg>
-          30-Day Money-Back Guarantee & Returns
-        </span>
-        <span class="cro-accordion__arrow">▼</span>
-      </summary>
-      <div class="cro-accordion__content">
-        <p>We stand behind our products 100%. If you are not completely satisfied with your purchase within 30 days, contact our support team for a full refund or easy hassle-free exchange.</p>
-      </div>
-    </details>
+{%- capture pb_accordions_html -%}
+  {%- if pb_accordions_enabled -%}
+    {%- assign pb_first_rendered = false -%}
+    {%- for i in (1..3) -%}
+      {%- liquid
+        assign pb_base = 'cro_benefits_accordion_' | append: i
+        assign pb_key = pb_base | append: '_title'
+        assign pb_title = settings[pb_key]
+        if pb_title == nil
+          assign pb_title = pb_d_titles[forloop.index0]
+        endif
+        assign pb_key = pb_base | append: '_content'
+        assign pb_content = settings[pb_key]
+        if pb_content == nil
+          assign pb_content = pb_d_contents[forloop.index0]
+        endif
+        assign pb_key = pb_base | append: '_icon'
+        assign pb_icon = settings[pb_key] | default: pb_d_icons[forloop.index0]
 
-    <details class="cro-accordion">
-      <summary class="cro-accordion__summary">
-        <span class="cro-accordion__title">
-          <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-          Specifications & Care Instructions
-        </span>
-        <span class="cro-accordion__arrow">▼</span>
-      </summary>
-      <div class="cro-accordion__content">
-        <p>Built with premium, sustainably sourced materials designed for maximum durability. Clean gently with a soft damp cloth. Avoid harsh chemical solvents.</p>
-      </div>
-    </details>
-  </div>
+        comment
+          Optional per-template / per-product accordion texts passed by the Product details block.
+        endcomment
+        case i
+          when 1
+            assign pb_title_override = accordion_1_title_override
+            assign pb_content_override = accordion_1_content_override
+          when 2
+            assign pb_title_override = accordion_2_title_override
+            assign pb_content_override = accordion_2_content_override
+          when 3
+            assign pb_title_override = accordion_3_title_override
+            assign pb_content_override = accordion_3_content_override
+        endcase
+        if pb_title_override != blank
+          assign pb_title = pb_title_override
+        endif
+        if pb_content_override != blank
+          assign pb_content = pb_content_override
+        endif
+
+        if pb_title == blank or pb_content == blank
+          continue
+        endif
+
+        assign pb_open = false
+        if pb_first_rendered == false and pb_open_first
+          assign pb_open = true
+        endif
+        assign pb_first_rendered = true
+      -%}
+      <details class="cro-accordion" {% if pb_open %}open{% endif %}>
+        <summary class="cro-accordion__summary">
+          <span class="cro-accordion__title">
+            {%- case pb_icon -%}
+              {%- when 'truck' -%}
+                <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+                  <rect x="1" y="3" width="15" height="13"></rect>
+                  <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                  <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                  <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                </svg>
+              {%- when 'shield' -%}
+                <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              {%- when 'info' -%}
+                <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              {%- when 'return' -%}
+                <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+              {%- when 'check' -%}
+                <svg class="cro-accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            {%- endcase %}
+            {{ pb_title | escape }}
+          </span>
+          <span class="cro-accordion__arrow" aria-hidden="true">▼</span>
+        </summary>
+        <div class="cro-accordion__content">
+          {{ pb_content }}
+        </div>
+      </details>
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
+
+{%- liquid
+  assign pb_bullets_html = pb_bullets_html | strip
+  assign pb_accordions_html = pb_accordions_html | strip
+-%}
+
+{%- if pb_bullets_html != blank or pb_accordions_html != blank -%}
+<div
+  class="cro-product-benefits"
+  style="--pb-accent: {{ pb_accent }}; --pb-accent-bg: {{ pb_accent_bg }}; --pb-accent-border: {{ pb_accent_border }}; --pb-icon: {{ pb_icon_color }}; --pb-radius: {{ pb_radius }}px;"
+>
+  {%- if pb_bullets_html != blank -%}
+    <!-- Key Value Props / Benefit Bullets -->
+    <div class="cro-product-benefits__list">
+      {{ pb_bullets_html }}
+    </div>
+  {%- endif -%}
+
+  {%- if pb_accordions_html != blank -%}
+    <!-- Collapsible Product Accordions -->
+    <div class="cro-accordions{% if pb_bullets_html == blank %} cro-accordions--standalone{% endif %}">
+      {{ pb_accordions_html }}
+    </div>
+  {%- endif -%}
 </div>
 
 <style>
@@ -96,9 +209,9 @@
     flex-direction: column;
     gap: 0.5rem;
     padding: 0.85rem 1rem;
-    background-color: rgba(16, 185, 129, 0.06);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    border-radius: 8px;
+    background-color: var(--pb-accent-bg);
+    border: 1px solid var(--pb-accent-border);
+    border-radius: var(--pb-radius, 8px);
   }
 
   .cro-product-benefits__item {
@@ -106,13 +219,13 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.8125rem;
-    color: var(--color-foreground, #0f172a);
+    color: var(--color-foreground, #000000);
   }
 
   .cro-product-benefits__check {
     width: 16px;
     height: 16px;
-    color: #10b981;
+    color: var(--pb-accent);
     flex-shrink: 0;
   }
 
@@ -124,16 +237,21 @@
     padding-top: 0.75rem;
   }
 
+  .cro-accordions--standalone {
+    border-top: 0;
+    padding-top: 0;
+  }
+
   .cro-accordion {
     border: 1px solid rgb(var(--color-foreground-rgb, 0 0 0) / 0.1);
-    border-radius: 8px;
+    border-radius: var(--pb-radius, 8px);
     overflow: hidden;
     background-color: var(--color-background, #ffffff);
     transition: border-color 0.2s ease;
   }
 
   .cro-accordion[open] {
-    border-color: rgba(15, 23, 42, 0.3);
+    border-color: rgb(var(--color-foreground-rgb, 0 0 0) / 0.3);
   }
 
   .cro-accordion__summary {
@@ -146,7 +264,7 @@
     cursor: pointer;
     user-select: none;
     list-style: none;
-    color: var(--color-foreground, #0f172a);
+    color: var(--color-foreground, #000000);
   }
 
   .cro-accordion__summary::-webkit-details-marker {
@@ -162,13 +280,14 @@
   .cro-accordion__icon {
     width: 16px;
     height: 16px;
-    color: #64748b;
+    flex-shrink: 0;
+    color: var(--pb-icon);
   }
 
   .cro-accordion__arrow {
     font-size: 0.75rem;
     transition: transform 0.2s ease;
-    color: #64748b;
+    color: var(--pb-icon);
   }
 
   .cro-accordion[open] .cro-accordion__arrow {
@@ -179,10 +298,22 @@
     padding: 0 1rem 0.85rem 1rem;
     font-size: 0.8125rem;
     line-height: 1.5;
-    color: var(--color-foreground, #475569);
+    color: var(--color-foreground, #000000);
   }
 
   .cro-accordion__content p {
     margin: 0;
   }
+
+  .cro-accordion__content p + p {
+    margin-top: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cro-accordion,
+    .cro-accordion__arrow {
+      transition: none;
+    }
+  }
 </style>
+{%- endif -%}

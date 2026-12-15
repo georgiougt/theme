@@ -1,140 +1,270 @@
 {% comment %}
   Renders CRO Urgency & Social Proof Signals
-  Usage: {% render 'cro-urgency-badges', product: product %}
+  Usage: {% render 'cro-urgency-badges', product: product, delivery_days_override: block.settings.cro_override_urgency_days %}
+
+  Accepts:
+  - delivery_days_override: {Number} optional delivery days for this product template / product (blank = store-wide setting)
 {% endcomment %}
 
+{%- liquid
+  comment
+    All content comes from Theme settings > CRO groups > Urgency & Social Proof.
+    Fallbacks below match the defaults in config/settings_schema.json; blank colors are derived from the theme colors.
+    The stock message only ever uses the real, tracked inventory of the selected variant.
+    The viewer count is simulated (there is no real data source), so it is off unless the merchant turns it on.
+    Text tokens: [count] (viewers), [stock] (units left), [timer] and [date] (delivery).
+  endcomment
+
+  assign ub_viewers_text = settings.cro_urgency_viewers_text
+  if ub_viewers_text == nil
+    assign ub_viewers_text = '<strong>[count]</strong> people are viewing this item right now'
+  endif
+  assign ub_stock_text = settings.cro_urgency_stock_text
+  if ub_stock_text == nil
+    assign ub_stock_text = 'Only <strong>[stock] left in stock</strong>'
+  endif
+  assign ub_delivery_text = settings.cro_urgency_delivery_text
+  if ub_delivery_text == nil
+    assign ub_delivery_text = 'Order within <strong>[timer]</strong> for estimated delivery by <strong>[date]</strong>'
+  endif
+  assign ub_timer_format = settings.cro_urgency_timer_format | default: '[hours] hrs [minutes] mins'
+
+  assign ub_viewers_min = settings.urgency_viewers_min | default: 14
+  assign ub_viewers_max = settings.urgency_viewers_max | default: 42
+  assign ub_viewers_interval = settings.cro_urgency_viewers_interval | default: 9
+  assign ub_viewers_initial = settings.cro_urgency_viewers_initial | default: 24 | plus: 0
+  if ub_viewers_initial < ub_viewers_min or ub_viewers_initial > ub_viewers_max
+    assign ub_viewers_initial = ub_viewers_min
+  endif
+
+  assign ub_stock_fill = settings.cro_urgency_stock_bar_fill | default: 25
+  assign ub_stock_bar = false
+  if settings.cro_urgency_stock_bar_enable
+    assign ub_stock_bar = true
+  endif
+
+  assign ub_delivery_enabled = false
+  if settings.cro_urgency_delivery_enable
+    assign ub_delivery_enabled = true
+  endif
+  assign ub_cutoff_hour = settings.cro_urgency_delivery_cutoff_hour | default: 18
+  assign ub_delivery_days = settings.cro_urgency_delivery_days | default: 3
+  if delivery_days_override != blank
+    assign ub_delivery_days = delivery_days_override | plus: 0 | at_least: 0
+  endif
+
+  assign ub_show_viewers = false
+  if settings.urgency_viewers_enable and ub_viewers_text != blank
+    assign ub_show_viewers = true
+  endif
+
+  comment
+    ub_stock_active: the low stock message is in use for this product. The wrapper is then rendered (hidden while it
+    is empty) so the message can appear when the shopper picks a variant that is low in stock.
+  endcomment
+  assign ub_show_stock = false
+  assign ub_stock_active = false
+  if settings.urgency_stock_enable and ub_stock_text != blank and product != blank
+    if product.has_only_default_variant == false
+      assign ub_stock_active = true
+    endif
+    assign ub_variant = product.selected_or_first_available_variant
+    assign ub_stock_threshold = settings.urgency_stock_threshold | default: 10
+    assign display_stock = ub_variant.inventory_quantity | default: 0
+    if ub_variant.inventory_management != blank and display_stock > 0 and display_stock <= ub_stock_threshold
+      assign ub_show_stock = true
+    endif
+  endif
+
+  assign ub_show_delivery = false
+  if ub_delivery_enabled and ub_delivery_text != blank
+    assign ub_show_delivery = true
+  endif
+
+  assign ub_has_badge = false
+  if ub_show_viewers or ub_show_stock or ub_show_delivery
+    assign ub_has_badge = true
+  endif
+
+  assign ub_bg = settings.cro_urgency_bg_color | default: 'var(--color-background, #ffffff)'
+  assign ub_text = settings.cro_urgency_text_color | default: 'var(--color-foreground, #000000)'
+  assign ub_live = settings.cro_urgency_live_color | default: '#10b981'
+  assign ub_live_glow = 'color-mix(in srgb, var(--ub-live) 70%, transparent)'
+  assign ub_live_glow_end = 'transparent'
+  assign ub_stock_icon = settings.cro_urgency_stock_icon_color | default: '#d97706'
+  assign ub_stock_highlight = settings.cro_urgency_stock_highlight_color | default: '#dc2626'
+  assign ub_bar_start = settings.cro_urgency_stock_bar_start_color | default: '#f59e0b'
+  assign ub_bar_end = settings.cro_urgency_stock_bar_end_color | default: '#ef4444'
+  assign ub_delivery_icon = settings.cro_urgency_delivery_icon_color | default: 'var(--color-foreground, #000000)'
+  assign ub_radius = settings.cro_urgency_radius | default: 10
+  assign ub_track = settings.cro_urgency_stock_bar_track_color | default: 'color-mix(in srgb, var(--ub-text) 10%, transparent)'
+  assign ub_border_base = settings.cro_urgency_border_color | default: 'var(--color-foreground, #000000)'
+  assign ub_border = 'color-mix(in srgb, ' | append: ub_border_base | append: ' 12%, transparent)'
+  assign ub_border_hover = 'color-mix(in srgb, ' | append: ub_border_base | append: ' 25%, transparent)'
+-%}
+
+{%- if ub_has_badge or ub_stock_active -%}
 <cro-urgency-badges
   class="cro-urgency-badges"
-  data-min-viewers="{{ settings.urgency_viewers_min | default: 14 }}"
-  data-max-viewers="{{ settings.urgency_viewers_max | default: 42 }}"
+  {% unless ub_has_badge %}hidden{% endunless %}
+  data-min-viewers="{{ ub_viewers_min }}"
+  data-max-viewers="{{ ub_viewers_max }}"
+  data-viewer-interval="{{ ub_viewers_interval }}"
+  data-cutoff-hour="{{ ub_cutoff_hour }}"
+  data-delivery-days="{{ ub_delivery_days }}"
+  data-timer-format="{{ ub_timer_format | escape }}"
+  data-locale="{{ request.locale.iso_code }}"
+  style="--ub-bg: {{ ub_bg }}; --ub-text: {{ ub_text }}; --ub-live: {{ ub_live }}; --ub-live-glow: {{ ub_live_glow }}; --ub-live-glow-end: {{ ub_live_glow_end }}; --ub-stock-icon: {{ ub_stock_icon }}; --ub-stock-highlight: {{ ub_stock_highlight }}; --ub-bar-start: {{ ub_bar_start }}; --ub-bar-end: {{ ub_bar_end }}; --ub-delivery-icon: {{ ub_delivery_icon }}; --ub-radius: {{ ub_radius }}px; --ub-track: {{ ub_track }}; --ub-border: {{ ub_border }}; --ub-border-hover: {{ ub_border_hover }};"
 >
-  {%- if settings.urgency_viewers_enable -%}
+  {%- if ub_show_viewers -%}
+    {%- capture ub_count_html -%}<span data-viewer-count>{{ ub_viewers_initial }}</span>{%- endcapture -%}
     <div class="cro-urgency-badge cro-urgency-badge--viewers">
       <span class="cro-urgency-badge__pulse"></span>
       <span class="cro-urgency-badge__text">
-        <strong data-viewer-count>24</strong> people are viewing this item right now
+        {{ ub_viewers_text | replace: '[count]', ub_count_html }}
       </span>
     </div>
   {%- endif -%}
 
-  {%- if settings.urgency_stock_enable -%}
-    {%- assign inventory_qty = product.selected_or_first_available_variant.inventory_quantity -%}
-    {%- if inventory_qty <= 0 or inventory_qty > settings.urgency_stock_threshold -%}
-      {%- assign display_stock = 6 -%}
-    {%- else -%}
-      {%- assign display_stock = inventory_qty -%}
-    {%- endif -%}
-
+  {%- if ub_show_stock -%}
     <div class="cro-urgency-badge cro-urgency-badge--stock">
-      <svg class="cro-urgency-badge__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <svg class="cro-urgency-badge__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
       </svg>
       <div class="cro-urgency-badge__stock-info">
         <span class="cro-urgency-badge__text">
-          Hurry! Only <strong class="cro-text-danger">{{ display_stock }} left in stock</strong> — order soon!
+          {{ ub_stock_text | replace: '[stock]', display_stock }}
         </span>
-        <div class="cro-urgency-badge__stock-bar">
-          <div class="cro-urgency-badge__stock-fill" style="width: 25%;"></div>
-        </div>
+        {%- if ub_stock_bar -%}
+          <div class="cro-urgency-badge__stock-bar">
+            <div class="cro-urgency-badge__stock-fill" style="width: {{ ub_stock_fill }}%;"></div>
+          </div>
+        {%- endif -%}
       </div>
     </div>
   {%- endif -%}
 
-  <div class="cro-urgency-badge cro-urgency-badge--delivery">
-    <svg class="cro-urgency-badge__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <rect x="1" y="3" width="15" height="13"></rect>
-      <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-      <circle cx="5.5" cy="18.5" r="2.5"></circle>
-      <circle cx="18.5" cy="18.5" r="2.5"></circle>
-    </svg>
-    <span class="cro-urgency-badge__text">
-      Order within <strong data-delivery-timer>04 hrs 22 mins</strong> to get it by <strong data-delivery-date>Friday, Jul 25</strong>
-    </span>
-  </div>
+  {%- if ub_show_delivery -%}
+    {%- liquid
+      assign ub_delivery_seconds = ub_delivery_days | times: 86400
+      assign ub_date_fallback = 'now' | date: '%s' | plus: ub_delivery_seconds | date: '%A, %b %-d'
+      assign ub_timer_fallback = ub_timer_format | replace: '[hours]', '--' | replace: '[minutes]', '--'
+    -%}
+    {%- capture ub_timer_html -%}<span data-delivery-timer>{{ ub_timer_fallback | escape }}</span>{%- endcapture -%}
+    {%- capture ub_date_html -%}<span data-delivery-date>{{ ub_date_fallback }}</span>{%- endcapture -%}
+    <div class="cro-urgency-badge cro-urgency-badge--delivery">
+      <svg class="cro-urgency-badge__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+        <rect x="1" y="3" width="15" height="13"></rect>
+        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+        <circle cx="5.5" cy="18.5" r="2.5"></circle>
+        <circle cx="18.5" cy="18.5" r="2.5"></circle>
+      </svg>
+      <span class="cro-urgency-badge__text">
+        {{ ub_delivery_text | replace: '[timer]', ub_timer_html | replace: '[date]', ub_date_html }}
+      </span>
+    </div>
+  {%- endif -%}
 </cro-urgency-badges>
 
 <style>
   .cro-urgency-badges {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
-    margin-block: 0.75rem;
+    gap: 0.5rem;
+    margin-block: 0.5rem;
     width: 100%;
+  }
+
+  .cro-urgency-badges[hidden] {
+    display: none;
   }
 
   .cro-urgency-badge {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.6rem 0.85rem;
-    background-color: var(--color-background-secondary, #f8fafc);
-    border: 1px solid rgb(var(--color-foreground-rgb, 0 0 0) / 0.08);
-    border-radius: 8px;
+    gap: 0.65rem;
+    padding: 0.65rem 0.95rem;
+    background-color: var(--ub-bg);
+    border: 1px solid var(--ub-border);
+    border-radius: var(--ub-radius, 10px);
     font-size: 0.8125rem;
-    color: var(--color-foreground, #1e293b);
+    color: var(--ub-text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.15s ease;
+  }
+
+  .cro-urgency-badge:hover {
+    border-color: var(--ub-border-hover);
   }
 
   .cro-urgency-badge__pulse {
-    width: 10px;
-    height: 10px;
-    background-color: #22c55e;
+    width: 9px;
+    height: 9px;
+    background-color: var(--ub-live);
     border-radius: 50%;
     position: relative;
     flex-shrink: 0;
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
-    animation: cro-pulse 1.8s infinite;
+    box-shadow: 0 0 0 0 var(--ub-live-glow);
+    animation: cro-pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
   }
 
   @keyframes cro-pulse {
     0% {
       transform: scale(0.95);
-      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+      box-shadow: 0 0 0 0 var(--ub-live-glow);
     }
     70% {
       transform: scale(1);
-      box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+      box-shadow: 0 0 0 7px var(--ub-live-glow-end);
     }
     100% {
       transform: scale(0.95);
-      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+      box-shadow: 0 0 0 0 var(--ub-live-glow-end);
     }
   }
 
   .cro-urgency-badge__icon {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     flex-shrink: 0;
-    color: #eab308;
+    color: var(--ub-stock-icon);
   }
 
   .cro-urgency-badge--delivery .cro-urgency-badge__icon {
-    color: #3b82f6;
+    color: var(--ub-delivery-icon);
   }
 
-  .cro-text-danger {
-    color: #ef4444;
+  .cro-text-danger,
+  .cro-urgency-badge--stock .cro-urgency-badge__text strong {
+    color: var(--ub-stock-highlight);
     font-weight: 700;
   }
 
   .cro-urgency-badge__stock-info {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.35rem;
     width: 100%;
   }
 
   .cro-urgency-badge__stock-bar {
     width: 100%;
-    height: 6px;
-    background-color: rgba(0, 0, 0, 0.08);
+    height: 5px;
+    background-color: var(--ub-track);
     border-radius: 9999px;
     overflow: hidden;
   }
 
   .cro-urgency-badge__stock-fill {
     height: 100%;
-    background-color: #ef4444;
+    background: linear-gradient(90deg, var(--ub-bar-start), var(--ub-bar-end));
     border-radius: 9999px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cro-urgency-badge__pulse {
+      animation: none;
+    }
   }
 </style>
 
@@ -143,38 +273,98 @@
     customElements.define(
       'cro-urgency-badges',
       class CroUrgencyBadges extends HTMLElement {
+        constructor() {
+          super();
+          this.viewerInterval = null;
+          this.timerInterval = null;
+        }
+
         connectedCallback() {
           this.initViewerCount();
           this.initDeliveryCountdown();
+          this.initVariantSync();
+        }
+
+        disconnectedCallback() {
+          if (this.viewerInterval) clearInterval(this.viewerInterval);
+          if (this.timerInterval) clearInterval(this.timerInterval);
+          if (this.variantScope && this.onProductSelect) {
+            this.variantScope.removeEventListener('shopify:product:select', this.onProductSelect);
+          }
+        }
+
+        // Variant change: the variant picker fetches the section again; copy that variant's stock message from it.
+        initVariantSync() {
+          this.variantScope = this.closest('.shopify-section, dialog');
+          if (!this.variantScope) return;
+
+          this.onProductSelect = (event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            if (!target || target.closest('product-card') || !event.promise || typeof event.promise.then !== 'function') return;
+
+            event.promise
+              .then((result) => {
+                const html = result && result.detail ? result.detail.html : null;
+                if (!html || typeof html.querySelector !== 'function') return;
+                // Same section in the fetched page first, so another product section never supplies the message
+                const scopeId = this.variantScope instanceof Element ? this.variantScope.id : '';
+                const freshScope = scopeId ? html.getElementById(scopeId) : null;
+                const fresh = (freshScope || html).querySelector('.cro-urgency-badges .cro-urgency-badge--stock');
+                const current = this.querySelector('.cro-urgency-badge--stock');
+
+                if (!current) {
+                  // The first variant had no stock message: add the new variant's one before the delivery badge
+                  if (fresh) {
+                    this.insertBefore(document.importNode(fresh, true), this.querySelector('.cro-urgency-badge--delivery'));
+                  }
+                } else if (fresh) {
+                  current.innerHTML = fresh.innerHTML;
+                } else {
+                  current.remove();
+                }
+                // No badge left: hide the wrapper too, so it leaves no gap
+                this.hidden = !this.querySelector('.cro-urgency-badge');
+              })
+              .catch(() => {});
+          };
+          this.variantScope.addEventListener('shopify:product:select', this.onProductSelect);
         }
 
         initViewerCount() {
-          const min = parseInt(this.dataset.minViewers || '14', 10);
-          const max = parseInt(this.dataset.maxViewers || '42', 10);
+          let min = parseInt(this.dataset.minViewers || '14', 10);
+          let max = parseInt(this.dataset.maxViewers || '42', 10);
+          if (min > max) [min, max] = [max, min];
+          const intervalSeconds = parseFloat(this.dataset.viewerInterval || '9') || 9;
           const viewerEl = this.querySelector('[data-viewer-count]');
 
           if (viewerEl) {
             const randomViewers = Math.floor(Math.random() * (max - min + 1)) + min;
             viewerEl.textContent = randomViewers;
 
-            // Fluctuate viewer count slightly every 8-12 seconds
-            setInterval(() => {
+            // Fluctuate viewer count slightly (interval comes from theme settings)
+            this.viewerInterval = setInterval(() => {
               const delta = Math.floor(Math.random() * 5) - 2;
               const current = parseInt(viewerEl.textContent || randomViewers, 10);
               const next = Math.max(min, Math.min(max, current + delta));
               viewerEl.textContent = next;
-            }, 9000);
+            }, Math.max(1, intervalSeconds) * 1000);
           }
         }
 
         initDeliveryCountdown() {
           const timerEl = this.querySelector('[data-delivery-timer]');
           const dateEl = this.querySelector('[data-delivery-date]');
+          if (!timerEl && !dateEl) return;
+
+          const cutoffHour = parseInt(this.dataset.cutoffHour || '18', 10);
+          const deliveryDays = parseInt(this.dataset.deliveryDays || '2', 10);
+          const timerFormat = this.dataset.timerFormat || '[hours] hrs [minutes] mins';
+          const locale = this.dataset.locale || 'en-US';
 
           const updateTimer = () => {
             const now = new Date();
             const cutoff = new Date();
-            cutoff.setHours(18, 0, 0, 0); // 6:00 PM cutoff
+            cutoff.setHours(cutoffHour, 0, 0, 0); // daily order cutoff (theme setting)
 
             if (now > cutoff) {
               cutoff.setDate(cutoff.getDate() + 1);
@@ -185,21 +375,28 @@
             const minutes = Math.floor((diff / (1000 * 60)) % 60);
 
             if (timerEl) {
-              timerEl.textContent = `${String(hours).padStart(2, '0')} hrs ${String(minutes).padStart(2, '0')} mins`;
+              timerEl.textContent = timerFormat
+                .replace('[hours]', String(hours).padStart(2, '0'))
+                .replace('[minutes]', String(minutes).padStart(2, '0'));
             }
 
             if (dateEl) {
               const deliveryDate = new Date();
-              deliveryDate.setDate(deliveryDate.getDate() + 2);
+              deliveryDate.setDate(deliveryDate.getDate() + deliveryDays);
               const options = { weekday: 'long', month: 'short', day: 'numeric' };
-              dateEl.textContent = deliveryDate.toLocaleDateString('en-US', options);
+              try {
+                dateEl.textContent = deliveryDate.toLocaleDateString(locale, options);
+              } catch (error) {
+                dateEl.textContent = deliveryDate.toLocaleDateString('en-US', options);
+              }
             }
           };
 
           updateTimer();
-          setInterval(updateTimer, 60000);
+          this.timerInterval = setInterval(updateTimer, 60000);
         }
       }
     );
   }
 </script>
+{%- endif -%}

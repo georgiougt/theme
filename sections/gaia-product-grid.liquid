@@ -1,0 +1,625 @@
+{% comment %}
+  Gaia: Product Grid
+  Renders snippets/gaia-product-grid-cards.liquid so its theme settings
+  (Theme settings > CRO: Product cards & grid > Product catalog grid) are usable from the theme editor.
+  Texts, collection, product count and colors can be set per section; fields left empty fall back to the
+  theme settings. Layout values (columns, gap, width, alignment) reach the snippet's stylesheet through
+  CSS custom properties on the wrapper.
+{% endcomment %}
+
+{%- liquid
+  assign ps = section.settings
+
+  assign pg_heading = ps.heading
+  if pg_heading == blank
+    assign pg_heading = null
+  endif
+  assign pg_subheading = ps.subheading
+  if pg_subheading == blank
+    assign pg_subheading = null
+  endif
+  assign pg_button_label = ps.button_label
+  if pg_button_label == blank
+    assign pg_button_label = null
+  endif
+  if ps.show_heading == false
+    assign pg_heading = ''
+  endif
+  if ps.show_subheading == false
+    assign pg_subheading = ''
+  endif
+  if ps.show_button == false
+    assign pg_button_label = ''
+  endif
+  assign pg_card_radius = null
+  if ps.custom_card_radius
+    assign pg_card_radius = ps.card_radius
+  endif
+  assign pg_limit = null
+  if ps.products_limit > 0
+    assign pg_limit = ps.products_limit
+  endif
+
+  assign pg_show_samples = null
+  case ps.sample_cards
+    when 'show'
+      assign pg_show_samples = true
+    when 'hide'
+      assign pg_show_samples = false
+  endcase
+
+  assign pg_show_rating = true
+  if ps.show_rating == false
+    assign pg_show_rating = false
+  endif
+  assign pg_show_price = true
+  if ps.show_price == false
+    assign pg_show_price = false
+  endif
+
+  assign pg_columns = ps.columns_desktop | default: 'auto'
+  assign pg_columns_mobile = ps.columns_mobile | default: 'auto'
+  assign pg_align = ps.header_alignment | default: 'center'
+  assign pg_max_width = ps.content_width | default: 1280
+
+  # Image "sizes" hint that matches the chosen column counts (keeps downloads small).
+  assign pg_sizes_mobile = '100vw'
+  if pg_columns_mobile == '2'
+    assign pg_sizes_mobile = '50vw'
+  endif
+  assign pg_sizes = null
+  if pg_columns != 'auto'
+    assign pg_columns_number = pg_columns | plus: 0
+    assign pg_columns_tablet = pg_columns_number | at_most: 3
+    assign pg_card_width = pg_max_width | divided_by: pg_columns_number
+    assign pg_card_vw = 100 | divided_by: pg_columns_number
+    assign pg_card_vw_tablet = 100 | divided_by: pg_columns_tablet
+    assign pg_sizes = '(min-width: ' | append: pg_max_width | append: 'px) ' | append: pg_card_width | append: 'px, (min-width: 990px) ' | append: pg_card_vw | append: 'vw, (min-width: 750px) ' | append: pg_card_vw_tablet | append: 'vw, ' | append: pg_sizes_mobile
+  elsif pg_columns_mobile == '2'
+    assign pg_sizes = '(min-width: 1280px) 300px, (min-width: 750px) 33vw, 50vw'
+  endif
+-%}
+
+{%- capture pg_grid -%}
+  {% render 'gaia-product-grid-cards',
+    heading: pg_heading,
+    subheading: pg_subheading,
+    catalog_collection: ps.collection,
+    products_limit: pg_limit,
+    button_label: pg_button_label,
+    view_all_label: ps.view_all_label,
+    show_samples: pg_show_samples,
+    show_rating: pg_show_rating,
+    show_price: pg_show_price,
+    image_sizes: pg_sizes,
+    text_color: ps.text_color,
+    card_background: ps.card_background,
+    button_background: ps.button_background,
+    button_text_color: ps.button_text_color,
+    card_radius: pg_card_radius,
+    heading_tag: ps.heading_tag,
+    save_label: ps.save_label,
+    product_list: ps.product_list,
+    sold_out_label: ps.sold_out_label,
+    from_label: ps.from_price_label,
+    show_second_image: ps.show_second_image
+  %}
+{%- endcapture -%}
+
+{%- assign pg_grid_stripped = pg_grid | strip -%}
+{%- if pg_grid_stripped != blank or request.design_mode -%}
+<div
+  class="gaia-product-grid{% if ps.mobile_layout == 'swipe' %} gaia-product-grid--swipe{% endif %}"
+  style="padding-block: {{ ps.padding_top | default: 0 }}px {{ ps.padding_bottom | default: 0 }}px;
+    {%- if ps.background_color != blank %} background: {{ ps.background_color }};{% endif -%}
+    {%- if pg_columns != 'auto' %} --sdc-columns: repeat({{ pg_columns_number }}, minmax(0, 1fr)); --sdc-columns-tablet: repeat({{ pg_columns_tablet }}, minmax(0, 1fr));{% endif -%}
+    {%- if pg_columns_mobile != 'auto' %} --sdc-columns-mobile: repeat({{ pg_columns_mobile | plus: 0 }}, minmax(0, 1fr));{% endif -%}
+    {%- if ps.gap != nil %} --sdc-gap: {{ ps.gap }}px;{% endif -%}
+    {%- if ps.content_width != nil %} --sdc-max-width: {{ ps.content_width }}px;{% endif -%}
+    {%- if ps.inner_spacing != nil %} --sdc-padding-block: {{ ps.inner_spacing }}px;{% endif -%}
+    {%- if ps.padding_inline != nil %} --sdc-padding-inline: {{ ps.padding_inline }}px;{% endif -%}
+    {%- if ps.padding_inline_mobile != nil %} --sdc-padding-inline-mobile: {{ ps.padding_inline_mobile }}px;{% endif -%}
+    {%- if pg_align == 'left' %} --sdc-header-align: left; --sdc-subheading-margin: 0;{% endif -%}
+    {%- if pg_align == 'right' %} --sdc-header-align: right; --sdc-subheading-margin: 0 0 0 auto;{% endif -%}
+    {%- if ps.heading_size != nil %} --sdc-heading-scale: {{ ps.heading_size | divided_by: 100.0 }};{% endif -%}
+    {%- if ps.heading_font == 'theme' %} --sdc-heading-font: {{ settings.type_heading_font.family | escape }}, {{ settings.type_heading_font.fallback_families | escape }};{% endif -%}
+    {%- if ps.subheading_color != blank %} --sdc-subheading: {{ ps.subheading_color }};{% endif -%}
+    {%- if ps.card_border_color != blank %} --sdc-card-border: {{ ps.card_border_color }};{% endif -%}
+    {%- if ps.star_color != blank %} --sdc-star: {{ ps.star_color }};{% endif -%}
+    {%- if ps.compare_price_color != blank %} --sdc-compare: {{ ps.compare_price_color }};{% endif -%}
+    {%- if ps.sale_badge_background != blank %} --sdc-save-bg: {{ ps.sale_badge_background }};{% endif -%}
+    {%- if ps.sale_badge_text_color != blank %} --sdc-save-text: {{ ps.sale_badge_text_color }};{% endif -%}
+    {%- if ps.badge_background != blank %} --sdc-badge-bg: {{ ps.badge_background }};{% endif -%}
+    {%- if ps.badge_text_color != blank %} --sdc-badge-text: {{ ps.badge_text_color }};{% endif -%}
+    {%- if ps.button_radius != nil %} --sdc-button-radius: {{ ps.button_radius }}px;{% endif -%}
+    {%- if ps.mobile_layout == 'swipe' and ps.mobile_card_width != nil %} --sdc-swipe-width: {{ ps.mobile_card_width }}%;{% endif -%}
+  "
+>
+  {%- if pg_grid_stripped != blank -%}
+    {{ pg_grid }}
+  {%- elsif request.design_mode -%}
+    {%- comment -%} Only visible in the theme editor, never to customers. {%- endcomment -%}
+    <p class="gaia-product-grid__editor-note" style="margin: 0; padding: 2rem 1.5rem; text-align: center;">
+      Gaia: Product Grid: select a collection in this section to show products. (The grid is hidden because no collection is selected and placeholder cards are turned off, or the grid is disabled in Theme settings > CRO: Product cards & grid.)
+    </p>
+  {%- endif -%}
+</div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Gaia: Product Grid",
+  "tag": "section",
+  "class": "section-gaia-product-grid",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Product grid with sale badges and product buttons. Texts, colors and the card corner radius left empty here use the values from Theme settings > CRO: Product cards & grid. The saving badge text can be set there or under Product cards below."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "info": "Leave empty to use the heading from the theme settings."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_heading",
+      "label": "Show heading",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h2",
+      "info": "Use H1 only when this heading is the main title of the page."
+    },
+    {
+      "type": "textarea",
+      "id": "subheading",
+      "label": "Subheading",
+      "info": "Leave empty to use the subheading from the theme settings."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_subheading",
+      "label": "Show subheading",
+      "default": true
+    },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Collection",
+      "info": "Leave empty to use the collection from the theme settings."
+    },
+    {
+      "type": "product_list",
+      "id": "product_list",
+      "label": "Hand-picked products",
+      "limit": 24,
+      "info": "Optional. When products are picked here they are shown instead of the collection, in this order. The \"View all\" button still links to the collection above."
+    },
+    {
+      "type": "range",
+      "id": "products_limit",
+      "label": "Maximum products",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 0,
+      "info": "0 uses the number from the theme settings."
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "info": "Leave empty to use the button label from the theme settings."
+    },
+    {
+      "type": "text",
+      "id": "view_all_label",
+      "label": "\"View all\" button label",
+      "info": "Shown under the grid and links to the selected collection. Leave empty to hide it."
+    },
+    {
+      "type": "header",
+      "content": "Product cards"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_rating",
+      "label": "Show review stars",
+      "info": "Uses the standard product review rating (works with Shopify-compatible review apps).",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_price",
+      "label": "Show price",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_button",
+      "label": "Show button on cards",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "button_radius",
+      "label": "Button corner radius",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "default": 6,
+      "info": "Used for the card buttons and the \"View all\" button."
+    },
+    {
+      "type": "text",
+      "id": "save_label",
+      "label": "Saving badge text",
+      "info": "Shown next to the price of products on sale. [percent] is replaced by the saving. Leave empty to use the text from the theme settings."
+    },
+    {
+      "type": "text",
+      "id": "sold_out_label",
+      "label": "Sold-out badge text",
+      "info": "Shown on products that are not available, for example: Sold out. Leave empty for no badge."
+    },
+    {
+      "type": "text",
+      "id": "from_price_label",
+      "label": "Price text for products with several prices",
+      "info": "For example: From [price]. [price] is replaced by the lowest variant price. Leave empty to show the plain price."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_second_image",
+      "label": "Show second image on hover",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "custom_card_radius",
+      "label": "Use a custom card corner radius",
+      "info": "When off, the corner radius from Theme settings > CRO: Product cards & grid is used.",
+      "default": false
+    },
+    {
+      "type": "range",
+      "id": "card_radius",
+      "label": "Card corner radius",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "default": 12,
+      "visible_if": "{{ section.settings.custom_card_radius }}"
+    },
+    {
+      "type": "select",
+      "id": "sample_cards",
+      "label": "Placeholder cards when no collection is selected",
+      "info": "Placeholder cards use simple illustrations without prices or ratings. Select a collection to show your own products.",
+      "options": [
+        {
+          "value": "theme",
+          "label": "Use theme setting"
+        },
+        {
+          "value": "show",
+          "label": "Show placeholder cards"
+        },
+        {
+          "value": "hide",
+          "label": "Hide the grid"
+        }
+      ],
+      "default": "theme"
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "select",
+      "id": "columns_desktop",
+      "label": "Columns (desktop)",
+      "info": "Automatic fits as many cards per row as the width allows. Fixed column counts show at most 3 per row on tablets.",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "2",
+          "label": "2"
+        },
+        {
+          "value": "3",
+          "label": "3"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "5",
+          "label": "5"
+        },
+        {
+          "value": "6",
+          "label": "6"
+        }
+      ],
+      "default": "auto"
+    },
+    {
+      "type": "select",
+      "id": "columns_mobile",
+      "label": "Columns (mobile)",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "1",
+          "label": "1"
+        },
+        {
+          "value": "2",
+          "label": "2"
+        }
+      ],
+      "default": "auto"
+    },
+    {
+      "type": "select",
+      "id": "mobile_layout",
+      "label": "Layout on mobile",
+      "options": [
+        {
+          "value": "grid",
+          "label": "Grid"
+        },
+        {
+          "value": "swipe",
+          "label": "Swipe row"
+        }
+      ],
+      "default": "grid"
+    },
+    {
+      "type": "range",
+      "id": "mobile_card_width",
+      "label": "Card width in the swipe row",
+      "min": 40,
+      "max": 90,
+      "step": 5,
+      "unit": "%",
+      "default": 70,
+      "visible_if": "{{ section.settings.mobile_layout == 'swipe' }}"
+    },
+    {
+      "type": "range",
+      "id": "gap",
+      "label": "Space between cards",
+      "min": 0,
+      "max": 48,
+      "step": 2,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "content_width",
+      "label": "Content max width",
+      "min": 800,
+      "max": 1800,
+      "step": 20,
+      "unit": "px",
+      "default": 1280
+    },
+    {
+      "type": "select",
+      "id": "header_alignment",
+      "label": "Heading alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "select",
+      "id": "heading_font",
+      "label": "Heading font",
+      "options": [
+        {
+          "value": "display",
+          "label": "Brand font (theme heading font if off)"
+        },
+        {
+          "value": "theme",
+          "label": "Theme heading font (Theme settings > Typography)"
+        }
+      ],
+      "default": "display"
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading size",
+      "min": 50,
+      "max": 150,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "header",
+      "content": "Section"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top padding",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom padding",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "inner_spacing",
+      "label": "Extra space above and below the grid",
+      "info": "Added to the top and bottom padding.",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_inline",
+      "label": "Side spacing (desktop)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "padding_inline_mobile",
+      "label": "Side spacing (mobile)",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "header",
+      "content": "Colors"
+    },
+    {
+      "type": "paragraph",
+      "content": "Leave a color empty to use the color from Theme settings > CRO: Product cards & grid (or a shade of the text color)."
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Heading, product title and price"
+    },
+    {
+      "type": "color",
+      "id": "subheading_color",
+      "label": "Subheading and review count"
+    },
+    {
+      "type": "color",
+      "id": "card_background",
+      "label": "Card background"
+    },
+    {
+      "type": "color",
+      "id": "card_border_color",
+      "label": "Card border"
+    },
+    {
+      "type": "color",
+      "id": "button_background",
+      "label": "Button background"
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "Button text"
+    },
+    {
+      "type": "color",
+      "id": "star_color",
+      "label": "Review stars"
+    },
+    {
+      "type": "color",
+      "id": "compare_price_color",
+      "label": "Compare-at price"
+    },
+    {
+      "type": "color",
+      "id": "sale_badge_background",
+      "label": "Saving badge background"
+    },
+    {
+      "type": "color",
+      "id": "sale_badge_text_color",
+      "label": "Saving badge text"
+    },
+    {
+      "type": "color",
+      "id": "badge_background",
+      "label": "Card badge background",
+      "info": "Used for the sold-out badge. Leave empty to use the text color."
+    },
+    {
+      "type": "color",
+      "id": "badge_text_color",
+      "label": "Card badge text"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Gaia: Product Grid"
+    }
+  ]
+}
+{% endschema %}

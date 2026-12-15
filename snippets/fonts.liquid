@@ -1,3 +1,49 @@
+{%- comment -%}
+  Brand heading font.
+  Theme settings > CRO: Header, fonts & SEO > Brand font
+    cro_brand_font_enable (checkbox, default off). When off, headings use the fonts
+      picked in Theme settings > Typography and the bundled font files are never requested.
+    cro_brand_font_source (select, default "hunter"):
+      hunter - the "Hunter" font file shipped in /assets (only used while the brand font is on)
+      picker - the font chosen in cro_brand_font (font_picker), so merchants can use their own brand font
+  Every branch below defines --cro-brand-font; custom sections/snippets read
+  var(--cro-brand-font, var(--font-heading--family, sans-serif)), so they follow the choice too.
+{%- endcomment -%}
+{%- liquid
+  assign cro_brand_font_enable = false
+  if settings.cro_brand_font_enable
+    assign cro_brand_font_enable = true
+  endif
+  assign cro_brand_font_picked = false
+  if settings.cro_brand_font_source == 'picker' and settings.cro_brand_font != blank
+    assign cro_brand_font_picked = true
+  endif
+-%}
+{%- if cro_brand_font_enable and cro_brand_font_picked -%}
+{%- capture cro_brand_font_stack -%}{{ settings.cro_brand_font.family }}, {{ settings.cro_brand_font.fallback_families }}{%- endcapture -%}
+{%- unless settings.cro_brand_font.system? -%}
+  {{ settings.cro_brand_font | font_url | preload_tag: as: 'font', type: 'font/woff2', fetchpriority: 'low' }}
+{%- endunless -%}
+{% style %}
+  {{ settings.cro_brand_font | font_face: font_display: 'swap' }}
+
+  :root {
+    --cro-brand-font: {{ cro_brand_font_stack }};
+    --font-heading--family: {{ cro_brand_font_stack }};
+    --font-subheading--family: {{ cro_brand_font_stack }};
+    --font-accent--family: {{ cro_brand_font_stack }};
+  }
+
+  h1, h2, h3, h4, h5, h6,
+  .h1, .h2, .h3, .h4, .h5, .h6,
+  .sticky-atc__title,
+  .announcement-marquee__item,
+  .cart-drawer-upsells__title,
+  .theme-drawer__title {
+    font-family: {{ cro_brand_font_stack }} !important;
+  }
+{% endstyle %}
+{%- elsif cro_brand_font_enable -%}
 {% style %}
   @font-face {
     font-family: 'Hunter';
@@ -10,6 +56,7 @@
   }
 
   :root {
+    --cro-brand-font: 'Hunter', sans-serif;
     --font-heading--family: 'Hunter', sans-serif;
     --font-subheading--family: 'Hunter', sans-serif;
     --font-accent--family: 'Hunter', sans-serif;
@@ -24,6 +71,17 @@
     font-family: 'Hunter', sans-serif !important;
   }
 {% endstyle %}
+{%- else -%}
+{%- comment -%}
+  Brand font off: custom CRO sections/snippets use var(--cro-brand-font, var(--font-heading--family, sans-serif)),
+  so pointing the variable at the Typography heading font makes them follow the merchant's choice.
+{%- endcomment -%}
+{% style %}
+  :root {
+    --cro-brand-font: {{ settings.type_heading_font.family }}, {{ settings.type_heading_font.fallback_families }};
+  }
+{% endstyle %}
+{%- endif -%}
 
 {%- unless settings.type_body_font.system? -%}
   {{ settings.type_body_font | font_url | preload_tag: as: 'font', type: 'font/woff2', fetchpriority: 'low' }}

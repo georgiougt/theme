@@ -1,0 +1,574 @@
+{%- doc -%}
+  Product catalog grid (heading + product cards).
+
+  Everything is editable in Theme settings > CRO groups > Product catalog grid
+  (settings.cro_demo_catalog_*), with matching Liquid fallbacks. Optional render params override the global settings
+  (sections/gaia-product-grid.liquid passes its own section settings this way).
+
+  Layout values that have no theme setting (columns, gap, width, alignment, extra colours) are read from
+  CSS custom properties (--sdc-*) that the calling section may set on a wrapper; the stylesheet below
+  derives the fallbacks from the theme colours.
+
+  When a collection is selected the cards show real products (image, title, price, compare-at price,
+  review rating metafields, link to the product). Without a collection nothing is shown, unless
+  placeholder cards (illustrations, no prices or ratings) are switched on.
+
+  @param {string} [heading] - Overrides the heading
+  @param {string} [subheading] - Overrides the subheading
+  @param {object} [catalog_collection] - Collection to list (overrides the theme setting)
+  @param {number} [products_limit] - Maximum number of products
+  @param {string} [button_label] - Overrides the card button label
+  @param {string} [view_all_label] - Label of the "view all" link under the grid (links to the collection); blank hides it
+  @param {boolean} [show_samples] - Overrides the "show placeholder cards" theme setting
+  @param {boolean} [show_rating] - Set to false to hide the review stars
+  @param {boolean} [show_price] - Set to false to hide the price row
+  @param {string} [image_sizes] - Overrides the sizes attribute of the product images
+  @param {string} [text_color] - Overrides the heading and title colour
+  @param {string} [card_background] - Overrides the card background colour
+  @param {string} [button_background] - Overrides the button background colour
+  @param {string} [button_text_color] - Overrides the button text colour
+  @param {number} [card_radius] - Overrides the card corner radius (px)
+  @param {string} [heading_tag] - HTML tag of the heading (h1, h2 or h3). Default: h2
+  @param {string} [save_label] - Overrides the saving badge text ([percent] token)
+  @param {object[]} [product_list] - Hand-picked products; shown instead of the collection when not empty
+  @param {string} [sold_out_label] - Badge text on unavailable products; blank hides the badge
+  @param {string} [from_label] - Price text for products whose variants have different prices ([price] token); blank shows the plain price
+  @param {boolean} [show_second_image] - Set to true to show the second product image on hover
+
+  @example
+  {% render 'gaia-product-grid-cards' %}
+  {% render 'gaia-product-grid-cards', catalog_collection: collections['best-sellers'], products_limit: 8 %}
+{%- enddoc -%}
+
+{%- liquid
+  assign sdc_enabled = true
+  if settings.cro_demo_catalog_enable == false
+    assign sdc_enabled = false
+  endif
+
+  assign sdc_heading = heading
+  if sdc_heading == nil
+    assign sdc_heading = settings.cro_demo_catalog_heading
+  endif
+  if sdc_heading == nil
+    assign sdc_heading = 'Featured products'
+  endif
+
+  assign sdc_subheading = subheading
+  if sdc_subheading == nil
+    assign sdc_subheading = settings.cro_demo_catalog_subheading
+  endif
+  if sdc_subheading == nil
+    assign sdc_subheading = 'Browse a selection of our products.'
+  endif
+
+  assign sdc_button_label = button_label
+  if sdc_button_label == nil
+    assign sdc_button_label = settings.cro_demo_catalog_button_label
+  endif
+  if sdc_button_label == nil
+    assign sdc_button_label = 'View product'
+  endif
+
+  assign sdc_save_label = settings.cro_demo_catalog_save_label
+  if sdc_save_label == nil
+    assign sdc_save_label = 'Save [percent]%'
+  endif
+  if save_label != blank
+    assign sdc_save_label = save_label
+  endif
+
+  assign sdc_heading_tag = heading_tag | default: 'h2'
+
+  assign sdc_collection = catalog_collection
+  if sdc_collection == blank
+    assign sdc_collection = settings.cro_demo_catalog_collection
+  endif
+
+  assign sdc_limit = products_limit | default: settings.cro_demo_catalog_limit | default: 10
+
+  assign sdc_show_placeholders = false
+  if settings.cro_demo_catalog_show_placeholders
+    assign sdc_show_placeholders = true
+  endif
+  if show_samples != nil
+    assign sdc_show_placeholders = show_samples
+  endif
+
+  assign sdc_show_rating = true
+  if show_rating == false
+    assign sdc_show_rating = false
+  endif
+
+  assign sdc_show_price = true
+  if show_price == false
+    assign sdc_show_price = false
+  endif
+
+  assign sdc_image_sizes = image_sizes | default: '(min-width: 1280px) 300px, (min-width: 600px) 33vw, 100vw'
+
+  assign sdc_text_color = text_color | default: settings.cro_demo_catalog_text_color
+  assign sdc_card_background = card_background | default: settings.cro_demo_catalog_card_background
+  assign sdc_button_background = button_background | default: settings.cro_demo_catalog_button_background
+  assign sdc_button_text_color = button_text_color | default: settings.cro_demo_catalog_button_text_color
+
+  assign sdc_card_radius = card_radius | default: settings.cro_demo_catalog_card_radius
+
+  assign sdc_has_products = false
+  assign sdc_products = sdc_collection.products
+  if sdc_collection != blank and sdc_collection.products.size > 0
+    assign sdc_has_products = true
+  endif
+  # Hand-picked products win over the collection
+  if product_list != blank and product_list.size > 0
+    assign sdc_products = product_list
+    assign sdc_has_products = true
+  endif
+
+  assign sdc_render = false
+  if sdc_enabled
+    if sdc_has_products or sdc_show_placeholders
+      assign sdc_render = true
+    endif
+  endif
+
+  # Colours and radius are passed as CSS custom properties; the stylesheet derives the others.
+  capture sdc_style
+    if sdc_text_color != blank
+      echo '--sdc-text: ' | append: sdc_text_color | append: ';'
+    endif
+    if sdc_card_background != blank
+      echo '--sdc-card-bg: ' | append: sdc_card_background | append: ';'
+    endif
+    if sdc_button_background != blank
+      echo '--sdc-button-bg: ' | append: sdc_button_background | append: ';'
+    endif
+    if sdc_button_text_color != blank
+      echo '--sdc-button-text: ' | append: sdc_button_text_color | append: ';'
+    endif
+    if sdc_card_radius != nil
+      echo '--sdc-card-radius: ' | append: sdc_card_radius | append: 'px;'
+    endif
+  endcapture
+-%}
+
+{%- if sdc_render -%}
+  <div class="gaia-product-cards"{% if sdc_style != blank %} style="{{ sdc_style | strip }}"{% endif %}>
+    {%- if sdc_heading != blank or sdc_subheading != blank -%}
+      <div class="gaia-product-cards__header">
+        {%- if sdc_heading != blank -%}
+          <{{ sdc_heading_tag }} class="gaia-product-cards__heading">{{ sdc_heading | escape }}</{{ sdc_heading_tag }}>
+        {%- endif -%}
+        {%- if sdc_subheading != blank -%}
+          <p class="gaia-product-cards__subheading">{{ sdc_subheading | escape }}</p>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+
+    <div class="gaia-product-cards__grid">
+      {%- if sdc_has_products -%}
+        {%- for card_product in sdc_products limit: sdc_limit -%}
+          {%- liquid
+            assign card_on_sale = false
+            if card_product.compare_at_price > card_product.price
+              assign card_on_sale = true
+              assign card_saving = card_product.compare_at_price | minus: card_product.price | times: 100.0 | divided_by: card_product.compare_at_price | round
+            endif
+            assign card_image_alt = card_product.featured_media.alt | default: card_product.title
+            assign card_rating = card_product.metafields.reviews.rating.value
+            assign card_rating_count = card_product.metafields.reviews.rating_count.value
+          -%}
+          <div class="gaia-product-card">
+            {%- if sold_out_label != blank and card_product.available == false -%}
+              <div class="gaia-product-card__badge gaia-product-card__badge--soldout">{{ sold_out_label | escape }}</div>
+            {%- endif -%}
+            <div class="gaia-product-card__media">
+              <a class="gaia-product-card__media-link" href="{{ card_product.url }}" tabindex="-1" aria-hidden="true">
+                {%- if card_product.featured_media -%}
+                  {{
+                    card_product.featured_media
+                    | image_url: width: 900
+                    | image_tag:
+                      widths: '240, 360, 480, 600, 900',
+                      sizes: sdc_image_sizes,
+                      loading: 'lazy',
+                      alt: card_image_alt
+                  }}
+                  {%- if show_second_image and card_product.media.size > 1 -%}
+                    {{
+                      card_product.media[1]
+                      | image_url: width: 900
+                      | image_tag:
+                        widths: '240, 360, 480, 600, 900',
+                        sizes: sdc_image_sizes,
+                        loading: 'lazy',
+                        alt: '',
+                        class: 'gaia-product-card__media-hover'
+                    }}
+                  {%- endif -%}
+                {%- else -%}
+                  {{ 'product-1' | placeholder_svg_tag: 'placeholder-svg' }}
+                {%- endif -%}
+              </a>
+            </div>
+            <div class="gaia-product-card__info">
+              {%- if sdc_show_rating and card_rating != blank and card_rating_count != blank -%}
+                {%- assign card_stars = card_rating.rating | round -%}
+                <div class="gaia-product-card__rating">
+                  <span class="gaia-product-card__stars" role="img" aria-label="{{ card_rating.rating }} / {{ card_rating.scale_max }}">
+                    {%- for i in (1..card_stars) -%}★{%- endfor -%}
+                  </span>
+                  <span>({{ card_rating_count }})</span>
+                </div>
+              {%- endif -%}
+              <h3 class="gaia-product-card__title">
+                <a href="{{ card_product.url }}">{{ card_product.title | escape }}</a>
+              </h3>
+              {%- if sdc_show_price -%}
+                <div class="gaia-product-card__price">
+                  <span class="gaia-product-card__price-current">
+                    {%- if from_label != blank and card_product.price_varies -%}
+                      {%- assign card_price_min = card_product.price_min | money -%}
+                      {{- from_label | escape | replace: '[price]', card_price_min -}}
+                    {%- else -%}
+                      {{- card_product.price | money -}}
+                    {%- endif -%}
+                  </span>
+                  {%- if card_on_sale -%}
+                    <span class="gaia-product-card__price-compare">{{ card_product.compare_at_price | money }}</span>
+                    {%- if sdc_save_label != blank -%}
+                      <span class="gaia-product-card__price-save">
+                        {{- sdc_save_label | escape | replace: '[percent]', card_saving -}}
+                      </span>
+                    {%- endif -%}
+                  {%- endif -%}
+                </div>
+              {%- endif -%}
+              {%- if sdc_button_label != blank -%}
+                <a class="gaia-product-card__btn" href="{{ card_product.url }}">{{ sdc_button_label | escape }}</a>
+              {%- endif -%}
+            </div>
+          </div>
+        {%- endfor -%}
+      {%- else -%}
+        {%- comment -%}
+          Placeholder cards (illustrations only: no prices, ratings or badges), shown only when they are switched on
+          and no collection is selected.
+        {%- endcomment -%}
+        {%- assign sdc_placeholder_count = sdc_limit | at_most: 12 -%}
+        {%- for i in (1..sdc_placeholder_count) -%}
+          {%- liquid
+            assign sdc_placeholder_number = forloop.index0 | modulo: 6 | plus: 1
+            assign sdc_placeholder_name = 'product-' | append: sdc_placeholder_number
+          -%}
+          <div class="gaia-product-card">
+            <div class="gaia-product-card__media">
+              {{ sdc_placeholder_name | placeholder_svg_tag: 'placeholder-svg' }}
+            </div>
+            <div class="gaia-product-card__info">
+              <h3 class="gaia-product-card__title">{{ 'placeholders.product_title' | t }}</h3>
+              {%- if sdc_button_label != blank -%}
+                <span class="gaia-product-card__btn" aria-hidden="true">{{ sdc_button_label | escape }}</span>
+              {%- endif -%}
+            </div>
+          </div>
+        {%- endfor -%}
+      {%- endif -%}
+    </div>
+
+    {%- if view_all_label != blank and sdc_has_products and sdc_collection != blank -%}
+      <div class="gaia-product-cards__footer">
+        <a class="gaia-product-cards__view-all" href="{{ sdc_collection.url }}">{{ view_all_label | escape }}</a>
+      </div>
+    {%- endif -%}
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .gaia-product-cards {
+    padding-block: var(--sdc-padding-block, 2.5rem);
+    max-width: var(--sdc-max-width, 1280px);
+    margin: 0 auto;
+    padding-inline: var(--sdc-padding-inline, 1.5rem);
+  }
+
+  @media screen and (max-width: 749px) {
+    .gaia-product-cards {
+      padding-inline: var(--sdc-padding-inline-mobile, var(--sdc-padding-inline, 1.5rem));
+    }
+  }
+
+  .gaia-product-cards__header {
+    text-align: var(--sdc-header-align, center);
+    margin-bottom: 2rem;
+  }
+
+  .gaia-product-cards__heading {
+    font-family: var(--sdc-heading-font, var(--cro-brand-font, var(--font-heading--family, sans-serif)));
+    font-size: calc(2rem * var(--sdc-heading-scale, 1));
+    font-weight: 700;
+    color: var(--sdc-text, var(--color-foreground));
+    margin-bottom: 0.5rem;
+  }
+
+  .gaia-product-cards__subheading {
+    font-size: 0.95rem;
+    color: var(--sdc-subheading, color-mix(in srgb, var(--sdc-text, var(--color-foreground)) 70%, transparent));
+    max-width: 600px;
+    margin: var(--sdc-subheading-margin, 0 auto);
+  }
+
+  .gaia-product-cards__grid {
+    display: grid;
+    grid-template-columns: var(--sdc-columns, repeat(auto-fill, minmax(240px, 1fr)));
+    gap: var(--sdc-gap, 1.5rem);
+  }
+
+  /* Fixed column counts chosen in the section step down on smaller screens. */
+  @media screen and (max-width: 989px) {
+    .gaia-product-cards__grid {
+      grid-template-columns: var(--sdc-columns-tablet, var(--sdc-columns, repeat(auto-fill, minmax(240px, 1fr))));
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .gaia-product-cards__grid {
+      grid-template-columns: var(--sdc-columns-mobile, repeat(auto-fill, minmax(240px, 1fr)));
+    }
+  }
+
+  .gaia-product-cards__footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+  }
+
+  .gaia-product-cards__view-all {
+    display: inline-block;
+    padding: 0.75rem 1.75rem;
+    background: var(--sdc-button-bg, var(--color-foreground));
+    color: var(--sdc-button-text, var(--color-background));
+    border-radius: var(--sdc-button-radius, 6px);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .gaia-product-cards__view-all:hover {
+    background: color-mix(
+      in srgb,
+      var(--sdc-button-bg, var(--color-foreground)) 85%,
+      var(--sdc-button-text, var(--color-background))
+    );
+  }
+
+  .gaia-product-card {
+    position: relative;
+    background: var(--sdc-card-bg, var(--color-background));
+    border: 1px solid var(--sdc-card-border, color-mix(in srgb, var(--sdc-text, var(--color-foreground)) 12%, transparent));
+    min-width: 0;
+    border-radius: var(--sdc-card-radius, 12px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .gaia-product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
+  }
+
+  .gaia-product-card__badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-radius: 9999px;
+    color: var(--sdc-badge-text, var(--sdc-card-bg, var(--color-background)));
+    background: var(--sdc-badge-bg, var(--sdc-text, var(--color-foreground)));
+  }
+
+  /* Optional second product image, shown on hover (devices with a mouse only) */
+  .gaia-product-card__media-link:has(.gaia-product-card__media-hover) {
+    position: relative;
+  }
+
+  .gaia-product-card__media img.gaia-product-card__media-hover {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  @media (hover: hover) {
+    .gaia-product-card:hover .gaia-product-card__media img.gaia-product-card__media-hover {
+      opacity: 1;
+    }
+  }
+
+  /* Optional swipe row on phones (Gaia: Product Grid > Layout on mobile > Swipe row) */
+  @media screen and (max-width: 749px) {
+    .gaia-product-grid--swipe .gaia-product-cards__grid {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+    }
+
+    .gaia-product-grid--swipe .gaia-product-cards__grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .gaia-product-grid--swipe .gaia-product-card {
+      flex: 0 0 var(--sdc-swipe-width, 70%);
+      height: auto;
+      scroll-snap-align: start;
+    }
+  }
+
+  .gaia-product-card__media {
+    width: 100%;
+    aspect-ratio: 4/5;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--sdc-text, var(--color-foreground)) 6%, transparent);
+  }
+
+  .gaia-product-card__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+  }
+
+  .gaia-product-card:hover .gaia-product-card__media img {
+    transform: scale(1.05);
+  }
+
+  .gaia-product-card__info {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0.4rem;
+  }
+
+  .gaia-product-card__rating {
+    font-size: 0.75rem;
+    color: var(--sdc-star, #f59e0b);
+  }
+
+  .gaia-product-card__rating span {
+    color: var(--sdc-subheading, color-mix(in srgb, var(--sdc-text, var(--color-foreground)) 70%, transparent));
+  }
+
+  .gaia-product-card__rating .gaia-product-card__stars {
+    color: inherit;
+  }
+
+  .gaia-product-card__title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--sdc-text, var(--color-foreground));
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .gaia-product-card__price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+  }
+
+  .gaia-product-card__price-current {
+    font-weight: 700;
+    color: var(--sdc-text, var(--color-foreground));
+  }
+
+  .gaia-product-card__price-compare {
+    text-decoration: line-through;
+    color: var(--sdc-compare, color-mix(in srgb, var(--sdc-text, var(--color-foreground)) 70%, transparent));
+    font-size: 0.8125rem;
+  }
+
+  .gaia-product-card__price-save {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--sdc-save-text, #166534);
+    background: var(--sdc-save-bg, #dcfce7);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+
+  .gaia-product-card__btn {
+    margin-top: auto;
+    padding: 0.6rem;
+    width: 100%;
+    background: var(--sdc-button-bg, var(--color-foreground));
+    color: var(--sdc-button-text, var(--color-background));
+    border: none;
+    border-radius: var(--sdc-button-radius, 6px);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .gaia-product-card__btn:hover {
+    background: color-mix(
+      in srgb,
+      var(--sdc-button-bg, var(--color-foreground)) 85%,
+      var(--sdc-button-text, var(--color-background))
+    );
+  }
+
+  /* Real products: the button and media are links */
+  .gaia-product-card__btn {
+    display: block;
+    box-sizing: border-box;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .gaia-product-card__media-link,
+  .gaia-product-card__title a {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .gaia-product-card__media-link {
+    height: 100%;
+  }
+
+  .gaia-product-card__media svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+    color: var(--sdc-text, var(--color-foreground));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gaia-product-card,
+    .gaia-product-card__media img,
+    .gaia-product-card__btn,
+    .gaia-product-cards__view-all {
+      transition: none;
+    }
+
+    .gaia-product-card:hover,
+    .gaia-product-card:hover .gaia-product-card__media img {
+      transform: none;
+    }
+  }
+{% endstylesheet %}

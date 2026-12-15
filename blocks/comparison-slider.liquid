@@ -26,6 +26,13 @@
     assign ratio = 1
   endif
 
+  assign initial_position = block.settings.initial_position | default: 50
+
+  assign animate_hint = true
+  if block.settings.animate_on_view == false
+    assign animate_hint = false
+  endif
+
   render 'contrast-override', background_color: block.settings.slider_bg_color, section_id: block.id
 %}
 
@@ -49,6 +56,9 @@
       ref="mediaWrapper"
       data-comparison-slider
       data-orientation="{{ block.settings.slider_style }}"
+      data-initial-position="{{ initial_position }}"
+      data-animate="{{ animate_hint }}"
+      style="--compare: {{ initial_position }};"
       {% if block.settings.show_text %}
         {% if block.settings.slider_style == 'horizontal' %}
           data-text-position="{{ block.settings.text_position_horizontal }}"
@@ -76,7 +86,7 @@
             class="comparison-slider__placeholder before-image"
             ref="beforeImage"
           >
-            {{ 'product-apparel-1' | placeholder_svg_tag }}
+            {{ 'product-1' | placeholder_svg_tag }}
           </div>
         {%- endif -%}
 
@@ -111,7 +121,7 @@
             class="comparison-slider__placeholder after-image"
             ref="afterImage"
           >
-            {{ 'product-apparel-2' | placeholder_svg_tag }}
+            {{ 'product-1' | placeholder_svg_tag }}
           </div>
         {%- endif -%}
 
@@ -142,7 +152,7 @@
         ref="slider"
         min="0"
         max="100"
-        value="50"
+        value="{{ initial_position }}"
         aria-label="{{ 'blocks.slider_label' | t }}"
         {% if block.settings.slider_style == 'vertical' %}
           aria-orientation="vertical"
@@ -240,8 +250,14 @@
   .comparison-slider__placeholder svg {
     width: 100%;
     height: 100%;
-    background-color: var(--color-background);
-    fill: var(--color-foreground);
+    /* The same drawing in two tones, so the comparison is visible until images are selected. */
+    background-color: color-mix(in srgb, var(--color-foreground) 6%, var(--color-background));
+    fill: color-mix(in srgb, var(--color-foreground) 25%, var(--color-background));
+  }
+
+  .comparison-slider__placeholder.after-image svg {
+    background-color: color-mix(in srgb, var(--color-foreground) 14%, var(--color-background));
+    fill: color-mix(in srgb, var(--color-foreground) 45%, var(--color-background));
   }
 
   /* Range Input (Hidden but Functional) */
@@ -441,6 +457,24 @@
         }
       ],
       "default": "horizontal"
+    },
+    {
+      "type": "range",
+      "id": "initial_position",
+      "label": "Starting position",
+      "info": "Where the divider sits before the customer drags it.",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 50
+    },
+    {
+      "type": "checkbox",
+      "id": "animate_on_view",
+      "label": "Play hint animation when scrolled into view",
+      "info": "Nudges the divider once so customers know they can drag it. Skipped for visitors who prefer reduced motion.",
+      "default": true
     },
     {
       "type": "checkbox",

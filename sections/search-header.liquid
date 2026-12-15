@@ -9,12 +9,13 @@
 <div
   class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
 ></div>
-<div class="section section--page-width{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}">
+<div class="section section--{{ section.settings.section_width | default: 'page-width' }}{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}">
   <div
     class="spacing-style search-page__header"
     style="
       --horizontal-alignment: {{ section.settings.alignment }};
       {% render 'spacing-style', settings: section.settings %}
+      {% if section.settings.section_width == 'full-width' %}padding-inline: var(--page-margin);{% endif %}
     "
   >
     {% assign heading_text = 'content.search' | t %}
@@ -55,6 +56,22 @@
         }
       ],
       "default": "flex-start"
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "t:settings.width",
+      "options": [
+        {
+          "value": "page-width",
+          "label": "t:options.page"
+        },
+        {
+          "value": "full-width",
+          "label": "t:options.full"
+        }
+      ],
+      "default": "page-width"
     },
     {
       "type": "color",

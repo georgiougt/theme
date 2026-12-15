@@ -42,6 +42,64 @@
     {%- render 'theme-styles-variables' -%}
     {%- render 'color-palette' -%}
 
+    {%- comment -%}
+      Overlay header (transparent over the first section, solid sticky bar once scrolled). Base rules live in
+      assets/base.css and only apply while #header-group carries the class "cro-header-overlay".
+      Theme settings > CRO: Header, fonts & SEO > Header overlay (all with code fallbacks):
+        cro_header_overlay_enable      (checkbox, default on) - off: the Header section's own settings take over
+        cro_header_overlay_pages       (select, default home) - all pages / home page only
+        cro_header_sticky_enable       (checkbox, default on) - solid bar follows the visitor when scrolling
+        cro_header_scroll_threshold    (range, default 40)    - px scrolled before the solid sticky bar appears
+        cro_header_top_bg              (color, blank)         - optional background before scrolling
+        cro_header_menu_panel_bg       (color, blank)         - optional open desktop menu panel background before scrolling
+        cro_header_scrolled_bg         (color, default palette foreground) - sticky bar background
+        cro_header_scrolled_shadow     (checkbox, default on) - shadow under the sticky bar
+        cro_header_text_color          (color, default #ffffff) - text/icons before scrolling
+        cro_header_text_color_scrolled (color, default palette background; blank = same as above) - text/icons in the sticky bar
+      Values are passed as CSS custom properties on #header-group.
+    {%- endcomment -%}
+    {%- liquid
+      assign cro_header_overlay = true
+      if settings.cro_header_overlay_enable == false
+        assign cro_header_overlay = false
+      endif
+      assign cro_header_overlay_pages = settings.cro_header_overlay_pages | default: 'home'
+      if cro_header_overlay_pages == 'home' and template.name != 'index'
+        assign cro_header_overlay = false
+      endif
+      assign cro_header_sticky = true
+      if settings.cro_header_sticky_enable == false
+        assign cro_header_sticky = false
+      endif
+      assign cro_header_scroll_threshold = settings.cro_header_scroll_threshold | default: 40 | plus: 0
+      if cro_header_scroll_threshold < 0
+        assign cro_header_scroll_threshold = 0
+      endif
+      assign cro_header_scrolled_bg = settings.cro_header_scrolled_bg | default: settings.color_palette.foreground
+      assign cro_header_text_color = settings.cro_header_text_color | default: '#ffffff' | downcase
+      capture cro_header_style
+        if cro_header_scrolled_bg != blank
+          echo '--cro-header-scrolled-bg: ' | append: cro_header_scrolled_bg | append: ';'
+        endif
+        if cro_header_text_color != '#ffffff'
+          echo '--cro-header-text: ' | append: cro_header_text_color | append: ';'
+        endif
+        if settings.cro_header_text_color_scrolled != blank
+          echo '--cro-header-text-scrolled: ' | append: settings.cro_header_text_color_scrolled | append: ';'
+        endif
+        if settings.cro_header_top_bg != blank
+          echo '--cro-header-top-bg: ' | append: settings.cro_header_top_bg | append: ';'
+        endif
+        if settings.cro_header_menu_panel_bg != blank
+          echo '--cro-header-menu-panel-bg: ' | append: settings.cro_header_menu_panel_bg | append: ';'
+        endif
+        if settings.cro_header_scrolled_shadow == false
+          echo '--cro-header-scrolled-shadow: none;'
+        endif
+      endcapture
+      assign cro_header_style = cro_header_style | strip
+    -%}
+
     {% if request.design_mode %}
       {%- render 'theme-editor' -%}
     {% endif %}
@@ -49,18 +107,32 @@
     {{ content_for_header }}
   </head>
 
-  <body class="page-width-{{ settings.page_width }} card-hover-effect-{{ settings.card_hover_effect }}">
+  <body class="page-width-{{ settings.page_width }} card-hover-effect-{{ settings.card_hover_effect }}{% if settings.cro_card_image_ratio == 'block' %} cro-card-image-native{% endif %}">
     {% render 'skip-to-content-link', href: '#MainContent', text: 'accessibility.skip_to_text' %}
 
     {% render 'chat-drawer' %}
 
     <div class="page-wrapper">
-      <div id="header-group">
+      <div
+        id="header-group"
+        {% if cro_header_overlay %}
+          class="cro-header-overlay"
+          data-cro-sticky="{{ cro_header_sticky }}"
+          {% if cro_header_style != blank %}
+            style="{{ cro_header_style }}"
+          {% endif %}
+        {% endif %}
+      >
         {% sections 'header-group' %}
       </div>
 
       <script>
         (function initHeaderScrollState() {
+          // Only runs for the overlay header (Theme settings > CRO: Header, fonts & SEO > Header overlay).
+          // When it is off, the Header section's own sticky / transparent settings are in charge.
+          const overlayGroup = document.querySelector('#header-group.cro-header-overlay');
+          if (!overlayGroup || overlayGroup.dataset.croSticky === 'false') return;
+
           const updateScroll = () => {
             const headerGroup = document.querySelector('#header-group');
             const headerComp = document.querySelector('header-component');
@@ -70,7 +142,7 @@
             const wrapperScroll = pageWrapper ? pageWrapper.scrollTop : 0;
             const scrollTop = Math.max(winScroll, wrapperScroll);
 
-            if (scrollTop > 40) {
+            if (scrollTop > {{ cro_header_scroll_threshold }}) {
               headerGroup.classList.add('is-scrolled');
             } else {
               headerGroup.classList.remove('is-scrolled');

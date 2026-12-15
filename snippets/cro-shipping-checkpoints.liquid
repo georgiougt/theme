@@ -1,42 +1,133 @@
 {% comment %}
-  Shipping Checkpoints Timeline (Shrine Pro Feature)
-  ConvertStudio Theme
+  Delivery timeline (ordered / processing / estimated delivery)
+  Usage: {% render 'cro-shipping-checkpoints', days_override: block.settings.cro_override_timeline_days %}
+
+  Accepts:
+  - days_override: {Number} optional days until delivery for this product template / product (blank = store-wide setting)
 {% endcomment %}
 
-<div class="cro-shipping-checkpoints">
-  <div class="cro-sc__header">
-    <span class="cro-sc__icon">🚚</span>
-    <span class="cro-sc__title">EXPRESS WORLDWIDE DELIVERY TIMELINE</span>
-  </div>
+{%- liquid
+  comment
+    All content comes from Theme settings > CRO groups > Delivery timeline.
+    Fallbacks below match the defaults in config/settings_schema.json; blank colors are derived from the theme colors.
+  endcomment
+
+  assign sc_enabled = false
+  if settings.cro_checkpoints_enable
+    assign sc_enabled = true
+  endif
+
+  assign sc_icon = settings.cro_checkpoints_icon
+  assign sc_title = settings.cro_checkpoints_title
+  if sc_title == nil
+    assign sc_title = 'Delivery timeline'
+  endif
+
+  assign sc_step_1_label = settings.cro_checkpoints_step_1_label
+  if sc_step_1_label == nil
+    assign sc_step_1_label = 'Order placed'
+  endif
+  assign sc_step_1_text = settings.cro_checkpoints_step_1_text
+  if sc_step_1_text == nil
+    assign sc_step_1_text = 'Today'
+  endif
+  assign sc_step_2_label = settings.cro_checkpoints_step_2_label
+  if sc_step_2_label == nil
+    assign sc_step_2_label = 'Order processed'
+  endif
+  assign sc_step_2_text = settings.cro_checkpoints_step_2_text
+  assign sc_step_3_label = settings.cro_checkpoints_step_3_label
+  if sc_step_3_label == nil
+    assign sc_step_3_label = 'Estimated delivery'
+  endif
+  assign sc_step_3_icon = settings.cro_checkpoints_step_3_icon
+
+  assign sc_days = settings.cro_checkpoints_delivery_days | default: 3
+  if days_override != blank
+    assign sc_days = days_override | plus: 0 | at_least: 0
+  endif
+  assign sc_days_seconds = sc_days | times: 86400
+  assign sc_date_fallback = 'now' | date: '%s' | plus: sc_days_seconds | date: '%b %-d'
+
+  assign sc_bg = settings.cro_checkpoints_bg_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 4%, transparent)'
+  assign sc_border = settings.cro_checkpoints_border_color | default: 'color-mix(in srgb, var(--sc-text) 25%, transparent)'
+  assign sc_text = settings.cro_checkpoints_text_color | default: 'var(--color-foreground, #000000)'
+  assign sc_done = settings.cro_checkpoints_done_color | default: '#047857'
+  assign sc_active = settings.cro_checkpoints_active_color | default: 'var(--color-foreground, #000000)'
+  assign sc_radius = settings.cro_checkpoints_radius | default: 10
+  assign sc_node_bg = settings.cro_checkpoints_node_bg_color | default: 'var(--color-background, #ffffff)'
+  assign sc_node_border = settings.cro_checkpoints_node_border_color | default: 'color-mix(in srgb, var(--sc-text) 45%, transparent)'
+  assign sc_muted = settings.cro_checkpoints_muted_color | default: 'color-mix(in srgb, var(--sc-text) 70%, transparent)'
+  assign sc_done_icon = settings.cro_checkpoints_done_icon_color | default: '#ffffff'
+
+  comment
+    Which step is "in progress" (pulsing dot). Steps before it show a check mark, steps after it are upcoming.
+  endcomment
+  assign sc_active_step = settings.cro_checkpoints_active_step | default: 2 | plus: 0
+  assign sc_step_2_icon = settings.cro_checkpoints_step_2_icon
+  assign sc_labels = sc_step_1_label | append: '¦' | append: sc_step_2_label | append: '¦' | append: sc_step_3_label | split: '¦'
+  assign sc_texts = sc_step_1_text | append: '¦' | append: sc_step_2_text | split: '¦'
+  assign sc_icons = '¦' | append: sc_step_2_icon | append: '¦' | append: sc_step_3_icon | split: '¦'
+-%}
+
+{%- if sc_enabled -%}
+<div
+  class="cro-shipping-checkpoints"
+  style="--sc-bg: {{ sc_bg }}; --sc-border: {{ sc_border }}; --sc-text: {{ sc_text }}; --sc-done: {{ sc_done }}; --sc-active: {{ sc_active }}; --sc-radius: {{ sc_radius }}px; --sc-node-bg: {{ sc_node_bg }}; --sc-node-border: {{ sc_node_border }}; --sc-muted: {{ sc_muted }}; --sc-done-icon: {{ sc_done_icon }};"
+>
+  {%- if sc_icon != blank or sc_title != blank -%}
+    <div class="cro-sc__header">
+      {%- if sc_icon != blank -%}
+        <span class="cro-sc__icon" aria-hidden="true">{{ sc_icon | escape }}</span>
+      {%- endif -%}
+      {%- if sc_title != blank -%}
+        <span class="cro-sc__title">{{ sc_title | escape }}</span>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
 
   <div class="cro-sc__timeline">
-    <div class="cro-sc__step is-done">
-      <div class="cro-sc__node">
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
+    {%- for i in (1..3) -%}
+      {%- liquid
+        assign sc_state = ''
+        if i < sc_active_step
+          assign sc_state = ' is-done'
+        elsif i == sc_active_step
+          assign sc_state = ' is-active'
+        endif
+      -%}
+      {%- unless forloop.first -%}
+        <div class="cro-sc__line"></div>
+      {%- endunless -%}
+      <div class="cro-sc__step{{ sc_state }}">
+        <div class="cro-sc__node"{% if sc_state == '' %} aria-hidden="true"{% endif %}>
+          {%- if i < sc_active_step -%}
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          {%- elsif i == sc_active_step -%}
+            <span class="cro-sc__pulse"></span>
+          {%- else -%}
+            {{- sc_icons[forloop.index0] | escape -}}
+          {%- endif -%}
+        </div>
+        {%- if sc_labels[forloop.index0] != blank -%}
+          <div class="cro-sc__label">{{ sc_labels[forloop.index0] | escape }}</div>
+        {%- endif -%}
+        {%- if i == 3 -%}
+          <div
+            class="cro-sc__date"
+            data-sc-deliv-date
+            data-sc-days="{{ sc_days }}"
+            data-sc-locale="{{ request.locale.iso_code }}"
+          >
+            {{- sc_date_fallback -}}
+          </div>
+        {%- elsif sc_texts[forloop.index0] != blank -%}
+          <div class="cro-sc__date">{{ sc_texts[forloop.index0] | escape }}</div>
+        {%- endif -%}
       </div>
-      <div class="cro-sc__label">Order Placed</div>
-      <div class="cro-sc__date">Today</div>
-    </div>
-
-    <div class="cro-sc__line"></div>
-
-    <div class="cro-sc__step is-active">
-      <div class="cro-sc__node">
-        <span class="cro-sc__pulse"></span>
-      </div>
-      <div class="cro-sc__label">Order Processing</div>
-      <div class="cro-sc__date">Within 24 Hrs</div>
-    </div>
-
-    <div class="cro-sc__line"></div>
-
-    <div class="cro-sc__step">
-      <div class="cro-sc__node">📦</div>
-      <div class="cro-sc__label">Est. Delivery</div>
-      <div class="cro-sc__date" data-sc-deliv-date>Calculated...</div>
-    </div>
+    {%- endfor -%}
   </div>
 </div>
 
@@ -44,9 +135,9 @@
   .cro-shipping-checkpoints {
     margin-block: 1.25rem;
     padding: 1rem 1.25rem;
-    background: #f1f5f9;
-    border-radius: 10px;
-    border: 1px dashed #cbd5e1;
+    background: var(--sc-bg);
+    border-radius: var(--sc-radius, 10px);
+    border: 1px dashed var(--sc-border);
   }
 
   .cro-sc__header {
@@ -57,11 +148,11 @@
   }
 
   .cro-sc__title {
-    font-family: 'Hunter', sans-serif;
+    font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif));
     font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.05em;
-    color: #0f172a;
+    color: var(--sc-text);
   }
 
   .cro-sc__timeline {
@@ -85,76 +176,88 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: #ffffff;
-    border: 2px solid #94a3b8;
+    background: var(--sc-node-bg);
+    border: 2px solid var(--sc-node-border);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 0.75rem;
     margin-bottom: 0.4rem;
-    color: #64748b;
+    color: var(--sc-muted);
   }
 
   .cro-sc__step.is-done .cro-sc__node {
-    background: #10b981;
-    border-color: #10b981;
-    color: #ffffff;
+    background: var(--sc-done);
+    border-color: var(--sc-done);
+    color: var(--sc-done-icon);
   }
 
   .cro-sc__step.is-active .cro-sc__node {
-    border-color: #0f172a;
-    background: #0f172a;
+    border-color: var(--sc-active);
+    background: var(--sc-active);
     position: relative;
   }
 
   .cro-sc__pulse {
     width: 8px;
     height: 8px;
-    background: #38bdf8;
+    background: var(--sc-node-bg);
     border-radius: 50%;
-    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sc-active) 60%, transparent);
     animation: cro-sc-pulse-anim 1.5s infinite;
   }
 
   @keyframes cro-sc-pulse-anim {
     0% {
-      box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--sc-active) 60%, transparent);
     }
     70% {
-      box-shadow: 0 0 0 8px rgba(56, 189, 248, 0);
+      box-shadow: 0 0 0 8px transparent;
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+      box-shadow: 0 0 0 0 transparent;
     }
   }
 
   .cro-sc__line {
     flex-grow: 1;
     height: 2px;
-    background: #cbd5e1;
+    background: var(--sc-border);
     margin-top: 13px;
   }
 
   .cro-sc__label {
     font-size: 0.75rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--sc-text);
   }
 
   .cro-sc__date {
     font-size: 0.6875rem;
-    color: #64748b;
+    color: var(--sc-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cro-sc__pulse {
+      animation: none;
+    }
   }
 </style>
 
 <script>
   (function () {
-    const el = document.querySelector('[data-sc-deliv-date]');
-    if (el) {
+    // Delivery date = today + "delivery days" theme setting, formatted in the shopper's time zone.
+    document.querySelectorAll('[data-sc-deliv-date]').forEach(function (el) {
+      const days = parseInt(el.dataset.scDays || '3', 10);
       const d = new Date();
-      d.setDate(d.getDate() + 3);
+      d.setDate(d.getDate() + (isNaN(days) ? 3 : days));
       const options = { month: 'short', day: 'numeric' };
-      el.textContent = d.toLocaleDateString('en-US', options);
-    }
+      try {
+        el.textContent = d.toLocaleDateString(el.dataset.scLocale || 'en-US', options);
+      } catch (error) {
+        el.textContent = d.toLocaleDateString('en-US', options);
+      }
+    });
   })();
 </script>
+{%- endif -%}

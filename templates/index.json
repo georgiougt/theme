@@ -15,12 +15,12 @@
           "type": "text",
           "name": "t:names.heading",
           "settings": {
-            "text": "<h1>SHED INCHES INSTANTLY.<br>SCULPT YOUR CURVES.</h1><p>Premium 360° Waist Contouring & Invisible All-Day Support.</p>",
+            "text": "<h1>Welcome to our store</h1><p>Use this text to introduce what you sell.</p>",
             "text_color": "{{ settings.color_palette.background }}",
             "width": "fit-content",
             "max_width": "normal",
-            "alignment": "left",
-            "type_preset": "h2",
+            "alignment": "center",
+            "type_preset": "rte",
             "font": "var(--font-body--family)",
             "font_size": "1rem",
             "line_height": "normal",
@@ -41,7 +41,7 @@
           "type": "button",
           "name": "t:names.button",
           "settings": {
-            "label": "SHOP SHAPEWEAR COLLECTION",
+            "label": "Shop all products",
             "link": "shopify://collections/all",
             "open_in_new_tab": false,
             "style_class": "button-custom",
@@ -88,7 +88,7 @@
         "blurred_reflection": false,
         "reflection_opacity": 75,
         "padding-block-start": 0,
-        "padding-block-end": 0
+        "padding-block-end": 72
       }
     },
     "product_list_fa6P9H": {
@@ -280,44 +280,146 @@
     "three_hero_section": {
       "type": "three-3d-hero",
       "settings": {
-        "subheading": "INTERACTIVE 3D EXPERIENCE",
-        "heading": "NEXT-GEN 3D BODY SCULPTING",
-        "text": "Experience 360° targeted waist compression & seamless contouring with medical-grade precision.",
-        "button_label": "DISCOVER 3D COLLECTION",
+        "subheading": "Welcome",
+        "heading": "Talk about your brand",
+        "heading_tag": "h2",
+        "text": "Use this section to introduce your store and point visitors to your products.",
+        "button_label": "View products",
         "button_link": "shopify://collections/all"
       }
     },
     "instagram_stories": {
       "type": "instagram-stories",
-      "settings": {}
+      "blocks": {
+        "story_1": {
+          "type": "story",
+          "settings": {
+            "label": "Featured",
+            "story_title": "Featured"
+          }
+        },
+        "story_2": {
+          "type": "story",
+          "settings": {
+            "label": "How it works",
+            "story_title": "How it works"
+          }
+        },
+        "story_3": {
+          "type": "story",
+          "settings": {
+            "label": "Behind the scenes",
+            "story_title": "Behind the scenes"
+          }
+        }
+      },
+      "block_order": [
+        "story_1",
+        "story_2",
+        "story_3"
+      ],
+      "settings": {
+        "section_width": "page"
+      }
     },
     "before_after": {
       "type": "before-after-slider",
       "settings": {
-        "subheading": "REAL VISIBLE RESULTS",
-        "heading": "Instant -3 Inches Waist Contouring",
-        "description": "Drag the slider to see how ConvertStudio medical-grade shapewear smooths curves and Sculpts your silhouette under any outfit."
+        "subheading": "Before and after",
+        "heading": "Compare the difference",
+        "description": "Use this section to compare two images. Drag the slider to see the difference.",
+        "padding_inline": 40,
+        "padding_inline_mobile": 16
       }
     },
     "comparison_matrix": {
       "type": "comparison-table",
+      "blocks": {
+        "feature_row_1": {
+          "type": "feature_row",
+          "settings": {
+            "title": "First feature",
+            "us_has_feature": true,
+            "them_has_feature": false
+          }
+        },
+        "feature_row_2": {
+          "type": "feature_row",
+          "settings": {
+            "title": "Second feature",
+            "us_has_feature": true,
+            "them_has_feature": false
+          }
+        },
+        "feature_row_3": {
+          "type": "feature_row",
+          "settings": {
+            "title": "Third feature",
+            "us_has_feature": true,
+            "them_has_feature": false
+          }
+        }
+      },
+      "block_order": [
+        "feature_row_1",
+        "feature_row_2",
+        "feature_row_3"
+      ],
       "settings": {
-        "subheading": "WHY WE ARE #1",
-        "heading": "CONVERTSTUDIO VS OTHERS"
+        "subheading": "Comparison",
+        "heading": "See how we compare",
+        "padding_inline": 40,
+        "padding_inline_mobile": 16
       }
     },
     "shoppable_hotspot": {
       "type": "shoppable-image",
+      "blocks": {
+        "hotspot_pin_1": {
+          "type": "hotspot_pin",
+          "settings": {
+            "top_position": 35,
+            "left_position": 45,
+            "title": "Product title",
+            "button_label": "View product"
+          }
+        }
+      },
+      "block_order": [
+        "hotspot_pin_1"
+      ],
       "settings": {
-        "subheading": "TAP TO SHOP THE LOOK",
-        "heading": "INSTAGRAM LIFESTYLE LOOKBOOK"
+        "subheading": "Featured products",
+        "heading": "Shop the image",
+        "section_width": "page"
       }
     },
     "tiktok_ugc": {
       "type": "tiktok-videos",
+      "blocks": {
+        "video_card_1": {
+          "type": "video_card",
+          "settings": {
+            "handle": "Creator name",
+            "quote": "Add a short quote or caption here"
+          }
+        },
+        "video_card_2": {
+          "type": "video_card",
+          "settings": {
+            "handle": "Creator name",
+            "quote": "Add a short quote or caption here"
+          }
+        }
+      },
+      "block_order": [
+        "video_card_1",
+        "video_card_2"
+      ],
       "settings": {
-        "subheading": "VIRAL ON TIKTOK",
-        "heading": "50,000+ WOMEN CAN'T BE WRONG"
+        "subheading": "Videos",
+        "heading": "See it in use",
+        "section_width": "page"
       }
     },
     "trustpilot_social_proof": {
@@ -326,31 +428,31 @@
         "review_1": {
           "type": "trustpilot_card",
           "settings": {
-            "rating": 5,
-            "title": "Invisible under my wedding dress!",
-            "quote": "I was terrified of shapewear lines showing on my big day. ConvertStudio smoothed my belly completely and felt like second skin all night long!",
-            "author": "Jessica M.",
-            "verified": true
+            "rating": 0,
+            "title": "Add a customer review here",
+            "quote": "Use this text to share what a customer said about your products or service.",
+            "author": "Customer name",
+            "verified": false
           }
         },
         "review_2": {
           "type": "trustpilot_card",
           "settings": {
-            "rating": 5,
-            "title": "Zero rolling down!",
-            "quote": "Every other shapewear I bought rolled down after 10 minutes. The silicone bands on this pair actually WORK. Ordering 2 more pairs right now!",
-            "author": "Amanda K.",
-            "verified": true
+            "rating": 0,
+            "title": "Add a customer review here",
+            "quote": "Use this text to share what a customer said about your products or service.",
+            "author": "Customer name",
+            "verified": false
           }
         },
         "review_3": {
           "type": "trustpilot_card",
           "settings": {
-            "rating": 5,
-            "title": "Confidence boosted 100%",
-            "quote": "Dropped 2 dress sizes instantly. My husband noticed immediately and I feel incredible wearing my favorite bodycon dresses again.",
-            "author": "Rachel T.",
-            "verified": true
+            "rating": 0,
+            "title": "Add a customer review here",
+            "quote": "Use this text to share what a customer said about your products or service.",
+            "author": "Customer name",
+            "verified": false
           }
         }
       },
@@ -360,10 +462,8 @@
         "review_3"
       ],
       "settings": {
-        "header_logo_text": "★ Trustpilot",
-        "rating_score": "4.9 / 5.0",
-        "total_reviews_text": "2,480+ Reviews",
-        "star_color": "#00b67a"
+        "padding_inline": 40,
+        "padding_inline_mobile": 16
       }
     }
   },

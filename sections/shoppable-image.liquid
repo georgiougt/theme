@@ -1,102 +1,367 @@
 {% comment %}
-  Shoppable Image Banner with Hotspot Pins (Shrine Pro Feature)
-  ConvertStudio Theme
+  Gaia: Shoppable Image - banner with hotspot pins
+
+  Everything customer-facing is driven by section / block settings.
+  Values reach CSS through custom properties in the wrapper style attribute.
 {% endcomment %}
 
-<div class="shoppable-image-section page-width color-custom-{{ section.id }}">
-  {%- if section.settings.heading != blank -%}
-    <div class="si-header text-center">
-      <span class="si-tagline">{{ section.settings.subheading | default: "TAP TO SHOP THE LOOK" }}</span>
-      <h2 class="si-title">{{ section.settings.heading }}</h2>
+{%- liquid
+  assign ss = section.settings
+  assign pin_label = ss.pin_label | default: 'View product'
+  assign default_link = routes.all_products_collection_url
+  assign banner_alt = ss.image_alt | default: ss.image.alt | default: ss.heading
+  assign show_demo = false
+  if section.blocks.size == 0 and ss.show_demo_content
+    assign show_demo = true
+  endif
+
+  assign heading_font_choice = ss.heading_font | default: 'brand'
+  case heading_font_choice
+    when 'heading'
+      assign si_font = 'var(--font-heading--family)'
+    when 'body'
+      assign si_font = 'var(--font-body--family)'
+    else
+      assign si_font = "var(--cro-brand-font, var(--font-heading--family, sans-serif))"
+  endcase
+
+  # Heading block follows the heading alignment (left / center / right)
+  assign header_ml = 'auto'
+  assign header_mr = 'auto'
+  if ss.text_alignment == 'left'
+    assign header_ml = '0'
+  elsif ss.text_alignment == 'right'
+    assign header_mr = '0'
+  endif
+
+  assign tagline_transform = 'uppercase'
+  if ss.subheading_uppercase == false
+    assign tagline_transform = 'none'
+  endif
+
+  assign banner_shadow = '0 15px 40px rgba(0, 0, 0, 0.12)'
+  if ss.show_image_shadow == false
+    assign banner_shadow = 'none'
+  endif
+
+  # Subheading color: blank = a softer shade of the heading color
+  assign title_color = ss.heading_color | default: 'var(--color-foreground)'
+  assign tagline_color = 'color-mix(in srgb, ' | append: title_color | append: ' 75%, transparent)'
+  if ss.subheading_color != blank
+    assign tagline_color = ss.subheading_color
+  endif
+
+  # No image and placeholders off: the banner is left out (the theme editor still shows it, so pins can be edited)
+  assign show_banner = false
+  if ss.image != blank or ss.show_demo_content or request.design_mode
+    assign show_banner = true
+  endif
+
+  assign section_width = ss.section_width | default: 'full'
+  assign max_height_mobile = ss.image_max_height_mobile | default: 'inherit'
+
+  assign banner_position = '50% 50%'
+  if ss.image != blank and ss.image.presentation.focal_point != blank
+    assign banner_position = ss.image.presentation.focal_point
+  endif
+  assign banner_style = 'object-position: ' | append: banner_position | append: ';'
+-%}
+{%- capture pin_icon_html -%}
+  {%- case ss.pin_icon -%}
+    {%- when 'dot' -%}
+      <span class="si-pin-icon si-pin-icon--dot" aria-hidden="true"></span>
+    {%- when 'bag' -%}
+      <span class="si-pin-icon si-pin-icon--svg" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
+      </span>
+    {%- else -%}
+      <span class="si-pin-icon">+</span>
+  {%- endcase -%}
+{%- endcapture -%}
+
+{%- capture si_vars -%}
+  --si-pad-top: {{ ss.padding_top | divided_by: 16.0 }}rem;
+  --si-pad-bottom: {{ ss.padding_bottom | divided_by: 16.0 }}rem;
+  --si-align: {{ ss.text_alignment }};
+  --si-tagline-color: {{ tagline_color }};
+  --si-title-color: {{ title_color }};
+  --si-title-size: {{ ss.heading_size | divided_by: 16.0 }}rem;
+  --si-max-height: {{ ss.image_max_height }}px;
+  --si-radius: {{ ss.image_radius }}px;
+  --si-pin-size: {{ ss.pin_size }}px;
+  --si-pin-bg: {{ ss.pin_color | default: 'var(--color-foreground)' }};
+  --si-pin-color: {{ ss.pin_icon_color | default: 'var(--color-background)' }};
+  {%- if ss.accent_color != blank %} --si-accent: {{ ss.accent_color }};{% endif %}
+  --si-pop-width: {{ ss.popover_width }}px;
+  --si-pop-bg: {{ ss.popover_background | default: 'var(--color-background)' }};
+  --si-pop-text: {{ ss.popover_text_color | default: 'var(--color-foreground)' }};
+  {%- if ss.compare_price_color != blank %} --si-pop-compare: {{ ss.compare_price_color }};{% endif %}
+  --si-btn-bg: {{ ss.button_background | default: 'var(--color-foreground)' }};
+  --si-btn-color: {{ ss.button_text_color | default: 'var(--color-background)' }};
+  --si-font: {{ si_font }};
+  --si-header-width: {{ ss.heading_max_width | default: 600 }}px;
+  --si-header-ml: {{ header_ml }};
+  --si-header-mr: {{ header_mr }};
+  --si-tagline-size: {{ ss.subheading_size | default: 13 | divided_by: 16.0 }}rem;
+  --si-tagline-transform: {{ tagline_transform }};
+  --si-shadow: {{ banner_shadow }};
+  --si-pop-radius: {{ ss.popover_radius | default: 12 }}px;
+  --si-btn-radius: {{ ss.button_radius | default: 6 }}px;
+  --si-pad-scale: {{ ss.padding_mobile_scale | default: 100 | divided_by: 100.0 }};
+  {%- if max_height_mobile != 'inherit' %} --si-max-height-mobile: {{ max_height_mobile }}px;{% endif %}
+  {%- if ss.background_color != blank and ss.background_color.alpha != 0 %} --si-bg: {{ ss.background_color }};{% endif %}
+{%- endcapture -%}
+
+<div class="shoppable-image-section shoppable-image-section--width-{{ section_width }}" style="{{ si_vars | strip_newlines | escape }}">
+ <div class="si-inner">
+  {%- if ss.heading != blank or ss.subheading != blank -%}
+    <div class="si-header">
+      {%- if ss.subheading != blank -%}
+        <span class="si-tagline">{{ ss.subheading | escape }}</span>
+      {%- endif -%}
+      {%- if ss.heading != blank -%}
+        <{{ ss.heading_tag | default: 'h2' }} class="si-title">{{ ss.heading | escape }}</{{ ss.heading_tag | default: 'h2' }}>
+      {%- endif -%}
     </div>
   {%- endif -%}
 
+  {%- if show_banner -%}
   <div class="si-banner">
-    <img src="{{ section.settings.image | image_url: width: 1600 | default: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1600' }}" alt="Shoppable Look" loading="lazy" class="si-banner-img">
+    {%- if ss.image != blank and ss.image_mobile != blank -%}
+      {%- comment -%} Optional separate image for phones (art direction); the browser downloads only the one it shows. {%- endcomment -%}
+      <picture class="si-banner-picture">
+        <source
+          media="(max-width: 749px)"
+          srcset="{{ ss.image_mobile | image_url: width: 480 }} 480w, {{ ss.image_mobile | image_url: width: 750 }} 750w, {{ ss.image_mobile | image_url: width: 1100 }} 1100w, {{ ss.image_mobile | image_url: width: 1500 }} 1500w"
+          sizes="100vw"
+          width="{{ ss.image_mobile.width }}"
+          height="{{ ss.image_mobile.height }}"
+        >
+        {{
+          ss.image
+          | image_url: width: 2000
+          | image_tag: class: 'si-banner-img', loading: 'lazy', alt: banner_alt, widths: '480, 750, 1000, 1400, 1600, 2000', sizes: '100vw', style: banner_style
+        }}
+      </picture>
+    {%- elsif ss.image != blank -%}
+      {{
+        ss.image
+        | image_url: width: 2000
+        | image_tag: class: 'si-banner-img', loading: 'lazy', alt: banner_alt, widths: '480, 750, 1000, 1400, 1600, 2000', sizes: '100vw', style: banner_style
+      }}
+    {%- else -%}
+      {{ 'lifestyle-1' | placeholder_svg_tag: 'si-banner-img si-banner-img--placeholder' }}
+    {%- endif -%}
 
     {%- if section.blocks.size > 0 -%}
       {%- for block in section.blocks -%}
-        <div class="si-pin" style="top: {{ block.settings.top_position }}%; left: {{ block.settings.left_position }}%;" {{ block.shopify_attributes }}>
-          <button type="button" class="si-pin-btn" aria-label="View product">
-            <span class="si-pin-pulse"></span>
-            <span class="si-pin-icon">+</span>
+        {%- liquid
+          assign bs = block.settings
+          assign pin_product = bs.product
+          if pin_product != blank
+            assign pin_title = pin_product.title
+            assign pin_price = pin_product.price | money
+            assign pin_compare = ''
+            if pin_product.compare_at_price > pin_product.price
+              assign pin_compare = pin_product.compare_at_price | money
+            endif
+            assign pin_link = bs.link | default: pin_product.url
+            assign pin_image = pin_product.featured_image
+          else
+            assign pin_image = nil
+            assign pin_title = bs.title
+            assign pin_price = bs.price | escape
+            assign pin_compare = bs.compare_price | escape
+            assign pin_link = bs.link | default: default_link
+          endif
+          assign pin_aria = pin_label
+          if pin_title != blank
+            assign pin_aria = pin_label | append: ': ' | append: pin_title
+          endif
+          assign popover_id = 'si-popover-' | append: block.id
+        -%}
+        <div
+          class="si-pin{% if bs.popover_position == 'below' %} si-pin--below{% endif %}"
+          style="top: {{ bs.top_position }}%; left: {{ bs.left_position }}%;"
+          {{ block.shopify_attributes }}
+        >
+          <button type="button" class="si-pin-btn" aria-label="{{ pin_aria | escape }}" aria-expanded="false" aria-controls="{{ popover_id }}">
+            {%- if ss.show_pulse -%}
+              <span class="si-pin-pulse"></span>
+            {%- endif -%}
+            {{ pin_icon_html }}
           </button>
 
-          <div class="si-popover">
-            <div class="si-popover-title">{{ block.settings.title }}</div>
-            <div class="si-popover-price">
-              {{ block.settings.price }}
-              {% if block.settings.compare_price != blank %}
-                <span style="text-decoration:line-through;color:#94a3b8;font-size:0.75rem;">{{ block.settings.compare_price }}</span>
-              {% endif %}
-            </div>
-            <a href="{{ block.settings.link | default: '/collections/all' }}" class="si-popover-btn">
-              {{ block.settings.button_label | default: 'SHOP NOW' }}
-            </a>
+          <div class="si-popover" id="{{ popover_id }}">
+            {%- if ss.show_product_image and pin_image != blank -%}
+              {{
+                pin_image
+                | image_url: width: 400
+                | image_tag: class: 'si-popover-img', loading: 'lazy', alt: pin_image.alt, widths: '200, 400', sizes: '200px'
+              }}
+            {%- endif -%}
+            {%- if pin_title != blank -%}
+              <div class="si-popover-title">{{ pin_title | escape }}</div>
+            {%- endif -%}
+            {%- if pin_price != blank or pin_compare != blank -%}
+              <div class="si-popover-price">
+                {{ pin_price }}
+                {% if pin_compare != blank -%}
+                  <span class="si-popover-compare">{{ pin_compare }}</span>
+                {%- endif %}
+              </div>
+            {%- endif -%}
+            {%- if bs.button_label != blank -%}
+              <a href="{{ pin_link | escape }}" class="si-popover-btn">
+                {{ bs.button_label | escape }}
+              </a>
+            {%- endif -%}
           </div>
         </div>
       {%- endfor -%}
-    {%- else -%}
-      <!-- Default Pins -->
+    {%- elsif show_demo -%}
+      {%- comment -%} Placeholder pin: shown only while the section has no Hotspot Pin blocks (can be switched off in the section settings). {%- endcomment -%}
       <div class="si-pin" style="top: 35%; left: 45%;">
-        <button type="button" class="si-pin-btn" aria-label="View product">
-          <span class="si-pin-pulse"></span>
-          <span class="si-pin-icon">+</span>
+        <button type="button" class="si-pin-btn" aria-label="{{ pin_label | escape }}" aria-expanded="false">
+          {%- if ss.show_pulse -%}
+            <span class="si-pin-pulse"></span>
+          {%- endif -%}
+          {{ pin_icon_html }}
         </button>
 
         <div class="si-popover">
-          <div class="si-popover-title">Full Body Hourglass Shaper</div>
-          <div class="si-popover-price">$49.99 <span style="text-decoration:line-through;color:#94a3b8;font-size:0.75rem;">$89.99</span></div>
-          <a href="/collections/all" class="si-popover-btn">SHOP NOW</a>
+          <div class="si-popover-title">Product title</div>
+          <a href="{{ default_link }}" class="si-popover-btn">View product</a>
         </div>
       </div>
     {%- endif -%}
   </div>
+  {%- endif -%}
+ </div>
 </div>
 
 <style>
+  .si-pin-icon--dot {
+    display: block;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .si-pin-icon--svg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  .si-banner .si-banner-img--placeholder {
+    /* Same box as a 2:3 photo, capped by the maximum image height */
+    height: auto;
+    aspect-ratio: 2 / 3;
+    background: color-mix(in srgb, var(--color-foreground) 8%, var(--color-background));
+    fill: color-mix(in srgb, var(--color-foreground) 45%, var(--color-background));
+  }
+
   .shoppable-image-section {
-    padding-block: 4rem;
+    padding-block: var(--si-pad-top, 4rem) var(--si-pad-bottom, 4rem);
+    background: var(--si-bg, transparent);
+    --si-margin: 16px;
+  }
+
+  .si-inner {
+    width: 100%;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+
+  .shoppable-image-section--width-page .si-inner,
+  .shoppable-image-section--width-narrow .si-inner {
+    max-width: calc(var(--normal-page-width, 120rem) + var(--si-margin) * 2);
+    padding-inline: var(--si-margin);
+  }
+
+  .shoppable-image-section--width-narrow .si-inner {
+    max-width: calc(var(--narrow-page-width, 90rem) + var(--si-margin) * 2);
+  }
+
+  @media screen and (min-width: 750px) {
+    .shoppable-image-section {
+      --si-margin: 40px;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .shoppable-image-section {
+      padding-block: calc(var(--si-pad-top, 4rem) * var(--si-pad-scale, 1)) calc(var(--si-pad-bottom, 4rem) * var(--si-pad-scale, 1));
+    }
+  }
+
+  .si-popover-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: calc(var(--si-pop-radius, 12px) * 0.5);
+    margin-bottom: 0.6rem;
   }
 
   .si-header {
-    text-align: center;
-    max-width: 600px;
-    margin: 0 auto 2.5rem auto;
+    text-align: var(--si-align, center);
+    max-width: var(--si-header-width, 600px);
+    margin: 0 var(--si-header-mr, auto) 2.5rem var(--si-header-ml, auto);
   }
 
   .si-tagline {
-    font-size: 0.8125rem;
+    font-size: var(--si-tagline-size, 0.8125rem);
     font-weight: 700;
     letter-spacing: 0.15em;
-    color: #38bdf8;
-    text-transform: uppercase;
+    color: var(--si-tagline-color, color-mix(in srgb, var(--color-foreground) 75%, transparent));
+    text-transform: var(--si-tagline-transform, uppercase);
     display: inline-block;
     margin-bottom: 0.5rem;
   }
 
   .si-title {
-    font-family: 'Hunter', sans-serif !important;
-    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    font-family: var(--si-font, var(--cro-brand-font, var(--font-heading--family, sans-serif))) !important;
+    font-size: clamp(calc(var(--si-title-size, 2.5rem) * 0.72), 4vw, var(--si-title-size, 2.5rem));
     font-weight: 700;
-    color: #0f172a;
+    color: var(--si-title-color, var(--color-foreground));
   }
 
   .si-banner {
     position: relative;
     width: 100%;
-    max-height: 650px;
-    border-radius: 16px;
+    max-height: var(--si-max-height, 650px);
+    border-radius: var(--si-radius, 16px);
     overflow: hidden;
-    box-shadow: 0 15px 40px rgba(15, 23, 42, 0.12);
+    box-shadow: var(--si-shadow, 0 15px 40px rgba(0, 0, 0, 0.12));
   }
 
   .si-banner-img {
     width: 100%;
     height: 100%;
-    max-height: 650px;
+    max-height: var(--si-max-height, 650px);
     object-fit: cover;
     display: block;
+  }
+
+  .si-banner-picture {
+    display: contents;
+  }
+
+  @media screen and (max-width: 749px) {
+    .si-banner,
+    .si-banner-img {
+      max-height: var(--si-max-height-mobile, var(--si-max-height, 650px));
+    }
   }
 
   .si-pin {
@@ -106,22 +371,25 @@
 
   .si-pin-btn {
     position: relative;
-    width: 36px;
-    height: 36px;
+    width: var(--si-pin-size, 36px);
+    height: var(--si-pin-size, 36px);
+    padding: 0;
     border-radius: 50%;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #ffffff;
+    background: var(--si-pin-bg, var(--color-foreground));
+    color: var(--si-pin-color, var(--color-background));
+    border: 2px solid var(--si-pin-color, var(--color-background));
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-    transition: transform 0.2s ease;
+    transition: transform 0.2s ease, background-color 0.2s ease;
   }
 
-  .si-pin-btn:hover {
+  .si-pin-btn:hover,
+  .si-pin.is-active .si-pin-btn {
     transform: scale(1.15);
+    background: var(--si-accent, color-mix(in srgb, var(--si-pin-bg, var(--color-foreground)) 80%, var(--si-pin-color, var(--color-background))));
   }
 
   .si-pin-icon {
@@ -134,7 +402,7 @@
     position: absolute;
     inset: -6px;
     border-radius: 50%;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--si-pin-color, var(--color-background));
     animation: si-pulse-anim 2s infinite;
   }
 
@@ -145,77 +413,600 @@
 
   .si-popover {
     position: absolute;
-    bottom: 45px;
+    bottom: calc(var(--si-pin-size, 36px) + 9px);
     left: 50%;
-    transform: translateX(-50%);
-    background: #ffffff;
+    /* --si-pop-shift is set by the script below so a popup near the left/right edge stays inside the image */
+    transform: translateX(calc(-50% + var(--si-pop-shift, 0px)));
+    background: var(--si-pop-bg, var(--color-background));
     padding: 1rem;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-    width: 200px;
+    border-radius: var(--si-pop-radius, 12px);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+    border: 1px solid color-mix(in srgb, var(--si-pop-text, var(--color-foreground)) 12%, transparent);
+    width: var(--si-pop-width, 210px);
     text-align: center;
     opacity: 0;
     visibility: hidden;
-    transition: all 0.2s ease;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     pointer-events: none;
+    z-index: 30;
   }
 
-  .si-pin:hover .si-popover {
+  .si-pin:hover .si-popover,
+  .si-pin.is-active .si-popover {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    bottom: 50px;
+    bottom: calc(var(--si-pin-size, 36px) + 14px);
+  }
+
+  .si-pin--below .si-popover {
+    bottom: auto;
+    top: calc(var(--si-pin-size, 36px) + 9px);
+  }
+
+  .si-pin--below:hover .si-popover,
+  .si-pin--below.is-active .si-popover {
+    bottom: auto;
+    top: calc(var(--si-pin-size, 36px) + 14px);
+  }
+
+  .si-pin:hover,
+  .si-pin.is-active {
+    z-index: 20;
   }
 
   .si-popover-title {
     font-weight: 700;
     font-size: 0.85rem;
-    color: #0f172a;
+    color: var(--si-pop-text, var(--color-foreground));
     margin-bottom: 0.35rem;
+    line-height: 1.3;
   }
 
   .si-popover-price {
     font-weight: 800;
     font-size: 0.9rem;
-    color: #0f172a;
+    color: var(--si-pop-text, var(--color-foreground));
     margin-bottom: 0.65rem;
+  }
+
+  .si-popover-compare {
+    text-decoration: line-through;
+    color: var(--si-pop-compare, color-mix(in srgb, var(--si-pop-text, var(--color-foreground)) 70%, transparent));
+    font-size: 0.75rem;
   }
 
   .si-popover-btn {
     display: block;
-    background: #0f172a;
-    color: #ffffff;
-    font-family: 'Hunter', sans-serif;
+    background: var(--si-btn-bg, var(--color-foreground));
+    color: var(--si-btn-color, var(--color-background));
+    font-family: var(--si-font, var(--cro-brand-font, var(--font-heading--family, sans-serif)));
     font-size: 0.75rem;
     font-weight: 700;
-    padding: 0.4rem 0.85rem;
-    border-radius: 6px;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--si-btn-radius, 6px);
     text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .si-popover-btn:hover {
+    background: var(--si-accent, color-mix(in srgb, var(--si-btn-bg, var(--color-foreground)) 80%, var(--si-btn-color, var(--color-background))));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .si-pin-pulse {
+      animation: none;
+      opacity: 0;
+    }
+
+    .si-pin-btn,
+    .si-popover {
+      transition: none;
+    }
   }
 </style>
+
+<script>
+  (function initShoppableImage() {
+    /* Delegated once per page: works for every instance of the section and
+       keeps working after the theme editor re-renders it. */
+    if (window.__gaiaShoppableImageInit) return;
+    window.__gaiaShoppableImageInit = true;
+
+    /* Keep the popup inside the image: shift it sideways when its pin sits near the left or right edge. */
+    function keepInside(pin) {
+      var popover = pin && pin.querySelector('.si-popover');
+      var banner = pin && pin.closest('.si-banner');
+      if (!popover || !banner) return;
+      var bounds = banner.getBoundingClientRect();
+      var pinRect = pin.getBoundingClientRect();
+      var half = popover.offsetWidth / 2;
+      var center = pinRect.left + pinRect.width / 2;
+      var margin = 8;
+      var shift = 0;
+      if (center - half < bounds.left + margin) shift = bounds.left + margin - (center - half);
+      else if (center + half > bounds.right - margin) shift = bounds.right - margin - (center + half);
+      popover.style.setProperty('--si-pop-shift', Math.round(shift) + 'px');
+    }
+
+    document.addEventListener('mouseover', function (e) {
+      var pin = e.target.closest ? e.target.closest('.si-pin') : null;
+      if (pin && !pin.contains(e.relatedTarget)) keepInside(pin);
+    });
+    document.addEventListener('focusin', function (e) {
+      var pin = e.target.closest ? e.target.closest('.si-pin') : null;
+      if (pin) keepInside(pin);
+    });
+
+    function setActive(activePin) {
+      if (activePin) keepInside(activePin);
+      document.querySelectorAll('.si-pin').forEach(function (p) {
+        var on = p === activePin;
+        p.classList.toggle('is-active', on);
+        var btn = p.querySelector('.si-pin-btn');
+        if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      var pinBtn = e.target.closest('.si-pin-btn');
+
+      if (pinBtn) {
+        var pin = pinBtn.closest('.si-pin');
+        var wasActive = pin && pin.classList.contains('is-active');
+        setActive(pin && !wasActive ? pin : null);
+        e.stopPropagation();
+      } else if (!e.target.closest('.si-popover')) {
+        setActive(null);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.querySelector('.si-pin.is-active')) setActive(null);
+    });
+
+    /* Theme editor: open the popover of the Hotspot Pin being edited. */
+    document.addEventListener('shopify:block:select', function (e) {
+      if (e.target.classList && e.target.classList.contains('si-pin')) setActive(e.target);
+    });
+    document.addEventListener('shopify:block:deselect', function (e) {
+      if (e.target.classList && e.target.classList.contains('si-pin')) setActive(null);
+    });
+  })();
+</script>
 
 {% schema %}
 {
   "name": "Gaia: Shoppable Image",
   "tag": "section",
   "class": "section-shoppable-image",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 12,
   "settings": [
+    {
+      "type": "paragraph",
+      "content": "Add one Hotspot Pin block per product in the photo, then drag its position sliders until the pin sits on the product."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_demo_content",
+      "label": "Show placeholders when empty",
+      "info": "On: a placeholder illustration is shown until you choose a banner image, and a placeholder pin appears while the section has no Hotspot Pin blocks. Turn off before launch.",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Heading"
+    },
     {
       "type": "text",
       "id": "subheading",
       "label": "Subheading",
-      "default": "TAP TO SHOP THE LOOK"
+      "info": "Leave empty to hide.",
+      "default": "Featured products"
     },
     {
       "type": "text",
       "id": "heading",
       "label": "Heading",
-      "default": "INSTAGRAM LIFESTYLE LOOKBOOK"
+      "info": "Leave empty to hide.",
+      "default": "Shop the image"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h2",
+      "info": "Use H1 only when this heading is the main title of the page."
+    },
+    {
+      "type": "select",
+      "id": "heading_font",
+      "label": "Heading & Button Font",
+      "options": [
+        {
+          "value": "brand",
+          "label": "Brand font"
+        },
+        {
+          "value": "heading",
+          "label": "Theme heading font"
+        },
+        {
+          "value": "body",
+          "label": "Theme body font"
+        }
+      ],
+      "default": "brand",
+      "info": "Brand font is set under Theme settings. While it is off, the theme heading font is used."
+    },
+    {
+      "type": "select",
+      "id": "text_alignment",
+      "label": "Heading Alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading Size (Desktop)",
+      "info": "Scales down automatically on small screens.",
+      "min": 24,
+      "max": 64,
+      "step": 2,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "heading_max_width",
+      "label": "Heading Max Width",
+      "info": "Widest the heading block can get before the text wraps.",
+      "min": 400,
+      "max": 1400,
+      "step": 20,
+      "unit": "px",
+      "default": 600
+    },
+    {
+      "type": "range",
+      "id": "subheading_size",
+      "label": "Subheading Size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 13
+    },
+    {
+      "type": "checkbox",
+      "id": "subheading_uppercase",
+      "label": "Show Subheading In Uppercase",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "subheading_color",
+      "label": "Subheading Color",
+      "info": "Leave empty for a softer shade of the heading color."
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading Color",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "Section Width",
+      "options": [
+        {
+          "value": "full",
+          "label": "Full width (edge to edge)"
+        },
+        {
+          "value": "page",
+          "label": "Page width"
+        },
+        {
+          "value": "narrow",
+          "label": "Narrow page width"
+        }
+      ],
+      "default": "full",
+      "info": "Page width adds the theme's side margins and keeps the image in line with the rest of the page."
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Section Background",
+      "info": "Leave empty (transparent) to show the page background."
+    },
+    {
+      "type": "header",
+      "content": "Image"
     },
     {
       "type": "image_picker",
       "id": "image",
-      "label": "Banner Image"
+      "label": "Banner Image",
+      "info": "Landscape image, about 2000 px wide. When the image is cropped by the maximum height, its focal point (set on the image itself) stays in view."
+    },
+    {
+      "type": "image_picker",
+      "id": "image_mobile",
+      "label": "Mobile image (optional)",
+      "info": "Shown on phones instead of the banner image, for example a portrait crop. Pins keep the same positions in percent, so use a crop where the products sit in roughly the same places."
+    },
+    {
+      "type": "text",
+      "id": "image_alt",
+      "label": "Image Description (Alt Text)",
+      "info": "For screen readers and SEO. Leave empty to use the image's own alt text, or the section heading when it has none."
+    },
+    {
+      "type": "range",
+      "id": "image_max_height",
+      "label": "Maximum Image Height",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "unit": "px",
+      "default": 650
+    },
+    {
+      "type": "select",
+      "id": "image_max_height_mobile",
+      "label": "Maximum Image Height On Mobile",
+      "options": [
+        {
+          "value": "inherit",
+          "label": "Same as desktop"
+        },
+        {
+          "value": "300",
+          "label": "300px"
+        },
+        {
+          "value": "400",
+          "label": "400px"
+        },
+        {
+          "value": "500",
+          "label": "500px"
+        },
+        {
+          "value": "650",
+          "label": "650px"
+        },
+        {
+          "value": "800",
+          "label": "800px"
+        }
+      ],
+      "default": "inherit"
+    },
+    {
+      "type": "range",
+      "id": "image_radius",
+      "label": "Image Corner Radius",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "checkbox",
+      "id": "show_image_shadow",
+      "label": "Show Image Shadow",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Pins"
+    },
+    {
+      "type": "range",
+      "id": "pin_size",
+      "label": "Pin Size",
+      "min": 24,
+      "max": 56,
+      "step": 2,
+      "unit": "px",
+      "default": 36
+    },
+    {
+      "type": "color",
+      "id": "pin_color",
+      "label": "Pin Color",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "pin_icon_color",
+      "label": "Pin Icon & Border Color",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "select",
+      "id": "pin_icon",
+      "label": "Pin Icon",
+      "options": [
+        {
+          "value": "plus",
+          "label": "Plus"
+        },
+        {
+          "value": "dot",
+          "label": "Dot"
+        },
+        {
+          "value": "bag",
+          "label": "Shopping bag"
+        }
+      ],
+      "default": "plus"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Active / Hover Color",
+      "info": "Used for the open pin and for the product button on hover. Leave empty for a softer shade of the pin and button colors."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_pulse",
+      "label": "Animate Pins (Pulse)",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "pin_label",
+      "label": "Pin Label (Screen Readers)",
+      "info": "The product title is added automatically.",
+      "default": "View product"
+    },
+    {
+      "type": "header",
+      "content": "Product Popup"
+    },
+    {
+      "type": "range",
+      "id": "popover_width",
+      "label": "Popup Width",
+      "min": 160,
+      "max": 320,
+      "step": 10,
+      "unit": "px",
+      "default": 210
+    },
+    {
+      "type": "range",
+      "id": "popover_radius",
+      "label": "Popup Corner Radius",
+      "min": 0,
+      "max": 24,
+      "step": 2,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "checkbox",
+      "id": "show_product_image",
+      "label": "Show Product Image In Popup",
+      "info": "Only for pins with a selected product.",
+      "default": false
+    },
+    {
+      "type": "color",
+      "id": "popover_background",
+      "label": "Popup Background",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "color",
+      "id": "popover_text_color",
+      "label": "Popup Text Color",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "compare_price_color",
+      "label": "Compare At Price Color",
+      "info": "Leave empty for a softer shade of the popup text color."
+    },
+    {
+      "type": "color",
+      "id": "button_background",
+      "label": "Button Background",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "Button Text Color",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "range",
+      "id": "button_radius",
+      "label": "Button Corner Radius",
+      "min": 0,
+      "max": 30,
+      "step": 2,
+      "unit": "px",
+      "default": 6
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top Padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom Padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_mobile_scale",
+      "label": "Padding On Mobile",
+      "info": "Share of the top and bottom padding used on phones. 100% = same as desktop.",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
     }
   ],
   "blocks": [
@@ -223,6 +1014,10 @@
       "type": "hotspot_pin",
       "name": "Hotspot Pin",
       "settings": [
+        {
+          "type": "header",
+          "content": "Position"
+        },
         {
           "type": "range",
           "id": "top_position",
@@ -242,33 +1037,71 @@
           "default": 45
         },
         {
+          "type": "select",
+          "id": "popover_position",
+          "label": "Open Popup",
+          "info": "Choose Below for pins near the top of the image so the popup is not cut off.",
+          "options": [
+            {
+              "value": "above",
+              "label": "Above the pin"
+            },
+            {
+              "value": "below",
+              "label": "Below the pin"
+            }
+          ],
+          "default": "above"
+        },
+        {
+          "type": "header",
+          "content": "Product"
+        },
+        {
+          "type": "product",
+          "id": "product",
+          "label": "Product",
+          "info": "Recommended. Title, price, compare-at price and link are then pulled live from the product, and the manual fields below are ignored."
+        },
+        {
+          "type": "header",
+          "content": "Manual Content",
+          "info": "Used only when no product is selected above."
+        },
+        {
           "type": "text",
           "id": "title",
           "label": "Product Title",
-          "default": "Full Body Hourglass Shaper"
+          "default": "Product title"
         },
         {
           "type": "text",
           "id": "price",
           "label": "Price",
-          "default": "$49.99"
+          "info": "Shown as typed. Leave empty to hide."
         },
         {
           "type": "text",
           "id": "compare_price",
           "label": "Compare at Price",
-          "default": "$89.99"
+          "info": "Shown crossed out. Only enter a price the product was really sold at. Leave empty to hide."
+        },
+        {
+          "type": "header",
+          "content": "Button"
         },
         {
           "type": "text",
           "id": "button_label",
           "label": "Button Label",
-          "default": "SHOP NOW"
+          "info": "Leave empty to hide the button.",
+          "default": "View product"
         },
         {
           "type": "url",
           "id": "link",
-          "label": "Product / Collection Link"
+          "label": "Product / Collection Link",
+          "info": "Leave empty to link to the selected product, or to the All Products collection when no product is selected."
         }
       ]
     }
@@ -281,20 +1114,14 @@
           "type": "hotspot_pin",
           "settings": {
             "top_position": 35,
-            "left_position": 45,
-            "title": "Full Body Hourglass Shaper",
-            "price": "$49.99",
-            "compare_price": "$89.99"
+            "left_position": 45
           }
         },
         {
           "type": "hotspot_pin",
           "settings": {
             "top_position": 65,
-            "left_position": 52,
-            "title": "High-Waist Tummy Control Shorts",
-            "price": "$39.99",
-            "compare_price": "$69.99"
+            "left_position": 52
           }
         }
       ]

@@ -1,90 +1,364 @@
 {% comment %}
-  Instagram / TikTok Video Story Highlights Section (Shrine Pro Feature)
-  ConvertStudio Theme
+  Gaia: Story Bubbles - story highlight bubbles with a full-screen story viewer
+
+  Everything customer-facing is driven by section / block settings:
+  - Values reach CSS through custom properties in the wrapper style attribute.
+  - Values reach JS through data-attributes (no inline handlers, no global ids).
 {% endcomment %}
 
-<div class="instagram-stories-section page-width color-custom-{{ section.id }}">
-  <div class="is-bubbles">
+{%- liquid
+  assign ss = section.settings
+
+  if ss.ring_style != 'instagram'
+    # Own colors (default). A blank second color gives a solid ring.
+    assign ring_c1 = ss.ring_color_1 | default: 'var(--color-foreground)'
+    assign ring_c2 = ss.ring_color_2 | default: ring_c1
+    assign ring_bg = 'linear-gradient(45deg, ' | append: ring_c1 | append: ', ' | append: ring_c2 | append: ')'
+    assign ring_shadow = 'color-mix(in srgb, ' | append: ring_c1 | append: ' 35%, transparent)'
+  else
+    assign ring_bg = 'linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)'
+    assign ring_shadow = 'rgba(220, 39, 67, 0.35)'
+  endif
+
+  assign overlay_alpha = ss.overlay_opacity | divided_by: 100.0
+  assign overlay_bg = ss.overlay_color | default: '#000000' | color_modify: 'alpha', overlay_alpha
+
+  assign default_link = ss.button_link | default: routes.all_products_collection_url
+  assign modal_id = 'is-story-modal-' | append: section.id
+  assign show_demo = false
+  if section.blocks.size == 0 and ss.show_demo_content
+    assign show_demo = true
+  endif
+
+  assign progress_color = ss.progress_color | default: '#ffffff'
+  assign progress_track = progress_color | color_modify: 'alpha', 0.35
+  assign close_bg_base = ss.close_button_background | default: '#000000'
+  assign close_bg = close_bg_base | color_modify: 'alpha', 0.5
+  assign close_bg_hover = close_bg_base | color_modify: 'alpha', 0.8
+  assign footer_shade = ss.footer_shade_color | default: '#000000' | color_modify: 'alpha', 0.95
+
+  assign font_choice = ss.font_family | default: 'inherit'
+  case font_choice
+    when 'brand'
+      assign is_font = "var(--cro-brand-font, var(--font-heading--family, sans-serif))"
+    when 'heading'
+      assign is_font = 'var(--font-heading--family)'
+    when 'body'
+      assign is_font = 'var(--font-body--family)'
+    else
+      assign is_font = ''
+  endcase
+
+  assign tagline_transform = 'uppercase'
+  if ss.subheading_uppercase == false
+    assign tagline_transform = 'none'
+  endif
+
+  assign section_width = ss.section_width | default: 'full'
+  assign bubble_size_mobile = ss.bubble_size_mobile | default: 'inherit'
+-%}
+
+{%- capture is_vars -%}
+  --is-pad-top: {{ ss.padding_top | divided_by: 16.0 }}rem;
+  --is-pad-bottom: {{ ss.padding_bottom | divided_by: 16.0 }}rem;
+  --is-gap: {{ ss.bubble_gap | divided_by: 16.0 }}rem;
+  --is-size: {{ ss.bubble_size }}px;
+  --is-ring-width: {{ ss.ring_width }}px;
+  --is-ring: {{ ring_bg }};
+  --is-ring-shadow: {{ ring_shadow }};
+  --is-avatar-border: {{ ss.avatar_border_color | default: 'var(--color-background)' }};
+  --is-label-color: {{ ss.label_color | default: 'var(--color-foreground)' }};
+  --is-label-size: {{ ss.label_size | divided_by: 16.0 }}rem;
+  --is-justify: {{ ss.alignment }};
+  --is-duration: {{ ss.story_duration }}s;
+  --is-overlay: {{ overlay_bg }};
+  --is-card-bg: {{ ss.card_background | default: '#000000' }};
+  --is-card-width: {{ ss.card_width }}px;
+  --is-card-height: {{ ss.card_height }}px;
+  --is-card-radius: {{ ss.card_radius }}px;
+  --is-title-color: {{ ss.title_color | default: '#ffffff' }};
+  --is-btn-bg: {{ ss.button_background | default: 'var(--color-background)' }};
+  {%- if ss.button_background_hover != blank %} --is-btn-bg-hover: {{ ss.button_background_hover }};{% endif %}
+  --is-btn-color: {{ ss.button_text_color | default: 'var(--color-foreground)' }};
+  --is-progress: {{ progress_color }};
+  --is-progress-track: {{ progress_track }};
+  --is-close-color: {{ ss.close_button_color | default: '#ffffff' }};
+  --is-close-bg: {{ close_bg }};
+  --is-close-bg-hover: {{ close_bg_hover }};
+  --is-footer-shade: {{ footer_shade }};
+  --is-heading-color: {{ ss.heading_color | default: 'var(--color-foreground)' }};
+  {%- if ss.subheading_color != blank and ss.subheading_color.alpha != 0 %} --is-tagline-color: {{ ss.subheading_color }}; --is-tagline-opacity: 1;{% endif %}
+  --is-heading-size: {{ ss.heading_size | default: 28 | divided_by: 16.0 }}rem;
+  --is-heading-align: {{ ss.heading_alignment | default: 'center' }};
+  --is-tagline-size: {{ ss.subheading_size | default: 12 | divided_by: 16.0 }}rem;
+  --is-tagline-transform: {{ tagline_transform }};
+  --is-pad-scale: {{ ss.padding_mobile_scale | default: 100 | divided_by: 100.0 }};
+  {%- if is_font != blank %} --is-font: {{ is_font }};{% endif %}
+  {%- if bubble_size_mobile != 'inherit' %} --is-size-mobile: {{ bubble_size_mobile }}px;{% endif %}
+  {%- if ss.background_color != blank and ss.background_color.alpha != 0 %} --is-bg: {{ ss.background_color }};{% endif %}
+{%- endcapture -%}
+
+{%- if section.blocks.size > 0 or show_demo -%}
+<div class="instagram-stories-section instagram-stories-section--width-{{ section_width }}{% if is_font != blank %} instagram-stories-section--font{% endif %}" style="{{ is_vars | strip_newlines | escape }}">
+ <div class="is-inner">
+  {%- if ss.heading != blank or ss.subheading != blank -%}
+    <div class="is-header">
+      {%- if ss.subheading != blank -%}
+        <span class="is-tagline">{{ ss.subheading | escape }}</span>
+      {%- endif -%}
+      {%- if ss.heading != blank -%}
+        <{{ ss.heading_tag | default: 'h2' }} class="is-heading">{{ ss.heading | escape }}</{{ ss.heading_tag | default: 'h2' }}>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+  <div class="is-scroller">
+  <div class="is-bubbles" data-is-modal="{{ modal_id }}">
     {%- if section.blocks.size > 0 -%}
       {%- for block in section.blocks -%}
-        {%- assign avatar_url = block.settings.avatar_image | image_url: width: 200 | default: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150' -%}
-        {%- assign story_url = block.settings.story_image | image_url: width: 800 | default: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800' -%}
-        <div class="is-bubble" onclick="openStoryModal('{{ story_url }}', '{{ block.settings.label | escape }}')" {{ block.shopify_attributes }}>
+        {%- liquid
+          assign bs = block.settings
+          assign story_title = bs.story_title | default: bs.label
+          assign story_link = bs.link | default: default_link
+          assign story_button = bs.button_label | default: ss.button_label
+          # Built-in placeholder illustration (product-1 to product-6) for stories without their own image
+          assign placeholder_name = forloop.index0 | modulo: 6 | plus: 1 | prepend: 'product-'
+
+          # Optional story video (Shopify-hosted). The first MP4 rendition is used; its poster doubles as the story image.
+          assign story_video_url = ''
+          if bs.story_video != blank
+            for video_source in bs.story_video.sources
+              if video_source.format == 'mp4' and story_video_url == ''
+                assign story_video_url = video_source.url
+              endif
+            endfor
+          endif
+
+          if bs.story_image != blank
+            assign story_url = bs.story_image | image_url: width: 800
+          elsif bs.story_video != blank and bs.story_video.preview_image != blank
+            assign story_url = bs.story_video.preview_image | image_url: width: 800
+          elsif bs.avatar_image != blank
+            assign story_url = bs.avatar_image | image_url: width: 800
+          else
+            assign story_url = ''
+          endif
+          assign story_opens = false
+          if ss.enable_modal
+            if story_url != blank or story_video_url != blank or ss.show_demo_content
+              assign story_opens = true
+            endif
+          endif
+          assign bubble_tag = 'div'
+          if ss.enable_modal == false and bs.link != blank
+            assign bubble_tag = 'a'
+          endif
+        -%}
+        <{{ bubble_tag }}
+          class="is-bubble"
+          {%- if story_opens %}
+            role="button"
+            tabindex="0"
+            aria-haspopup="dialog"
+            data-story-src="{{ story_url }}"
+            {%- if story_video_url != blank %}
+              data-story-video="{{ story_video_url }}"
+            {%- endif %}
+            data-story-title="{{ story_title | escape }}"
+            data-story-link="{{ story_link | escape }}"
+            data-story-button="{{ story_button | escape }}"
+          {%- elsif bubble_tag == 'a' %}
+            href="{{ bs.link | escape }}"
+          {%- endif %}
+          {%- if bs.label != blank and ss.show_labels == false -%}
+            {%- if story_opens or bubble_tag == 'a' %}
+              aria-label="{{ bs.label | escape }}"
+            {%- endif -%}
+          {%- endif %}
+          {{ block.shopify_attributes }}
+        >
           <div class="is-ring">
-            <img src="{{ avatar_url }}" alt="{{ block.settings.label }}" class="is-avatar" loading="lazy">
+            {%- if bs.avatar_image != blank -%}
+              {{
+                bs.avatar_image
+                | image_url: width: 240
+                | image_tag: class: 'is-avatar', loading: 'lazy', alt: bs.label, widths: '80, 120, 160, 240', sizes: '120px'
+              }}
+            {%- elsif ss.show_demo_content -%}
+              {{ placeholder_name | placeholder_svg_tag: 'is-avatar is-avatar--placeholder' }}
+            {%- else -%}
+              <span class="is-avatar is-avatar--placeholder"></span>
+            {%- endif -%}
           </div>
-          <span class="is-label">{{ block.settings.label }}</span>
-        </div>
+          {%- if ss.show_labels and bs.label != blank -%}
+            <span class="is-label">{{ bs.label | escape }}</span>
+          {%- endif -%}
+        </{{ bubble_tag }}>
       {%- endfor -%}
     {%- else -%}
-      <!-- Default Fallback Bubbles -->
-      <div class="is-bubble" onclick="openStoryModal('https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800', 'Hourglass Body Shaper')">
-        <div class="is-ring">
-          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" alt="Story" class="is-avatar">
+      {%- comment -%} Placeholder bubbles: shown only while the section has no Story blocks (can be switched off in the section settings). {%- endcomment -%}
+      {%- assign demo_labels = 'Featured|How it works|Behind the scenes' | split: '|' -%}
+      {%- for demo_label in demo_labels -%}
+        {%- assign placeholder_name = 'product-' | append: forloop.index -%}
+        <div
+          class="is-bubble"
+          {%- if ss.enable_modal %}
+            role="button"
+            tabindex="0"
+            aria-haspopup="dialog"
+            data-story-src=""
+            aria-label="{{ demo_label | escape }}"
+            data-story-title="{{ demo_label | escape }}"
+            data-story-link="{{ default_link | escape }}"
+            data-story-button="{{ ss.button_label | escape }}"
+          {%- endif %}
+        >
+          <div class="is-ring">
+            {{ placeholder_name | placeholder_svg_tag: 'is-avatar is-avatar--placeholder' }}
+          </div>
+          {%- if ss.show_labels -%}
+            <span class="is-label">{{ demo_label | escape }}</span>
+          {%- endif -%}
         </div>
-        <span class="is-label">Hourglass Shaper</span>
-      </div>
-      <div class="is-bubble" onclick="openStoryModal('https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=800', 'Tummy Control Shorts')">
-        <div class="is-ring">
-          <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150" alt="Story" class="is-avatar">
-        </div>
-        <span class="is-label">Tummy Control</span>
-      </div>
-      <div class="is-bubble" onclick="openStoryModal('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800', 'Real Customer Try-Ons')">
-        <div class="is-ring">
-          <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150" alt="Story" class="is-avatar">
-        </div>
-        <span class="is-label">Try-On Hauls</span>
-      </div>
+      {%- endfor -%}
     {%- endif -%}
   </div>
+  </div>
+ </div>
 </div>
 
-<!-- Story Video Modal -->
-<div id="is-story-modal" class="is-modal" style="display:none;">
-  <div class="is-modal-bg" onclick="closeStoryModal()"></div>
+{%- if ss.enable_modal -%}
+<!-- Story Modal -->
+<div
+  id="{{ modal_id }}"
+  class="is-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="{{ modal_id }}-title"
+  style="display:none;{{ is_vars | strip_newlines | escape }}"
+  data-duration="{{ ss.story_duration }}"
+  data-auto-close="{{ ss.auto_close }}"
+>
+  <div class="is-modal-bg" data-is-close></div>
   <div class="is-modal-card">
-    <button type="button" class="is-modal-close" onclick="closeStoryModal()">&times;</button>
-    <img id="is-story-img" src="" alt="Story View" class="is-modal-img">
+    {%- if ss.auto_close and ss.show_progress -%}
+      <div class="is-story-progress-bar">
+        <div class="is-story-progress-fill"></div>
+      </div>
+    {%- endif -%}
+    <button type="button" class="is-modal-close" data-is-close aria-label="{{ ss.close_label | default: 'Close story' | escape }}">&times;</button>
+    <img alt="" class="is-modal-img" width="1080" height="1920" decoding="async">
+    {%- if ss.show_demo_content -%}
+      <div class="is-modal-placeholder" aria-hidden="true" hidden>{{ 'lifestyle-1' | placeholder_svg_tag: 'is-modal-placeholder-svg' }}</div>
+    {%- endif -%}
+    <video class="is-modal-video" playsinline preload="none" hidden></video>
     <div class="is-modal-footer">
-      <span id="is-story-title" class="is-modal-title"></span>
-      <a href="/collections/all" class="is-modal-btn">SHOP THIS LOOK</a>
+      <span id="{{ modal_id }}-title" class="is-modal-title"></span>
+      <a href="{{ default_link | escape }}" class="is-modal-btn"{% if ss.button_label == blank %} hidden{% endif %}>{{ ss.button_label | escape }}</a>
     </div>
   </div>
 </div>
+{%- endif -%}
 
 <style>
   .instagram-stories-section {
-    padding-block: 1.5rem;
+    padding-block: var(--is-pad-top, 1.5rem) var(--is-pad-bottom, 1.5rem);
+    background: var(--is-bg, transparent);
+    --is-margin: 16px;
+  }
+
+  .is-inner {
+    display: flow-root;
+    width: 100%;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+
+  .instagram-stories-section--width-page .is-inner,
+  .instagram-stories-section--width-narrow .is-inner {
+    max-width: calc(var(--normal-page-width, 120rem) + var(--is-margin) * 2);
+    padding-inline: var(--is-margin);
+  }
+
+  .instagram-stories-section--width-narrow .is-inner {
+    max-width: calc(var(--narrow-page-width, 90rem) + var(--is-margin) * 2);
+  }
+
+  @media screen and (min-width: 750px) {
+    .instagram-stories-section {
+      --is-margin: 40px;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .instagram-stories-section {
+      padding-block: calc(var(--is-pad-top, 1.5rem) * var(--is-pad-scale, 1)) calc(var(--is-pad-bottom, 1.5rem) * var(--is-pad-scale, 1));
+    }
+  }
+
+  /* Bubbles scroll sideways when they do not fit; the block padding leaves room for the hover zoom and glow. */
+  .is-scroller {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block: 1.25rem;
+    margin-block: -1.25rem;
+  }
+
+  .is-scroller::-webkit-scrollbar {
+    display: none;
   }
 
   .is-bubbles {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    justify-content: var(--is-justify, flex-start);
+    gap: var(--is-gap, 1.5rem);
     padding-inline: 0.5rem;
+    width: max-content;
+    min-width: 100%;
+    box-sizing: border-box;
   }
 
   .is-bubble {
     display: flex;
     flex-direction: column;
     align-items: center;
-    cursor: pointer;
     flex-shrink: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .is-bubble[data-story-src],
+  a.is-bubble {
+    cursor: pointer;
+  }
+
+  .is-bubble:focus-visible {
+    outline: 2px solid var(--is-label-color, var(--color-foreground));
+    outline-offset: 4px;
+    border-radius: 8px;
   }
 
   .is-ring {
-    width: 72px;
-    height: 72px;
+    width: var(--is-size, 72px);
+    height: var(--is-size, 72px);
     border-radius: 50%;
-    padding: 3px;
-    background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
-    transition: transform 0.2s ease;
+    padding: var(--is-ring-width, 3px);
+    box-sizing: border-box;
+    background: var(--is-ring, var(--color-foreground));
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+  }
+
+  @media screen and (max-width: 749px) {
+    .is-ring {
+      width: var(--is-size-mobile, var(--is-size, 72px));
+      height: var(--is-size-mobile, var(--is-size, 72px));
+    }
   }
 
   .is-bubble:hover .is-ring {
     transform: scale(1.08);
+    box-shadow: 0 4px 15px var(--is-ring-shadow, color-mix(in srgb, var(--color-foreground) 35%, transparent));
   }
 
   .is-avatar {
@@ -92,21 +366,24 @@
     height: 100%;
     border-radius: 50%;
     object-fit: cover;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--is-avatar-border, var(--color-background));
+    box-sizing: border-box;
+    display: block;
   }
 
   .is-label {
     margin-top: 0.4rem;
-    font-size: 0.75rem;
+    font-size: var(--is-label-size, 0.75rem);
     font-weight: 700;
-    color: #0f172a;
+    color: var(--is-label-color, var(--color-foreground));
+    letter-spacing: 0.02em;
   }
 
   /* Modal */
   .is-modal {
     position: fixed;
     inset: 0;
-    z-index: 9999;
+    z-index: 99999;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -116,41 +393,151 @@
   .is-modal-bg {
     position: absolute;
     inset: 0;
-    background: rgba(15, 23, 42, 0.85);
-    backdrop-filter: blur(8px);
+    background: var(--is-overlay, rgba(0, 0, 0, 0.85));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    animation: is-fade 0.2s ease forwards;
+  }
+
+  @keyframes is-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .is-modal-card {
     position: relative;
     z-index: 2;
-    max-width: 380px;
+    max-width: var(--is-card-width, 380px);
     width: 100%;
-    height: 600px;
-    background: #0f172a;
-    border-radius: 20px;
+    height: var(--is-card-height, 600px);
+    max-height: 100%;
+    background: var(--is-card-bg, #000000);
+    border-radius: var(--is-card-radius, 20px);
     overflow: hidden;
     box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+    animation: is-scale 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes is-scale {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .is-story-progress-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    height: 3px;
+    background: var(--is-progress-track, rgba(255, 255, 255, 0.35));
+    border-radius: 3px;
+    overflow: hidden;
+    z-index: 10;
+  }
+
+  .is-story-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--is-progress, #ffffff);
+    border-radius: 3px;
+  }
+
+  .is-story-progress-fill.is-animating {
+    transition: width var(--is-duration, 6s) linear;
+    width: 100%;
   }
 
   .is-modal-close {
     position: absolute;
-    top: 15px;
+    top: 22px;
     right: 15px;
     z-index: 10;
-    background: rgba(0, 0, 0, 0.5);
-    color: #ffffff;
+    background: var(--is-close-bg, rgba(0, 0, 0, 0.5));
+    color: var(--is-close-color, #ffffff);
     border: none;
     font-size: 1.75rem;
     width: 36px;
     height: 36px;
     border-radius: 50%;
     cursor: pointer;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease;
+  }
+
+  .is-modal-close:hover {
+    background: var(--is-close-bg-hover, rgba(0, 0, 0, 0.8));
+  }
+
+  .is-modal-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: var(--is-card-bg, #000000);
+  }
+
+  .is-modal-video[hidden] {
+    display: none;
+  }
+
+  .is-header {
+    text-align: var(--is-heading-align, center);
+    margin-bottom: 1.25rem;
+  }
+
+  .is-tagline {
+    display: block;
+    font-size: var(--is-tagline-size, 0.75rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: var(--is-tagline-transform, uppercase);
+    color: var(--is-tagline-color, var(--is-heading-color, var(--color-foreground)));
+    opacity: var(--is-tagline-opacity, 0.7);
+    margin-bottom: 0.35rem;
+  }
+
+  .is-heading {
+    margin: 0;
+    font-size: var(--is-heading-size, 1.75rem);
+    line-height: 1.2;
+    color: var(--is-heading-color, var(--color-foreground));
+  }
+
+  .instagram-stories-section--font .is-heading {
+    font-family: var(--is-font) !important;
+  }
+
+  .is-avatar--placeholder,
+  .is-modal-placeholder {
+    background: color-mix(in srgb, var(--color-foreground) 8%, var(--color-background));
+    fill: color-mix(in srgb, var(--color-foreground) 45%, var(--color-background));
+  }
+
+  .is-modal-placeholder {
+    position: absolute;
+    inset: 0;
+  }
+
+  .is-modal-placeholder-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .is-modal-placeholder[hidden],
+  .is-modal-img[hidden] {
+    display: none;
   }
 
   .is-modal-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
   }
 
   .is-modal-footer {
@@ -159,56 +546,754 @@
     left: 0;
     right: 0;
     padding: 1.5rem;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent);
+    background: linear-gradient(to top, var(--is-footer-shade, rgba(0, 0, 0, 0.95)) 0%, transparent 100%);
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
   }
 
   .is-modal-title {
-    color: #ffffff;
+    color: var(--is-title-color, #ffffff);
     font-weight: 700;
-    font-size: 1rem;
+    font-size: 1.05rem;
   }
 
   .is-modal-btn {
-    background: #ffffff;
-    color: #0f172a;
+    background: var(--is-btn-bg, var(--color-background));
+    color: var(--is-btn-color, var(--color-foreground));
     text-decoration: none;
-    font-family: 'Hunter', sans-serif;
+    font-family: var(--is-font, var(--cro-brand-font, var(--font-heading--family, sans-serif)));
     font-size: 0.85rem;
     font-weight: 700;
+    letter-spacing: 0.05em;
     text-align: center;
-    padding: 0.75rem;
+    padding: 0.85rem;
     border-radius: 50px;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+  }
+
+  .is-modal-btn[hidden] {
+    display: none;
+  }
+
+  .is-modal-btn:hover {
+    background: var(--is-btn-bg-hover, color-mix(in srgb, var(--is-btn-bg, var(--color-background)) 90%, var(--is-btn-color, var(--color-foreground))));
+    transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .is-ring,
+    .is-modal-btn {
+      transition: none;
+    }
+
+    .is-bubble:hover .is-ring,
+    .is-modal-btn:hover {
+      transform: none;
+    }
+
+    .is-modal-bg,
+    .is-modal-card {
+      animation: none;
+    }
   }
 </style>
 
+{%- if ss.enable_modal -%}
 <script>
-  function openStoryModal(imgSrc, title) {
-    const modal = document.getElementById('is-story-modal');
-    const img = document.getElementById('is-story-img');
-    const titleEl = document.getElementById('is-story-title');
+  (function () {
+    /* Delegated once per page: works for every instance of the section and
+       keeps working after the theme editor re-renders it. */
+    if (window.__gaiaStoriesInit) return;
+    window.__gaiaStoriesInit = true;
 
-    if (modal && img && titleEl) {
-      img.src = imgSrc;
-      titleEl.textContent = title;
-      modal.style.display = 'flex';
+    var timer = null;
+    var activeModal = null;
+    var lastFocus = null;
+
+    function closeStory() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (!activeModal) return;
+      var fill = activeModal.querySelector('.is-story-progress-fill');
+      if (fill) {
+        fill.classList.remove('is-animating');
+        fill.style.transitionDuration = '';
+      }
+      var playing = activeModal.querySelector('.is-modal-video');
+      if (playing) {
+        playing.pause();
+        playing.removeAttribute('src');
+        playing.load();
+        playing.hidden = true;
+      }
+      activeModal.style.display = 'none';
+      activeModal = null;
+      document.body.style.overflow = '';
+      if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+      lastFocus = null;
     }
-  }
 
-  function closeStoryModal() {
-    const modal = document.getElementById('is-story-modal');
-    if (modal) modal.style.display = 'none';
-  }
+    function openStory(bubble) {
+      var list = bubble.closest('[data-is-modal]');
+      var modal = list && document.getElementById(list.getAttribute('data-is-modal'));
+      if (!modal) return;
+      if (activeModal) closeStory();
+
+      var img = modal.querySelector('.is-modal-img');
+      var titleEl = modal.querySelector('.is-modal-title');
+      var btn = modal.querySelector('.is-modal-btn');
+      var fill = modal.querySelector('.is-story-progress-fill');
+      var title = bubble.getAttribute('data-story-title') || '';
+      var label = bubble.getAttribute('data-story-button') || '';
+      var link = bubble.getAttribute('data-story-link') || '';
+
+      var video = modal.querySelector('.is-modal-video');
+      var videoSrc = bubble.getAttribute('data-story-video') || '';
+      var imgSrc = bubble.getAttribute('data-story-src') || '';
+
+      if (img) {
+        if (imgSrc) img.src = imgSrc;
+        else img.removeAttribute('src');
+        img.alt = title;
+        img.hidden = !imgSrc;
+      }
+      // Placeholder illustration for stories without their own image or video
+      var placeholder = modal.querySelector('.is-modal-placeholder');
+      if (placeholder) placeholder.hidden = !!(imgSrc || videoSrc);
+      if (video) {
+        // Story video (block setting "Story video"): loaded only when the story is opened
+        video.hidden = !videoSrc;
+        if (videoSrc) {
+          if (imgSrc) video.poster = imgSrc;
+          else video.removeAttribute('poster');
+          video.src = videoSrc;
+          video.setAttribute('aria-label', title);
+        }
+      }
+      if (titleEl) titleEl.textContent = title;
+      if (btn) {
+        btn.textContent = label;
+        if (link) btn.setAttribute('href', link);
+        btn.hidden = !label || !link;
+      }
+
+      lastFocus = bubble;
+      activeModal = modal;
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+
+      var closeBtn = modal.querySelector('.is-modal-close');
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+
+      var autoClose = modal.getAttribute('data-auto-close') === 'true';
+
+      if (video && videoSrc) {
+        // Videos play with sound controls; the progress bar and auto-close follow the video length
+        video.controls = true;
+        video.onloadedmetadata = function () {
+          if (autoClose && fill && isFinite(video.duration)) {
+            fill.classList.remove('is-animating');
+            void fill.offsetWidth;
+            fill.style.transitionDuration = video.duration + 's';
+            fill.classList.add('is-animating');
+          }
+        };
+        video.onended = function () {
+          if (autoClose && activeModal === modal) closeStory();
+        };
+        var playAttempt = video.play();
+        if (playAttempt && playAttempt.catch) {
+          playAttempt.catch(function () {
+            video.muted = true;
+            video.play().catch(function () {});
+          });
+        }
+        return;
+      }
+
+      if (autoClose) {
+        var seconds = parseFloat(modal.getAttribute('data-duration')) || 6;
+        if (fill) {
+          fill.classList.remove('is-animating');
+          void fill.offsetWidth; // restart the progress animation
+          fill.classList.add('is-animating');
+        }
+        timer = setTimeout(closeStory, seconds * 1000);
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-is-close]')) {
+        closeStory();
+        return;
+      }
+      var bubble = e.target.closest('.is-bubble[data-story-src]');
+      if (bubble) openStory(bubble);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (activeModal) closeStory();
+        return;
+      }
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var bubble = e.target.closest && e.target.closest('.is-bubble[data-story-src]');
+      if (bubble && e.target === bubble) {
+        e.preventDefault();
+        openStory(bubble);
+      }
+    });
+
+    /* Theme editor: never leave a stale modal / scroll lock behind, and bring
+       the selected Story block into view. */
+    document.addEventListener('shopify:section:unload', closeStory);
+    document.addEventListener('shopify:block:select', function (e) {
+      if (e.target.classList && e.target.classList.contains('is-bubble')) {
+        e.target.scrollIntoView({ block: 'nearest', inline: 'center' });
+      }
+    });
+  })();
 </script>
+{%- endif -%}
+{%- endif -%}
 
 {% schema %}
 {
-  "name": "Gaia: IG Stories",
+  "name": "Gaia: Story Bubbles",
   "tag": "section",
   "class": "section-instagram-stories",
-  "settings": [],
+  "disabled_on": {
+    "groups": ["footer"]
+  },
+  "max_blocks": 24,
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Add one Story block per bubble. Each bubble opens a full-screen story with a shop button."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_demo_content",
+      "label": "Show placeholders when empty",
+      "info": "On: placeholder bubbles appear while the section has no Story blocks, and stories without their own images show a placeholder illustration. Turn off before launch to show only your own content.",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Heading"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading",
+      "info": "Small line above the heading. Leave empty to hide."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "info": "Leave empty to hide."
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h2",
+      "info": "Use H1 only when this heading is the main title of the page."
+    },
+    {
+      "type": "select",
+      "id": "font_family",
+      "label": "Heading & Shop Button Font",
+      "options": [
+        {
+          "value": "inherit",
+          "label": "Theme default"
+        },
+        {
+          "value": "brand",
+          "label": "Brand font"
+        },
+        {
+          "value": "heading",
+          "label": "Theme heading font"
+        },
+        {
+          "value": "body",
+          "label": "Theme body font"
+        }
+      ],
+      "default": "inherit",
+      "info": "Brand font is set under Theme settings. While it is off, the theme heading font is used."
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading Size",
+      "min": 16,
+      "max": 56,
+      "step": 2,
+      "unit": "px",
+      "default": 28
+    },
+    {
+      "type": "select",
+      "id": "heading_alignment",
+      "label": "Heading Alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading Color",
+      "info": "Also used for the subheading unless a subheading color is set below.",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "subheading_color",
+      "label": "Subheading color",
+      "info": "Leave empty to use the heading color (slightly faded)."
+    },
+    {
+      "type": "range",
+      "id": "subheading_size",
+      "label": "Subheading Size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "checkbox",
+      "id": "subheading_uppercase",
+      "label": "Show Subheading In Uppercase",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "Section Width",
+      "options": [
+        {
+          "value": "full",
+          "label": "Full width (edge to edge)"
+        },
+        {
+          "value": "page",
+          "label": "Page width"
+        },
+        {
+          "value": "narrow",
+          "label": "Narrow page width"
+        }
+      ],
+      "default": "full",
+      "info": "Page width adds the theme's side margins and keeps the bubbles in line with the rest of the page."
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Section Background",
+      "info": "Leave empty (transparent) to show the page background."
+    },
+    {
+      "type": "header",
+      "content": "Bubbles"
+    },
+    {
+      "type": "range",
+      "id": "bubble_size",
+      "label": "Bubble Size",
+      "min": 48,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 72
+    },
+    {
+      "type": "select",
+      "id": "bubble_size_mobile",
+      "label": "Bubble Size On Mobile",
+      "options": [
+        {
+          "value": "inherit",
+          "label": "Same as desktop"
+        },
+        {
+          "value": "48",
+          "label": "Small (48px)"
+        },
+        {
+          "value": "56",
+          "label": "Compact (56px)"
+        },
+        {
+          "value": "64",
+          "label": "Medium (64px)"
+        },
+        {
+          "value": "72",
+          "label": "Large (72px)"
+        },
+        {
+          "value": "88",
+          "label": "Extra large (88px)"
+        }
+      ],
+      "default": "inherit"
+    },
+    {
+      "type": "range",
+      "id": "bubble_gap",
+      "label": "Space Between Bubbles",
+      "min": 8,
+      "max": 48,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Bubble Alignment",
+      "info": "Only visible when all bubbles fit on one row. Extra bubbles scroll sideways.",
+      "options": [
+        {
+          "value": "flex-start",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "flex-end",
+          "label": "Right"
+        }
+      ],
+      "default": "flex-start"
+    },
+    {
+      "type": "select",
+      "id": "ring_style",
+      "label": "Ring Style",
+      "options": [
+        {
+          "value": "instagram",
+          "label": "Multicolor gradient"
+        },
+        {
+          "value": "custom",
+          "label": "Custom colors"
+        }
+      ],
+      "default": "custom"
+    },
+    {
+      "type": "color",
+      "id": "ring_color_1",
+      "label": "Ring Color 1",
+      "default": "{{ settings.color_palette.foreground }}",
+      "visible_if": "{{ section.settings.ring_style == 'custom' }}"
+    },
+    {
+      "type": "color",
+      "id": "ring_color_2",
+      "label": "Ring Color 2",
+      "info": "Creates a gradient together with Ring Color 1. Leave empty for a solid ring.",
+      "visible_if": "{{ section.settings.ring_style == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "ring_width",
+      "label": "Ring Thickness",
+      "min": 0,
+      "max": 8,
+      "step": 1,
+      "unit": "px",
+      "default": 3
+    },
+    {
+      "type": "color",
+      "id": "avatar_border_color",
+      "label": "Inner Border Color",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_labels",
+      "label": "Show Bubble Labels",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "label_size",
+      "label": "Label Text Size",
+      "min": 10,
+      "max": 18,
+      "step": 1,
+      "unit": "px",
+      "default": 12,
+      "visible_if": "{{ section.settings.show_labels }}"
+    },
+    {
+      "type": "color",
+      "id": "label_color",
+      "label": "Label Color",
+      "default": "{{ settings.color_palette.foreground }}",
+      "visible_if": "{{ section.settings.show_labels }}"
+    },
+    {
+      "type": "header",
+      "content": "Story Viewer"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_modal",
+      "label": "Open Story On Click",
+      "info": "When off, a bubble links straight to its Story Link instead of opening the full-screen story.",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "auto_close",
+      "label": "Close Story Automatically",
+      "default": true,
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "range",
+      "id": "story_duration",
+      "label": "Story Duration",
+      "min": 3,
+      "max": 20,
+      "step": 1,
+      "unit": "s",
+      "default": 6,
+      "visible_if": "{{ section.settings.enable_modal and section.settings.auto_close }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_progress",
+      "label": "Show Progress Bar",
+      "default": true,
+      "visible_if": "{{ section.settings.enable_modal and section.settings.auto_close }}"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Shop Button Label",
+      "info": "Leave empty to hide the button. Can be overridden per story.",
+      "default": "View products",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Shop Button Link",
+      "info": "Used for stories without their own link. Defaults to the All Products collection.",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "text",
+      "id": "close_label",
+      "label": "Close Button Label (Screen Readers)",
+      "default": "Close story",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "header",
+      "content": "Story Viewer Design"
+    },
+    {
+      "type": "range",
+      "id": "card_width",
+      "label": "Story Width",
+      "min": 280,
+      "max": 520,
+      "step": 10,
+      "unit": "px",
+      "default": 380,
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "range",
+      "id": "card_height",
+      "label": "Story Height",
+      "min": 400,
+      "max": 900,
+      "step": 10,
+      "unit": "px",
+      "default": 600,
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "range",
+      "id": "card_radius",
+      "label": "Story Corner Radius",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 20,
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "card_background",
+      "label": "Story Background",
+      "default": "#000000",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "overlay_color",
+      "label": "Page Overlay Color",
+      "default": "#000000",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "range",
+      "id": "overlay_opacity",
+      "label": "Page Overlay Opacity",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 85,
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "title_color",
+      "label": "Story Title Color",
+      "default": "#ffffff",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "button_background",
+      "label": "Shop Button Background",
+      "default": "{{ settings.color_palette.background }}",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "button_background_hover",
+      "label": "Shop Button Background (Hover)",
+      "visible_if": "{{ section.settings.enable_modal }}",
+      "info": "Leave empty for a slightly darker or lighter shade of the button color."
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "Shop Button Text Color",
+      "default": "{{ settings.color_palette.foreground }}",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "progress_color",
+      "label": "Progress Bar Color",
+      "default": "#ffffff",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "close_button_color",
+      "label": "Close Button Icon Color",
+      "default": "#ffffff",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "close_button_background",
+      "label": "Close Button Background",
+      "default": "#000000",
+      "info": "Shown semi-transparent over the story.",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "color",
+      "id": "footer_shade_color",
+      "label": "Title Shade Color",
+      "default": "#000000",
+      "info": "Gradient behind the story title and shop button.",
+      "visible_if": "{{ section.settings.enable_modal }}"
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top Padding",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom Padding",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "padding_mobile_scale",
+      "label": "Padding On Mobile",
+      "info": "Share of the top and bottom padding used on phones. 100% = same as desktop.",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    }
+  ],
   "blocks": [
     {
       "type": "story",
@@ -218,47 +1303,77 @@
           "type": "text",
           "id": "label",
           "label": "Bubble Label",
-          "default": "Hourglass Shaper"
+          "default": "Featured"
         },
         {
           "type": "image_picker",
           "id": "avatar_image",
-          "label": "Bubble Avatar Image"
+          "label": "Bubble Avatar Image",
+          "info": "Square image, at least 240 x 240 px."
         },
         {
           "type": "image_picker",
           "id": "story_image",
-          "label": "Full Screen Story Image/Card"
+          "label": "Full Screen Story Image/Card",
+          "info": "Portrait image, about 800 x 1260 px."
+        },
+        {
+          "type": "video",
+          "id": "story_video",
+          "label": "Story Video",
+          "info": "Optional. Plays in the story viewer instead of the image. Upload a short portrait video (MP4) under Content > Files."
+        },
+        {
+          "type": "header",
+          "content": "Story Viewer"
+        },
+        {
+          "type": "text",
+          "id": "story_title",
+          "label": "Story Title",
+          "info": "Shown over the story. Leave empty to use the bubble label."
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Story Link",
+          "info": "Product, collection or page this story sells. Leave empty to use the section's Shop Button Link."
+        },
+        {
+          "type": "text",
+          "id": "button_label",
+          "label": "Shop Button Label",
+          "info": "Leave empty to use the section's Shop Button Label."
         }
       ]
     }
   ],
   "presets": [
     {
-      "name": "Gaia: IG Stories",
+      "name": "Gaia: Story Bubbles",
       "blocks": [
         {
           "type": "story",
           "settings": {
-            "label": "Hourglass Shaper"
+            "label": "Featured"
           }
         },
         {
           "type": "story",
           "settings": {
-            "label": "Tummy Control"
+            "label": "How it works"
           }
         },
         {
           "type": "story",
           "settings": {
-            "label": "Try-On Hauls"
+            "label": "Behind the scenes"
           }
         },
         {
           "type": "story",
           "settings": {
-            "label": "Before & After"
+            "label": "Tips"
           }
         }
       ]

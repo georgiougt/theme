@@ -22,6 +22,15 @@
     fetchpriority="low"
   ></script>
 
+  {% comment %}
+    CRO modules: styles + scripts are rendered once here, outside the drawer body, so they stay available
+    when the drawer body is re-rendered or injected after page load (e.g. first product added to an empty cart).
+    Each module is switched on/off and edited in Theme settings > CRO groups.
+  {% endcomment %}
+  {% render 'free-shipping-bar', only: 'assets' %}
+  {% render 'cart-timer', only: 'assets' %}
+  {% render 'cart-upsells', only: 'assets' %}
+
   {% capture empty_cart_drawer_content %}
     <div
       class="cart-drawer__content"
@@ -103,8 +112,8 @@
           {%- endif -%}
 
           {%- unless cart.empty? -%}
-            {% render 'free-shipping-bar' %}
-            {% render 'cart-timer' %}
+            {% render 'free-shipping-bar', only: 'markup' %}
+            {% render 'cart-timer', only: 'markup' %}
           {%- endunless -%}
 
           {% capture cart_items_children %}
@@ -118,7 +127,7 @@
               >
                 <scroll-hint class="cart-drawer__items">
                   {% render 'cart-products', context: 'drawer' %}
-                  {% render 'cart-upsells' %}
+                  {% render 'cart-upsells', only: 'markup' %}
                 </scroll-hint>
 
                 <div class="cart-drawer__summary">

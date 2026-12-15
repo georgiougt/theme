@@ -1,6 +1,7 @@
 
 
 {% liquid
+  assign header_gap = section.settings.header_gap | default: 12
   if section.settings.background_color != blank
     render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
   endif
@@ -20,7 +21,7 @@
   "
   style="
     {% render 'spacing-style', settings: section.settings %}
-    {% render 'gap-style', value: 12 %}
+    {% render 'gap-style', value: header_gap %}
   "
   data-testid="carousel-section"
 >
@@ -86,6 +87,16 @@
       "step": 1,
       "unit": "px",
       "default": 8
+    },
+    {
+      "type": "range",
+      "id": "header_gap",
+      "label": "Gap between heading and carousel",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 12
     },
     {
       "type": "color",
@@ -218,7 +229,7 @@
               "type": "text",
               "name": "t:names.header",
               "settings": {
-                "text": "t:html_defaults.discover_elevated_design",
+                "text": "<p>Add a heading for these cards</p>",
                 "type_preset": "h3",
                 "font": "var(--font-body--family)",
                 "wrap": "pretty",
@@ -259,7 +270,7 @@
                   "type": "text",
                   "name": "t:names.heading",
                   "settings": {
-                    "text": "t:html_defaults.artistry_in_action",
+                    "text": "<p>First card</p>",
                     "type_preset": "h5"
                   }
                 },
@@ -267,7 +278,7 @@
                   "type": "text",
                   "name": "t:names.text",
                   "settings": {
-                    "text": "t:html_defaults.bold_style_recognizable"
+                    "text": "<p>Use this text to describe this card.</p>"
                   }
                 }
               },
@@ -285,7 +296,7 @@
                   "type": "text",
                   "name": "t:names.heading",
                   "settings": {
-                    "text": "t:html_defaults.uncompromising_standards",
+                    "text": "<p>Second card</p>",
                     "type_preset": "h5"
                   }
                 },
@@ -293,7 +304,7 @@
                   "type": "text",
                   "name": "t:names.text",
                   "settings": {
-                    "text": "t:html_defaults.expert_construction_finish"
+                    "text": "<p>Use this text to describe this card.</p>"
                   }
                 }
               },
@@ -311,7 +322,7 @@
                   "type": "text",
                   "name": "t:names.heading",
                   "settings": {
-                    "text": "t:html_defaults.made_to_last",
+                    "text": "<p>Third card</p>",
                     "type_preset": "h5"
                   }
                 },
@@ -319,7 +330,7 @@
                   "type": "text",
                   "name": "t:names.text",
                   "settings": {
-                    "text": "t:html_defaults.pieces_better_with_time"
+                    "text": "<p>Use this text to describe this card.</p>"
                   }
                 }
               },
@@ -337,7 +348,7 @@
                   "type": "text",
                   "name": "t:names.heading",
                   "settings": {
-                    "text": "t:html_defaults.quality_you_can_feel",
+                    "text": "<p>Fourth card</p>",
                     "type_preset": "h5"
                   }
                 },
@@ -345,7 +356,7 @@
                   "type": "text",
                   "name": "t:names.text",
                   "settings": {
-                    "text": "t:html_defaults.authentic_materials"
+                    "text": "<p>Use this text to describe this card.</p>"
                   }
                 }
               },

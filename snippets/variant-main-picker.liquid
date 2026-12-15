@@ -22,6 +22,20 @@
     assign has_custom_variant_buttons = true
   endif
   assign fieldset_index = 0
+
+  # Size guide link next to the option name. Editable in Theme settings > CRO groups.
+  # Off unless the size chart is switched on; shown on options whose name contains one of the keywords (default "size").
+  # The on/off switches are the size chart's own settings (also checked inside 'cro-size-chart-modal'),
+  # so there is a single toggle for the merchant instead of two that must agree.
+  assign size_chart_in_picker = false
+  if settings.cro_size_chart_enable and settings.cro_size_chart_show_inline != false
+    assign size_chart_in_picker = true
+  endif
+  assign size_chart_keywords = settings.cro_size_chart_option_keywords
+  if size_chart_keywords == nil
+    assign size_chart_keywords = 'size'
+  endif
+  assign size_chart_keywords = size_chart_keywords | downcase | split: ','
 %}
 
 {% unless product_resource.has_only_default_variant %}
@@ -93,11 +107,29 @@
             ref="fieldsets[]"
             {{ option_id_attribute }}
           >
-            <legend>
-              {{ product_option.name | escape -}}
-              {%- if variant_style == 'swatch' -%}
-                <span class="variant-option__swatch-value">{{ product_option.selected_value }}</span>
-              {%- endif %}
+            <legend class="variant-option__legend-flex">
+              <span class="variant-option__legend-name">
+                {{ product_option.name | escape -}}
+                {%- if variant_style == 'swatch' -%}
+                  <span class="variant-option__swatch-value">{{ product_option.selected_value }}</span>
+                {%- endif %}
+              </span>
+              {%- liquid
+                assign show_size_chart_trigger = false
+                if size_chart_in_picker
+                  assign opt_name_lower = product_option.name | downcase
+                  for size_chart_keyword in size_chart_keywords
+                    assign size_chart_keyword_clean = size_chart_keyword | strip
+                    if size_chart_keyword_clean != blank and opt_name_lower contains size_chart_keyword_clean
+                      assign show_size_chart_trigger = true
+                      break
+                    endif
+                  endfor
+                endif
+              -%}
+              {%- if show_size_chart_trigger -%}
+                {% render 'cro-size-chart-modal', inline_trigger: true, product: product_resource %}
+              {%- endif -%}
             </legend>
             {%- for product_option_value in product_option.values -%}
               {% if product_option_value.size > longest_value and option_id_attribute %}

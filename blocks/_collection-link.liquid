@@ -39,7 +39,7 @@
 {% capture image_block %}
   {%- liquid
     assign placeholder_variant = index | modulo: 4 | plus: 1
-    assign placeholder_name = 'collection-apparel-' | append: placeholder_variant
+    assign placeholder_name = 'collection-' | append: placeholder_variant
   -%}
   {% content_for 'block', type: '_image', id: 'image', loading: loading, placeholder: placeholder_name, decorative_image: true %}
 {% endcapture %}

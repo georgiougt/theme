@@ -1,27 +1,104 @@
 {% comment %}
-  "Us vs Them" Comparison Table Section (Shrine Pro Feature)
-  ConvertStudio Theme
+  Gaia: "Us vs Them" comparison table
+
+  Every customer-facing part is driven by section/block settings. Values reach
+  the CSS through custom properties on the wrapper.
 {% endcomment %}
 
-<div class="comparison-table-section page-width color-custom-{{ section.id }}">
-  <div class="ct-header text-center">
-    <span class="ct-tagline">{{ section.settings.subheading | default: "WHY WE ARE #1" }}</span>
-    <h2 class="ct-title">{{ section.settings.heading | default: "CONVERTSTUDIO VS OTHERS" }}</h2>
-  </div>
+{%- liquid
+  assign s = section.settings
+  assign icon_size = s.icon_size | default: 24
+  assign yes_label = s.yes_label | default: 'Included'
+  assign no_label = s.no_label | default: 'Not included'
 
-  <div class="ct-wrapper">
+  assign show_examples = true
+  if s.show_example_rows == false
+    assign show_examples = false
+  endif
+
+  assign text_alignment = s.text_alignment | default: 'center'
+-%}
+
+{%- capture icon_check -%}
+  <svg class="ct-icon-check" viewBox="0 0 24 24" width="{{ icon_size }}" height="{{ icon_size }}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><polyline points="20 6 9 17 4 12"></polyline></svg><span class="visually-hidden">{{ yes_label | escape }}</span>
+{%- endcapture -%}
+{%- capture icon_cross -%}
+  <svg class="ct-icon-cross" viewBox="0 0 24 24" width="{{ icon_size }}" height="{{ icon_size }}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg><span class="visually-hidden">{{ no_label | escape }}</span>
+{%- endcapture -%}
+
+<div
+  class="comparison-table-section page-width color-custom-{{ section.id }}"
+  style="
+    {%- if s.padding_top != nil %} --ct-padding-top: {{ s.padding_top }}px;{% endif -%}
+    {%- if s.padding_bottom != nil %} --ct-padding-bottom: {{ s.padding_bottom }}px;{% endif -%}
+    {%- if s.padding_top_mobile != nil %} --ct-padding-top-mobile: {{ s.padding_top_mobile }}px;{% endif -%}
+    {%- if s.padding_bottom_mobile != nil %} --ct-padding-bottom-mobile: {{ s.padding_bottom_mobile }}px;{% endif -%}
+    {%- if s.padding_inline != nil %} --ct-padding-inline: {{ s.padding_inline }}px;{% endif -%}
+    {%- if s.padding_inline_mobile != nil %} --ct-padding-inline-mobile: {{ s.padding_inline_mobile }}px;{% endif -%}
+    {%- if s.row_padding != nil %} --ct-row-padding: {{ s.row_padding }}px;{% endif -%}
+    {%- if s.logo_height != nil %} --ct-logo-height: {{ s.logo_height }}px;{% endif -%}
+    {%- if s.max_width != nil %} --ct-max-width: {{ s.max_width }}px;{% endif -%}
+    {%- if s.corner_radius != nil %} --ct-radius: {{ s.corner_radius }}px;{% endif -%}
+    {%- if s.heading_size != nil %} --ct-heading-scale: {{ s.heading_size | divided_by: 100.0 }};{% endif -%}
+    {%- if s.heading_font == 'theme' %} --ct-heading-font: {{ settings.type_heading_font.family | escape }}, {{ settings.type_heading_font.fallback_families | escape }};{% endif -%}
+    {%- if s.cross_opacity != nil %} --ct-cross-opacity: {{ s.cross_opacity | divided_by: 100.0 }};{% endif -%}
+    {%- if s.background_color != blank and s.background_color.alpha != 0 %} --ct-section-bg: {{ s.background_color }};{% endif -%}
+    {%- if s.subheading_color != blank %} --ct-tagline-color: {{ s.subheading_color }};{% endif -%}
+    {%- if s.heading_color != blank %} --ct-heading-color: {{ s.heading_color }};{% endif -%}
+    {%- if s.table_background != blank %} --ct-table-bg: {{ s.table_background }};{% endif -%}
+    {%- if s.border_color != blank %} --ct-border: {{ s.border_color }};{% endif -%}
+    {%- if s.column_label_color != blank %} --ct-label-color: {{ s.column_label_color }};{% endif -%}
+    {%- if s.text_color != blank %} --ct-text-color: {{ s.text_color }};{% endif -%}
+    {%- if s.highlight_header_color != blank %} --ct-us-head-bg: {{ s.highlight_header_color }};{% endif -%}
+    {%- if s.highlight_cell_color != blank %} --ct-us-cell-bg: {{ s.highlight_cell_color }};{% endif -%}
+    {%- if s.badge_background != blank %} --ct-badge-bg: {{ s.badge_background }};{% endif -%}
+    {%- if s.badge_text_color != blank %} --ct-badge-color: {{ s.badge_text_color }};{% endif -%}
+    {%- if s.check_color != blank %} --ct-check: {{ s.check_color }};{% endif -%}
+    {%- if s.cross_color != blank %} --ct-cross: {{ s.cross_color }};{% endif -%}
+  "
+>
+  {%- if s.subheading != blank or s.heading != blank -%}
+    <div class="ct-header{% if text_alignment == 'center' %} text-center{% else %} ct-header--{{ text_alignment }}{% endif %}">
+      {%- if s.subheading != blank -%}
+        <span class="ct-tagline">{{ s.subheading | escape }}</span>
+      {%- endif -%}
+      {%- if s.heading != blank -%}
+        <{{ s.heading_tag | default: 'h2' }} class="ct-title">{{ s.heading | escape }}</{{ s.heading_tag | default: 'h2' }}>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+
+  <div class="ct-wrapper{% if s.show_shadow == false %} ct-wrapper--flat{% endif %}">
     <table class="ct-table">
       <thead>
         <tr>
-          <th class="ct-col-feature">{{ section.settings.feature_col_label | default: "KEY FEATURES" }}</th>
-          <th class="ct-col-brand is-us">
-            {%- if section.settings.badge_text != blank -%}
-              <span class="ct-brand-badge">{{ section.settings.badge_text }}</span>
+          <th class="ct-col-feature" scope="col">{{ s.feature_col_label | escape }}</th>
+          <th class="ct-col-brand is-us" scope="col">
+            {%- if s.badge_text != blank -%}
+              <span class="ct-brand-badge">{{ s.badge_text | escape }}</span>
             {%- endif -%}
-            <div class="ct-brand-name">{{ section.settings.brand_us_name | default: "CONVERTSTUDIO" }}</div>
+            {%- if s.brand_us_logo != blank -%}
+              {%- assign brand_us_alt = s.brand_us_name | default: s.brand_us_logo.alt -%}
+              {{
+                s.brand_us_logo
+                | image_url: width: 480
+                | image_tag: class: 'ct-brand-logo', loading: 'lazy', decoding: 'async', widths: '120, 240, 480', sizes: '160px', alt: brand_us_alt
+              }}
+            {%- else -%}
+              <div class="ct-brand-name">{{ s.brand_us_name | escape }}</div>
+            {%- endif -%}
           </th>
-          <th class="ct-col-brand is-them">
-            <div class="ct-brand-name">{{ section.settings.brand_them_name | default: "CHEAP KNOCKOFFS" }}</div>
+          <th class="ct-col-brand is-them" scope="col">
+            {%- if s.brand_them_logo != blank -%}
+              {%- assign brand_them_alt = s.brand_them_name | default: s.brand_them_logo.alt -%}
+              {{
+                s.brand_them_logo
+                | image_url: width: 480
+                | image_tag: class: 'ct-brand-logo', loading: 'lazy', decoding: 'async', widths: '120, 240, 480', sizes: '160px', alt: brand_them_alt
+              }}
+            {%- else -%}
+              <div class="ct-brand-name">{{ s.brand_them_name | escape }}</div>
+            {%- endif -%}
           </th>
         </tr>
       </thead>
@@ -29,49 +106,86 @@
         {%- if section.blocks.size > 0 -%}
           {%- for block in section.blocks -%}
             <tr {{ block.shopify_attributes }}>
-              <td class="ct-feature-name">{{ block.settings.title }}</td>
+              <td class="ct-feature-name">{{ block.settings.title | escape }}</td>
               <td class="ct-cell-us">
-                {%- if block.settings.us_has_feature -%}
-                  <svg class="ct-icon-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                {%- if block.settings.us_text != blank -%}
+                  <span class="ct-cell-text">{{ block.settings.us_text | escape }}</span>
+                {%- elsif block.settings.us_has_feature -%}
+                  {{ icon_check }}
                 {%- else -%}
-                  <svg class="ct-icon-cross" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  {{ icon_cross }}
                 {%- endif -%}
               </td>
               <td class="ct-cell-them">
-                {%- if block.settings.them_has_feature -%}
-                  <svg class="ct-icon-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                {%- if block.settings.them_text != blank -%}
+                  <span class="ct-cell-text">{{ block.settings.them_text | escape }}</span>
+                {%- elsif block.settings.them_has_feature -%}
+                  {{ icon_check }}
                 {%- else -%}
-                  <svg class="ct-icon-cross" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  {{ icon_cross }}
                 {%- endif -%}
               </td>
             </tr>
           {%- endfor -%}
-        {%- else -%}
-          <!-- Default Fallback Rows -->
+        {%- elsif show_examples -%}
+          <!-- Example rows shown until "Feature Row" blocks are added (toggle: "Show example rows") -->
           <tr>
-            <td class="ct-feature-name">Medical-Grade 360° Compression</td>
-            <td class="ct-cell-us"><svg class="ct-icon-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></td>
-            <td class="ct-cell-them"><svg class="ct-icon-cross" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></td>
+            <td class="ct-feature-name">First feature</td>
+            <td class="ct-cell-us">{{ icon_check }}</td>
+            <td class="ct-cell-them">{{ icon_cross }}</td>
           </tr>
           <tr>
-            <td class="ct-feature-name">Anti-Roll Silicone Grip Bands</td>
-            <td class="ct-cell-us"><svg class="ct-icon-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></td>
-            <td class="ct-cell-them"><svg class="ct-icon-cross" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></td>
+            <td class="ct-feature-name">Second feature</td>
+            <td class="ct-cell-us">{{ icon_check }}</td>
+            <td class="ct-cell-them">{{ icon_cross }}</td>
           </tr>
           <tr>
-            <td class="ct-feature-name">Invisible Under Any Dress or Jeans</td>
-            <td class="ct-cell-us"><svg class="ct-icon-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></td>
-            <td class="ct-cell-them"><svg class="ct-icon-cross" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></td>
+            <td class="ct-feature-name">Third feature</td>
+            <td class="ct-cell-us">{{ icon_check }}</td>
+            <td class="ct-cell-them">{{ icon_cross }}</td>
           </tr>
         {%- endif -%}
       </tbody>
     </table>
   </div>
+
+  {%- if s.button_label != blank -%}
+    <div class="ct-footer">
+      <a
+        class="{% if s.button_style == 'secondary' %}button-secondary{% else %}button{% endif %}"
+        {% if s.button_link != blank %}
+          href="{{ s.button_link }}"
+        {% else %}
+          role="link" aria-disabled="true"
+        {% endif %}
+        {% if s.button_new_tab and s.button_link != blank %}
+          target="_blank" rel="noopener"
+        {% endif %}
+      >
+        {{- s.button_label | escape -}}
+      </a>
+    </div>
+  {%- endif -%}
 </div>
 
 <style>
+  .ct-cell-text {
+    color: var(--ct-text-color, var(--color-foreground));
+    font-weight: 700;
+    font-size: 0.875rem;
+  }
+
   .comparison-table-section {
-    padding-block: 4rem;
+    padding-block: var(--ct-padding-top, 4rem) var(--ct-padding-bottom, 4rem);
+    padding-inline: var(--ct-padding-inline, 0px);
+    background: var(--ct-section-bg, transparent);
+  }
+
+  @media screen and (max-width: 749px) {
+    .comparison-table-section {
+      padding-block: var(--ct-padding-top-mobile, var(--ct-padding-top, 4rem)) var(--ct-padding-bottom-mobile, var(--ct-padding-bottom, 4rem));
+      padding-inline: var(--ct-padding-inline-mobile, 0px);
+    }
   }
 
   .ct-header {
@@ -80,31 +194,49 @@
     margin: 0 auto 2.5rem auto;
   }
 
+  /* Left/right aligned headers line up with the edges of the table. */
+  .ct-header--left,
+  .ct-header--right {
+    max-width: var(--ct-max-width, 850px);
+  }
+
+  .ct-header--left {
+    text-align: left;
+  }
+
+  .ct-header--right {
+    text-align: right;
+  }
+
   .ct-tagline {
     font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.15em;
-    color: #38bdf8;
+    color: var(--ct-tagline-color, var(--color-foreground));
     text-transform: uppercase;
     display: inline-block;
     margin-bottom: 0.5rem;
   }
 
   .ct-title {
-    font-family: 'Hunter', sans-serif !important;
-    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    font-family: var(--ct-heading-font, var(--cro-brand-font, var(--font-heading--family, sans-serif))) !important;
+    font-size: calc(clamp(1.8rem, 4vw, 2.5rem) * var(--ct-heading-scale, 1));
     font-weight: 700;
-    color: #0f172a;
+    color: var(--ct-heading-color, var(--color-foreground));
   }
 
   .ct-wrapper {
-    max-width: 850px;
+    max-width: var(--ct-max-width, 850px);
     margin: 0 auto;
     overflow-x: auto;
-    border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
+    border-radius: var(--ct-radius, 16px);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.08);
+    border: 1px solid var(--ct-border, color-mix(in srgb, var(--ct-text-color, var(--color-foreground)) 14%, transparent));
+    background: var(--ct-table-bg, var(--color-background));
+  }
+
+  .ct-wrapper--flat {
+    box-shadow: none;
   }
 
   .ct-table {
@@ -114,9 +246,9 @@
 
   .ct-table th,
   .ct-table td {
-    padding: 1.25rem 1rem;
+    padding: var(--ct-row-padding, 1.25rem) 1rem;
     text-align: center;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--ct-border, color-mix(in srgb, var(--ct-text-color, var(--color-foreground)) 14%, transparent));
   }
 
   .ct-col-feature {
@@ -124,7 +256,7 @@
     font-size: 0.8125rem;
     font-weight: 800;
     letter-spacing: 0.05em;
-    color: #64748b;
+    color: var(--ct-label-color, color-mix(in srgb, var(--ct-text-color, var(--color-foreground)) 72%, transparent));
     width: 45%;
     padding-left: 1.5rem !important;
   }
@@ -133,18 +265,23 @@
     text-align: left !important;
     font-weight: 700;
     font-size: 0.9375rem;
-    color: #0f172a;
+    color: var(--ct-text-color, var(--color-foreground));
     padding-left: 1.5rem !important;
   }
 
   .ct-col-brand.is-us {
     position: relative;
-    background: #f1f5f9;
+    background: var(--ct-us-head-bg, color-mix(in srgb, var(--ct-text-color, var(--color-foreground)) 8%, transparent));
     width: 30%;
   }
 
+  .ct-col-brand.is-us:has(.ct-brand-badge) {
+    padding-top: 2.1rem;
+    padding-bottom: 0.9rem;
+  }
+
   .ct-cell-us {
-    background: #f8fafc;
+    background: var(--ct-us-cell-bg, color-mix(in srgb, var(--ct-text-color, var(--color-foreground)) 4%, transparent));
   }
 
   .ct-col-brand.is-them {
@@ -153,11 +290,13 @@
 
   .ct-brand-badge {
     position: absolute;
-    top: -12px;
+    /* Kept inside the cell: the table wrapper scrolls sideways on phones, which clips anything above it. */
+    top: 0.45rem;
     left: 50%;
+    white-space: nowrap;
     transform: translateX(-50%);
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ct-badge-bg, var(--color-foreground));
+    color: var(--ct-badge-color, var(--color-background));
     font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.1em;
@@ -166,19 +305,40 @@
   }
 
   .ct-brand-name {
-    font-family: 'Hunter', sans-serif;
+    font-family: var(--ct-heading-font, var(--cro-brand-font, var(--font-heading--family, sans-serif)));
     font-size: 0.9375rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--ct-text-color, var(--color-foreground));
+  }
+
+  .ct-brand-logo {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: var(--ct-logo-height, 28px);
+    margin: 0 auto;
+    object-fit: contain;
+  }
+
+  .ct-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+  }
+
+  /* The theme renders icons as blocks, so text-align alone does not centre them. */
+  .ct-icon-check,
+  .ct-icon-cross {
+    margin-inline: auto;
   }
 
   .ct-icon-check {
-    color: #10b981;
+    color: var(--ct-check, #10b981);
   }
 
   .ct-icon-cross {
-    color: #ef4444;
-    opacity: 0.6;
+    color: var(--ct-cross, #ef4444);
+    opacity: var(--ct-cross-opacity, 0.6);
   }
 </style>
 
@@ -187,42 +347,415 @@
   "name": "Gaia: Us vs Them",
   "tag": "section",
   "class": "section-comparison-table",
+  "max_blocks": 20,
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
   "settings": [
+    {
+      "type": "header",
+      "content": "Heading text"
+    },
+    {
+      "type": "paragraph",
+      "content": "Leave any text field empty to hide it. Add one \"Feature Row\" block per line of the table. Only compare points you can prove."
+    },
     {
       "type": "text",
       "id": "subheading",
       "label": "Subheading",
-      "default": "WHY WE ARE #1"
+      "default": "Comparison"
     },
     {
       "type": "text",
       "id": "heading",
       "label": "Heading",
-      "default": "CONVERTSTUDIO VS OTHERS"
+      "default": "See how we compare"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h2",
+      "info": "Use H1 only when this heading is the main title of the page."
+    },
+    {
+      "type": "select",
+      "id": "text_alignment",
+      "label": "Text alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "select",
+      "id": "heading_font",
+      "label": "Heading and brand name font",
+      "options": [
+        {
+          "value": "display",
+          "label": "Brand font (theme heading font if off)"
+        },
+        {
+          "value": "theme",
+          "label": "Theme heading font (Theme settings > Typography)"
+        }
+      ],
+      "default": "display"
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading size",
+      "min": 50,
+      "max": 150,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "header",
+      "content": "Table columns"
     },
     {
       "type": "text",
       "id": "feature_col_label",
       "label": "Features Column Header",
-      "default": "KEY FEATURES"
+      "default": "Features"
     },
     {
       "type": "text",
       "id": "brand_us_name",
       "label": "Your Brand Name",
-      "default": "CONVERTSTUDIO"
+      "default": "Our store"
+    },
+    {
+      "type": "image_picker",
+      "id": "brand_us_logo",
+      "label": "Your brand logo",
+      "info": "Optional. Shown instead of your brand name."
     },
     {
       "type": "text",
       "id": "badge_text",
       "label": "Brand Badge Text",
-      "default": "RECOMMENDED"
+      "info": "Small pill above your brand name, for example Our pick. Leave empty to hide it."
     },
     {
       "type": "text",
       "id": "brand_them_name",
       "label": "Competitor Brand Name",
-      "default": "CHEAP KNOCKOFFS"
+      "default": "Others"
+    },
+    {
+      "type": "image_picker",
+      "id": "brand_them_logo",
+      "label": "Competitor logo",
+      "info": "Optional. Shown instead of the competitor name."
+    },
+    {
+      "type": "range",
+      "id": "logo_height",
+      "label": "Logo height",
+      "min": 16,
+      "max": 80,
+      "step": 2,
+      "unit": "px",
+      "default": 28
+    },
+    {
+      "type": "header",
+      "content": "Rows and icons"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_example_rows",
+      "label": "Show example rows until rows are added",
+      "info": "The three example rows disappear as soon as you add your first Feature Row block.",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "icon_size",
+      "label": "Icon size",
+      "min": 12,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "text",
+      "id": "yes_label",
+      "label": "Checkmark text for screen readers",
+      "default": "Included"
+    },
+    {
+      "type": "text",
+      "id": "no_label",
+      "label": "Cross text for screen readers",
+      "default": "Not included"
+    },
+    {
+      "type": "header",
+      "content": "Button"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "info": "Optional button below the table. Leave empty to hide it."
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Button link"
+    },
+    {
+      "type": "select",
+      "id": "button_style",
+      "label": "Button style",
+      "info": "Button colors and shape follow Theme settings > Buttons.",
+      "options": [
+        {
+          "value": "primary",
+          "label": "Primary"
+        },
+        {
+          "value": "secondary",
+          "label": "Secondary"
+        }
+      ],
+      "default": "primary"
+    },
+    {
+      "type": "checkbox",
+      "id": "button_new_tab",
+      "label": "Open button link in a new tab",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "range",
+      "id": "max_width",
+      "label": "Table max width",
+      "min": 500,
+      "max": 1300,
+      "step": 10,
+      "unit": "px",
+      "default": 850
+    },
+    {
+      "type": "range",
+      "id": "corner_radius",
+      "label": "Corner radius",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "row_padding",
+      "label": "Row height (space above and below each row)",
+      "min": 8,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 20
+    },
+    {
+      "type": "checkbox",
+      "id": "show_shadow",
+      "label": "Show shadow around the table",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top spacing",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom spacing",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top spacing (mobile)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom spacing (mobile)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_inline",
+      "label": "Side spacing (desktop)",
+      "info": "Space between the section content and the left and right screen edges.",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_inline_mobile",
+      "label": "Side spacing (mobile)",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "header",
+      "content": "Colors"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Section background",
+      "info": "Leave empty for a transparent background."
+    },
+    {
+      "type": "color",
+      "id": "subheading_color",
+      "label": "Subheading",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "table_background",
+      "label": "Table background",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "color",
+      "id": "border_color",
+      "label": "Table lines",
+      "info": "Leave empty for a light shade of the text color."
+    },
+    {
+      "type": "color",
+      "id": "column_label_color",
+      "label": "Features column header text",
+      "info": "Leave empty for a softer shade of the text color."
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Feature and brand name text",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "highlight_header_color",
+      "label": "Your brand column header background",
+      "info": "Leave empty for a light tint of the text color."
+    },
+    {
+      "type": "color",
+      "id": "highlight_cell_color",
+      "label": "Your brand column cell background",
+      "info": "Leave empty for a light tint of the text color."
+    },
+    {
+      "type": "color",
+      "id": "badge_background",
+      "label": "Badge background",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "color",
+      "id": "badge_text_color",
+      "label": "Badge text",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "color",
+      "id": "check_color",
+      "label": "Checkmark",
+      "default": "#10b981"
+    },
+    {
+      "type": "color",
+      "id": "cross_color",
+      "label": "Cross",
+      "default": "#ef4444"
+    },
+    {
+      "type": "range",
+      "id": "cross_opacity",
+      "label": "Cross opacity",
+      "min": 10,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 60
     }
   ],
   "blocks": [
@@ -234,7 +767,7 @@
           "type": "text",
           "id": "title",
           "label": "Feature Name",
-          "default": "Medical-Grade 360° Compression"
+          "default": "Add a feature here"
         },
         {
           "type": "checkbox",
@@ -243,10 +776,22 @@
           "default": true
         },
         {
+          "type": "text",
+          "id": "us_text",
+          "label": "Your Brand Value (Text)",
+          "info": "Optional, for example 30 days. Shown instead of the checkmark or cross."
+        },
+        {
           "type": "checkbox",
           "id": "them_has_feature",
           "label": "Competitor Has Feature (Checkmark)",
           "default": false
+        },
+        {
+          "type": "text",
+          "id": "them_text",
+          "label": "Competitor Value (Text)",
+          "info": "Optional, for example 7 days. Shown instead of the checkmark or cross."
         }
       ]
     }
@@ -254,11 +799,15 @@
   "presets": [
     {
       "name": "Gaia: Us vs Them",
+      "settings": {
+        "padding_inline": 40,
+        "padding_inline_mobile": 16
+      },
       "blocks": [
         {
           "type": "feature_row",
           "settings": {
-            "title": "Medical-Grade 360° Compression",
+            "title": "First feature",
             "us_has_feature": true,
             "them_has_feature": false
           }
@@ -266,7 +815,7 @@
         {
           "type": "feature_row",
           "settings": {
-            "title": "Anti-Roll Silicone Grip Bands",
+            "title": "Second feature",
             "us_has_feature": true,
             "them_has_feature": false
           }
@@ -274,23 +823,7 @@
         {
           "type": "feature_row",
           "settings": {
-            "title": "Invisible Under Any Dress or Jeans",
-            "us_has_feature": true,
-            "them_has_feature": false
-          }
-        },
-        {
-          "type": "feature_row",
-          "settings": {
-            "title": "Breathable All-Day Moisture Wicking Fabric",
-            "us_has_feature": true,
-            "them_has_feature": false
-          }
-        },
-        {
-          "type": "feature_row",
-          "settings": {
-            "title": "30-Day Money Back & Free Exchange Guarantee",
+            "title": "Third feature",
             "us_has_feature": true,
             "them_has_feature": false
           }

@@ -48,7 +48,25 @@
       </div>
 
       <div class="cart-page__items">
+        {%- comment -%}
+          CRO modules on the cart page (the same ones the cart drawer shows). Each is opt-in:
+          Theme settings > CRO: Cart > "Also show on the cart page" under each module.
+        {%- endcomment -%}
+        {%- unless cart.empty? -%}
+          {%- if settings.cro_free_shipping_show_cart_page -%}
+            {% render 'free-shipping-bar' %}
+          {%- endif -%}
+          {%- if settings.cro_cart_timer_show_cart_page -%}
+            {% render 'cart-timer' %}
+          {%- endif -%}
+        {%- endunless -%}
         {%- content_for 'block', id: 'cart-page-items', type: '_cart-products' %}
+        {%- unless cart.empty? -%}
+          {%- if settings.cro_cart_upsells_show_cart_page -%}
+            {% render 'cart-upsells', context: 'page' %}
+          {%- endif -%}
+          {% render 'trust-badges', context: 'cart' %}
+        {%- endunless -%}
       </div>
 
       {%- unless cart.empty? -%}

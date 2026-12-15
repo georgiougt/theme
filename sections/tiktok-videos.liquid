@@ -1,98 +1,311 @@
 {% comment %}
-  TikTok UGC Video Carousel (Shrine Pro Feature)
-  ConvertStudio Theme
+  Gaia: Video Cards - creator video / photo cards
+
+  Everything customer-facing is driven by section / block settings.
+  Values reach CSS through custom properties in the wrapper style attribute.
 {% endcomment %}
 
-<div class="tiktok-videos-section page-width color-custom-{{ section.id }}">
-  <div class="tv-header text-center">
-    <span class="tv-tagline">{{ section.settings.subheading | default: "VIRAL ON TIKTOK" }}</span>
-    <h2 class="tv-title">{{ section.settings.heading | default: "50,000+ WOMEN CAN'T BE WRONG" }}</h2>
-  </div>
+{%- liquid
+  assign ss = section.settings
+  assign overlay_alpha = ss.overlay_opacity | divided_by: 100.0
+  assign overlay_bg = ss.overlay_color | default: '#000000' | color_modify: 'alpha', overlay_alpha
+  assign desktop_vw = 100 | divided_by: ss.columns_desktop
+  assign tablet_vw = 100 | divided_by: ss.columns_tablet
+  assign mobile_vw = 100 | divided_by: ss.columns_mobile
+  assign img_sizes = '(min-width: 990px) ' | append: desktop_vw | append: 'vw, (min-width: 481px) ' | append: tablet_vw | append: 'vw, ' | append: mobile_vw | append: 'vw'
+  assign show_demo = false
+  if section.blocks.size == 0 and ss.show_demo_content
+    assign show_demo = true
+  endif
+  assign tv_has_video = false
 
-  <div class="tv-grid">
-    {%- if section.blocks.size > 0 -%}
-      {%- for block in section.blocks -%}
-        {%- assign card_img = block.settings.image | image_url: width: 600 | default: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600' -%}
-        <div class="tv-card" {{ block.shopify_attributes }}>
-          <img src="{{ card_img }}" alt="TikTok UGC" class="tv-img" loading="lazy">
-          <div class="tv-overlay">
-            <span class="tv-handle">{{ block.settings.handle }}</span>
-            <p class="tv-quote">"{{ block.settings.quote }}"</p>
+  assign heading_font_choice = ss.heading_font | default: 'brand'
+  case heading_font_choice
+    when 'heading'
+      assign tv_font = 'var(--font-heading--family)'
+    when 'body'
+      assign tv_font = 'var(--font-body--family)'
+    else
+      assign tv_font = "var(--cro-brand-font, var(--font-heading--family, sans-serif))"
+  endcase
+
+  # Heading block follows the heading alignment (left / center / right)
+  assign header_ml = 'auto'
+  assign header_mr = 'auto'
+  if ss.text_alignment == 'left'
+    assign header_ml = '0'
+  elsif ss.text_alignment == 'right'
+    assign header_mr = '0'
+  endif
+
+  assign tagline_transform = 'uppercase'
+  if ss.subheading_uppercase == false
+    assign tagline_transform = 'none'
+  endif
+
+  assign card_shadow = '0 10px 30px rgba(0, 0, 0, 0.12)'
+  if ss.show_card_shadow == false
+    assign card_shadow = 'none'
+  endif
+
+  # Subheading color: blank = a softer shade of the heading color
+  assign title_color = ss.heading_color | default: 'var(--color-foreground)'
+  assign tagline_color = 'color-mix(in srgb, ' | append: title_color | append: ' 75%, transparent)'
+  if ss.subheading_color != blank
+    assign tagline_color = ss.subheading_color
+  endif
+
+  assign section_width = ss.section_width | default: 'full'
+  assign card_height_mobile = ss.card_height_mobile | default: 'inherit'
+  assign mobile_layout = ss.mobile_layout | default: 'grid'
+-%}
+
+{%- capture tv_vars -%}
+  --tv-pad-top: {{ ss.padding_top | divided_by: 16.0 }}rem;
+  --tv-pad-bottom: {{ ss.padding_bottom | divided_by: 16.0 }}rem;
+  --tv-align: {{ ss.text_alignment }};
+  --tv-tagline-color: {{ tagline_color }};
+  --tv-title-color: {{ title_color }};
+  --tv-title-size: {{ ss.heading_size | divided_by: 16.0 }}rem;
+  --tv-cols: {{ ss.columns_desktop }};
+  --tv-cols-tablet: {{ ss.columns_tablet }};
+  --tv-cols-mobile: {{ ss.columns_mobile }};
+  --tv-gap: {{ ss.card_gap | divided_by: 16.0 }}rem;
+  --tv-card-height: {{ ss.card_height }}px;
+  --tv-card-radius: {{ ss.card_radius }}px;
+  --tv-overlay: {{ overlay_bg }};
+  --tv-handle-color: {{ ss.handle_color | default: '#ffffff' }};
+  --tv-quote-color: {{ ss.quote_color | default: '#ffffff' }};
+  --tv-font: {{ tv_font }};
+  --tv-header-width: {{ ss.heading_max_width | default: 600 }}px;
+  --tv-header-ml: {{ header_ml }};
+  --tv-header-mr: {{ header_mr }};
+  --tv-tagline-size: {{ ss.subheading_size | default: 13 | divided_by: 16.0 }}rem;
+  --tv-tagline-transform: {{ tagline_transform }};
+  --tv-text-scale: {{ ss.card_text_size | default: 100 | divided_by: 100.0 }};
+  --tv-card-shadow: {{ card_shadow }};
+  --tv-pad-scale: {{ ss.padding_mobile_scale | default: 100 | divided_by: 100.0 }};
+  --tv-swipe-width: {{ ss.mobile_card_width | default: 75 }}%;
+  {%- if card_height_mobile != 'inherit' %} --tv-card-height-mobile: {{ card_height_mobile }}px;{% endif %}
+  {%- if ss.background_color != blank and ss.background_color.alpha != 0 %} --tv-bg: {{ ss.background_color }};{% endif %}
+{%- endcapture -%}
+
+<div
+  class="tiktok-videos-section tiktok-videos-section--width-{{ section_width }}{% unless ss.hover_zoom %} tiktok-videos-section--no-zoom{% endunless %}{% if mobile_layout == 'carousel' %} tiktok-videos-section--swipe{% endif %}"
+  style="{{ tv_vars | strip_newlines | escape }}"
+>
+ <div class="tv-inner">
+  {%- if ss.subheading != blank or ss.heading != blank -%}
+    <div class="tv-header">
+      {%- if ss.subheading != blank -%}
+        <span class="tv-tagline">{{ ss.subheading | escape }}</span>
+      {%- endif -%}
+      {%- if ss.heading != blank -%}
+        <{{ ss.heading_tag | default: 'h2' }} class="tv-title">{{ ss.heading | escape }}</{{ ss.heading_tag | default: 'h2' }}>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+
+  {%- if section.blocks.size > 0 or show_demo -%}
+    <div class="tv-grid">
+      {%- if section.blocks.size > 0 -%}
+        {%- for block in section.blocks -%}
+          {%- liquid
+            assign bs = block.settings
+            assign card_alt = bs.image_alt | default: bs.image.alt | default: bs.handle
+            assign placeholder_name = forloop.index0 | modulo: 2 | plus: 1 | prepend: 'lifestyle-'
+            assign card_tag = 'div'
+            if bs.link != blank
+              assign card_tag = 'a'
+            endif
+            assign tv_controls = false
+            if bs.video != blank
+              assign tv_has_video = true
+              if bs.video_controls
+                # Native controls need the clicks, so the card itself is not a link while they are shown
+                assign tv_controls = true
+                assign card_tag = 'div'
+              endif
+            endif
+          -%}
+          <{{ card_tag }}
+            class="tv-card{% if tv_controls %} tv-card--controls{% endif %}"
+            {%- if card_tag == 'a' %}
+              href="{{ bs.link | escape }}"
+              {%- if bs.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}
+            {%- endif %}
+            {{ block.shopify_attributes }}
+          >
+            {%- if bs.video != blank -%}
+              {%- comment -%} Muted, looping video. Nothing is downloaded until the card scrolls into view (see script below). {%- endcomment -%}
+              {{
+                bs.video
+                | video_tag:
+                  class: 'tv-img tv-video',
+                  autoplay: false,
+                  loop: true,
+                  muted: true,
+                  controls: tv_controls,
+                  playsinline: true,
+                  preload: 'none',
+                  image_size: '900x'
+              }}
+            {%- elsif bs.image != blank -%}
+              {{
+                bs.image
+                | image_url: width: 900
+                | image_tag: class: 'tv-img', loading: 'lazy', alt: card_alt, widths: '300, 450, 600, 900', sizes: img_sizes
+              }}
+            {%- elsif ss.show_demo_content -%}
+              {{ placeholder_name | placeholder_svg_tag: 'tv-img tv-img--placeholder' }}
+            {%- else -%}
+              <div class="tv-img tv-img--placeholder"></div>
+            {%- endif -%}
+            {%- if bs.handle != blank or bs.quote != blank -%}
+              <div class="tv-overlay">
+                {%- if bs.handle != blank -%}
+                  <span class="tv-handle">{{ bs.handle | escape }}</span>
+                {%- endif -%}
+                {%- if bs.quote != blank -%}
+                  <p class="tv-quote">{% if ss.show_quote_marks %}"{% endif %}{{ bs.quote | escape }}{% if ss.show_quote_marks %}"{% endif %}</p>
+                {%- endif -%}
+              </div>
+            {%- endif -%}
+          </{{ card_tag }}>
+        {%- endfor -%}
+      {%- else -%}
+        {%- comment -%} Placeholder cards: shown only while the section has no Video card blocks (can be switched off in the section settings). {%- endcomment -%}
+        {%- for i in (1..2) -%}
+          {%- assign placeholder_name = 'lifestyle-' | append: i -%}
+          <div class="tv-card">
+            {{ placeholder_name | placeholder_svg_tag: 'tv-img tv-img--placeholder' }}
+            <div class="tv-overlay">
+              <span class="tv-handle">Creator name</span>
+              <p class="tv-quote">{% if ss.show_quote_marks %}"{% endif %}Add a short quote or caption here{% if ss.show_quote_marks %}"{% endif %}</p>
+            </div>
           </div>
-        </div>
-      {%- endfor -%}
-    {%- else -%}
-      <!-- Default Fallback Cards -->
-      <div class="tv-card">
-        <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600" alt="TikTok UGC" class="tv-img">
-        <div class="tv-overlay">
-          <span class="tv-handle">@sophia_fits</span>
-          <p class="tv-quote">"Literally snatched my waist in seconds! 😱 Best shapewear ever."</p>
-        </div>
-      </div>
-      <div class="tv-card">
-        <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=600" alt="TikTok UGC" class="tv-img">
-        <div class="tv-overlay">
-          <span class="tv-handle">@emma_glam</span>
-          <p class="tv-quote">"Fits under my tightest dress with ZERO lines visible! 🔥"</p>
-        </div>
-      </div>
-    {%- endif -%}
-  </div>
+        {%- endfor -%}
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+ </div>
 </div>
 
 <style>
   .tiktok-videos-section {
-    padding-block: 4rem;
+    padding-block: var(--tv-pad-top, 4rem) var(--tv-pad-bottom, 4rem);
+    background: var(--tv-bg, transparent);
+    --tv-margin: 16px;
+  }
+
+  .tv-inner {
+    width: 100%;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+
+  .tiktok-videos-section--width-page .tv-inner,
+  .tiktok-videos-section--width-narrow .tv-inner {
+    max-width: calc(var(--normal-page-width, 120rem) + var(--tv-margin) * 2);
+    padding-inline: var(--tv-margin);
+  }
+
+  .tiktok-videos-section--width-narrow .tv-inner {
+    max-width: calc(var(--narrow-page-width, 90rem) + var(--tv-margin) * 2);
+  }
+
+  @media screen and (min-width: 750px) {
+    .tiktok-videos-section {
+      --tv-margin: 40px;
+    }
   }
 
   .tv-header {
-    text-align: center;
-    max-width: 600px;
-    margin: 0 auto 2.5rem auto;
+    text-align: var(--tv-align, center);
+    max-width: var(--tv-header-width, 600px);
+    margin: 0 var(--tv-header-mr, auto) 2.5rem var(--tv-header-ml, auto);
   }
 
   .tv-tagline {
-    font-size: 0.8125rem;
+    font-size: var(--tv-tagline-size, 0.8125rem);
     font-weight: 700;
     letter-spacing: 0.15em;
-    color: #38bdf8;
-    text-transform: uppercase;
+    color: var(--tv-tagline-color, color-mix(in srgb, var(--color-foreground) 75%, transparent));
+    text-transform: var(--tv-tagline-transform, uppercase);
     display: inline-block;
     margin-bottom: 0.5rem;
   }
 
   .tv-title {
-    font-family: 'Hunter', sans-serif !important;
-    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    font-family: var(--tv-font, var(--cro-brand-font, var(--font-heading--family, sans-serif))) !important;
+    font-size: clamp(calc(var(--tv-title-size, 2.5rem) * 0.72), 4vw, var(--tv-title-size, 2.5rem));
     font-weight: 700;
-    color: #0f172a;
+    color: var(--tv-title-color, var(--color-foreground));
   }
 
   .tv-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.25rem;
+    /* Flex instead of grid, so a row with fewer cards than columns is centred. */
+    --tv-cols-now: var(--tv-cols, 4);
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--tv-gap, 1.25rem);
   }
 
   @media screen and (max-width: 989px) {
     .tv-grid {
-      grid-template-columns: repeat(2, 1fr);
+      --tv-cols-now: var(--tv-cols-tablet, 2);
     }
   }
 
   @media screen and (max-width: 480px) {
     .tv-grid {
-      grid-template-columns: 1fr;
+      --tv-cols-now: var(--tv-cols-mobile, 1);
     }
   }
 
   .tv-card {
+    /* Rounded down by a fraction of a pixel, so rounding never pushes the last card to a new row. */
+    flex: 0 0 calc((100% - (var(--tv-cols-now) - 1) * var(--tv-gap, 1.25rem)) / var(--tv-cols-now) - 0.02px);
+    min-width: 0;
     position: relative;
-    height: 420px;
-    border-radius: 16px;
+    height: var(--tv-card-height, 420px);
+    border-radius: var(--tv-card-radius, 16px);
     overflow: hidden;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    box-shadow: var(--tv-card-shadow, 0 10px 30px rgba(0, 0, 0, 0.12));
+  }
+
+  @media screen and (max-width: 749px) {
+    .tiktok-videos-section {
+      padding-block: calc(var(--tv-pad-top, 4rem) * var(--tv-pad-scale, 1)) calc(var(--tv-pad-bottom, 4rem) * var(--tv-pad-scale, 1));
+    }
+
+    .tv-card {
+      height: var(--tv-card-height-mobile, var(--tv-card-height, 420px));
+    }
+
+    /* Mobile layout "Swipe carousel": one scrollable row instead of a grid */
+    .tiktok-videos-section--swipe .tv-grid {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      /* A scrolling row clips its overflow: this room keeps the card shadow from being cut off */
+      padding-block: 0.5rem 2.5rem;
+      margin-block: -0.5rem -2.5rem;
+    }
+
+    .tiktok-videos-section--swipe .tv-grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tiktok-videos-section--swipe .tv-card {
+      flex: 0 0 var(--tv-swipe-width, 75%);
+      scroll-snap-align: start;
+    }
   }
 
   .tv-img {
@@ -107,106 +320,604 @@
     transform: scale(1.05);
   }
 
+  a.tv-card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .tv-img--placeholder {
+    background: color-mix(in srgb, var(--color-foreground) 8%, var(--color-background));
+    fill: color-mix(in srgb, var(--color-foreground) 45%, var(--color-background));
+  }
+
+  .tiktok-videos-section--no-zoom .tv-card:hover .tv-img {
+    transform: none;
+  }
+
   .tv-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(to top, rgba(15, 23, 42, 0.9) 0%, transparent 60%);
+    background: linear-gradient(to top, var(--tv-overlay, rgba(0, 0, 0, 0.9)) 0%, transparent 60%);
     padding: 1.25rem;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    color: #ffffff;
+    color: var(--tv-quote-color, #ffffff);
+  }
+
+  /* "Show video controls" on the card: clicks go to the player and the text sits above the control bar */
+  .tv-card--controls .tv-overlay {
+    pointer-events: none;
+    padding-bottom: 4rem;
   }
 
   .tv-handle {
     font-weight: 800;
-    font-size: 0.85rem;
-    color: #38bdf8;
+    font-size: calc(0.85rem * var(--tv-text-scale, 1));
+    color: var(--tv-handle-color, #ffffff);
     margin-bottom: 0.35rem;
   }
 
   .tv-quote {
-    font-size: 0.85rem;
+    font-size: calc(0.85rem * var(--tv-text-scale, 1));
     line-height: 1.4;
     margin: 0;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tv-img {
+      transition: none;
+    }
+
+    .tv-card:hover .tv-img {
+      transform: none;
+    }
+  }
 </style>
+
+{%- if tv_has_video -%}
+  <script>
+    (function () {
+      /* Card videos: play (muted) only while on screen, pause when scrolled away.
+         Visitors who prefer reduced motion get the poster with native controls instead. */
+      function initTikTokVideos(root) {
+        var videos = (root || document).querySelectorAll('video.tv-video:not([data-tv-ready])');
+        if (!videos.length) return;
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var observer = reduce || !('IntersectionObserver' in window)
+          ? null
+          : new IntersectionObserver(function (entries) {
+              entries.forEach(function (entry) {
+                var video = entry.target;
+                if (entry.isIntersecting) {
+                  var attempt = video.play();
+                  if (attempt && attempt.catch) attempt.catch(function () {});
+                } else {
+                  video.pause();
+                }
+              });
+            }, { threshold: 0.5 });
+        videos.forEach(function (video) {
+          video.setAttribute('data-tv-ready', '');
+          if (observer) observer.observe(video);
+          else video.controls = true;
+        });
+      }
+
+      initTikTokVideos(document);
+      if (!window.__gaiaTikTokVideosBound) {
+        window.__gaiaTikTokVideosBound = true;
+        document.addEventListener('shopify:section:load', function (event) {
+          initTikTokVideos(event.target);
+        });
+      }
+    })();
+  </script>
+{%- endif -%}
+
+{%- if request.design_mode and mobile_layout == 'carousel' -%}
+  <script>
+    (function () {
+      /* Theme editor only: bring the selected Video Card into view inside the mobile swipe carousel. */
+      if (window.__gaiaTikTokSelectBound) return;
+      window.__gaiaTikTokSelectBound = true;
+      document.addEventListener('shopify:block:select', function (event) {
+        var card = event.target;
+        if (!card.classList || !card.classList.contains('tv-card')) return;
+        var row = card.parentNode;
+        if (row && row.scrollWidth > row.clientWidth) row.scrollTo({ left: card.offsetLeft - row.offsetLeft, behavior: 'smooth' });
+      });
+    })();
+  </script>
+{%- endif -%}
 
 {% schema %}
 {
-  "name": "Gaia: TikTok UGC",
+  "name": "Gaia: Video Cards",
   "tag": "section",
   "class": "section-tiktok-videos",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 16,
   "settings": [
+    {
+      "type": "paragraph",
+      "content": "Add one Video card block per video or photo. Each card has its own image or video, name and quote. Only use quotes and content you have permission to publish."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_demo_content",
+      "label": "Show placeholders when empty",
+      "info": "On: placeholder cards appear while the section has no Video card blocks, and cards without their own image show a placeholder illustration. Turn off before launch to show only your own content.",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Heading"
+    },
     {
       "type": "text",
       "id": "subheading",
       "label": "Subheading",
-      "default": "VIRAL ON TIKTOK"
+      "info": "Leave empty to hide.",
+      "default": "Videos"
     },
     {
       "type": "text",
       "id": "heading",
       "label": "Heading",
-      "default": "50,000+ WOMEN CAN'T BE WRONG"
+      "info": "Leave empty to hide.",
+      "default": "See it in use"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading tag (SEO)",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h2",
+      "info": "Use H1 only when this heading is the main title of the page."
+    },
+    {
+      "type": "select",
+      "id": "heading_font",
+      "label": "Heading Font",
+      "options": [
+        {
+          "value": "brand",
+          "label": "Brand font"
+        },
+        {
+          "value": "heading",
+          "label": "Theme heading font"
+        },
+        {
+          "value": "body",
+          "label": "Theme body font"
+        }
+      ],
+      "default": "brand",
+      "info": "Brand font is set under Theme settings. While it is off, the theme heading font is used."
+    },
+    {
+      "type": "select",
+      "id": "text_alignment",
+      "label": "Heading Alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Heading Size (Desktop)",
+      "info": "Scales down automatically on small screens.",
+      "min": 24,
+      "max": 64,
+      "step": 2,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "heading_max_width",
+      "label": "Heading Max Width",
+      "info": "Widest the heading block can get before the text wraps.",
+      "min": 400,
+      "max": 1400,
+      "step": 20,
+      "unit": "px",
+      "default": 600
+    },
+    {
+      "type": "range",
+      "id": "subheading_size",
+      "label": "Subheading Size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 13
+    },
+    {
+      "type": "checkbox",
+      "id": "subheading_uppercase",
+      "label": "Show Subheading In Uppercase",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "subheading_color",
+      "label": "Subheading Color",
+      "info": "Leave empty for a softer shade of the heading color."
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading Color",
+      "default": "{{ settings.color_palette.foreground }}"
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "Section Width",
+      "options": [
+        {
+          "value": "full",
+          "label": "Full width (edge to edge)"
+        },
+        {
+          "value": "page",
+          "label": "Page width"
+        },
+        {
+          "value": "narrow",
+          "label": "Narrow page width"
+        }
+      ],
+      "default": "full",
+      "info": "Page width adds the theme's side margins and keeps the cards in line with the rest of the page."
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Section Background",
+      "info": "Leave empty (transparent) to show the page background."
+    },
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Cards Per Row (Desktop)",
+      "min": 2,
+      "max": 6,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "range",
+      "id": "columns_tablet",
+      "label": "Cards Per Row (Tablet)",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "default": 2
+    },
+    {
+      "type": "select",
+      "id": "columns_mobile",
+      "label": "Cards Per Row (Mobile)",
+      "info": "Used by the Grid layout on phones.",
+      "options": [
+        {
+          "value": "1",
+          "label": "1"
+        },
+        {
+          "value": "2",
+          "label": "2"
+        }
+      ],
+      "default": "1"
+    },
+    {
+      "type": "range",
+      "id": "card_gap",
+      "label": "Space Between Cards",
+      "min": 0,
+      "max": 40,
+      "step": 4,
+      "unit": "px",
+      "default": 20
+    },
+    {
+      "type": "range",
+      "id": "card_height",
+      "label": "Card Height",
+      "min": 240,
+      "max": 640,
+      "step": 20,
+      "unit": "px",
+      "default": 420
+    },
+    {
+      "type": "range",
+      "id": "card_radius",
+      "label": "Card Corner Radius",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "checkbox",
+      "id": "show_card_shadow",
+      "label": "Show Card Shadow",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "hover_zoom",
+      "label": "Zoom Image On Hover",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Mobile Layout"
+    },
+    {
+      "type": "select",
+      "id": "mobile_layout",
+      "label": "Layout On Mobile",
+      "options": [
+        {
+          "value": "grid",
+          "label": "Grid"
+        },
+        {
+          "value": "carousel",
+          "label": "Swipe carousel"
+        }
+      ],
+      "default": "grid",
+      "info": "Swipe carousel shows the cards in one row that visitors swipe sideways."
+    },
+    {
+      "type": "range",
+      "id": "mobile_card_width",
+      "label": "Card Width In Carousel",
+      "info": "Below 100% the next card peeks in, which invites swiping.",
+      "min": 40,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 75,
+      "visible_if": "{{ section.settings.mobile_layout == 'carousel' }}"
+    },
+    {
+      "type": "select",
+      "id": "card_height_mobile",
+      "label": "Card Height On Mobile",
+      "options": [
+        {
+          "value": "inherit",
+          "label": "Same as desktop"
+        },
+        {
+          "value": "240",
+          "label": "Short (240px)"
+        },
+        {
+          "value": "320",
+          "label": "Compact (320px)"
+        },
+        {
+          "value": "420",
+          "label": "Medium (420px)"
+        },
+        {
+          "value": "520",
+          "label": "Tall (520px)"
+        },
+        {
+          "value": "640",
+          "label": "Extra tall (640px)"
+        }
+      ],
+      "default": "inherit"
+    },
+    {
+      "type": "header",
+      "content": "Card Text"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_quote_marks",
+      "label": "Wrap Quotes In Quotation Marks",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "card_text_size",
+      "label": "Card Text Size",
+      "info": "100% is the original size.",
+      "min": 80,
+      "max": 160,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "color",
+      "id": "handle_color",
+      "label": "Creator name color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "quote_color",
+      "label": "Quote Color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "overlay_color",
+      "label": "Text Background Shade",
+      "info": "Gradient behind the text that keeps it readable over the image.",
+      "default": "#000000"
+    },
+    {
+      "type": "range",
+      "id": "overlay_opacity",
+      "label": "Text Background Shade Opacity",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 90
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top Padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom Padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_mobile_scale",
+      "label": "Padding On Mobile",
+      "info": "Share of the top and bottom padding used on phones. 100% = same as desktop.",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
     }
   ],
   "blocks": [
     {
       "type": "video_card",
-      "name": "TikTok Video Card",
+      "name": "Video card",
       "settings": [
         {
           "type": "image_picker",
           "id": "image",
-          "label": "Video Card Image"
+          "label": "Video Card Image",
+          "info": "Portrait image, about 900 x 1350 px. Not shown when a video is set below."
+        },
+        {
+          "type": "video",
+          "id": "video",
+          "label": "Video",
+          "info": "Optional. Plays muted in a loop while the card is on screen. Upload a short portrait video (MP4) under Content > Files."
+        },
+        {
+          "type": "checkbox",
+          "id": "video_controls",
+          "label": "Show video controls",
+          "info": "Adds the player controls so visitors can turn on sound, pause or open the video full screen. The card link is not used while controls are shown.",
+          "default": false
+        },
+        {
+          "type": "text",
+          "id": "image_alt",
+          "label": "Image Description (Alt Text)",
+          "info": "For screen readers and SEO. Leave empty to use the image's own alt text or the creator name."
         },
         {
           "type": "text",
           "id": "handle",
-          "label": "TikTok / Creator Handle",
-          "default": "@sophia_fits"
+          "label": "Creator name or handle",
+          "default": "Creator name"
         },
         {
           "type": "textarea",
           "id": "quote",
-          "label": "Customer Review Quote",
-          "default": "Literally snatched my waist in seconds! 😱 Best shapewear ever."
+          "label": "Quote or caption",
+          "default": "Add a short quote or caption here"
+        },
+        {
+          "type": "header",
+          "content": "Link"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Card Link",
+          "info": "Optional. Makes the whole card clickable, for example to the product or the creator's post."
+        },
+        {
+          "type": "checkbox",
+          "id": "open_in_new_tab",
+          "label": "Open Link in New Tab",
+          "default": false
         }
       ]
     }
   ],
   "presets": [
     {
-      "name": "Gaia: TikTok UGC",
+      "name": "Gaia: Video Cards",
       "blocks": [
         {
-          "type": "video_card",
-          "settings": {
-            "handle": "@sophia_fits",
-            "quote": "Literally snatched my waist in seconds! 😱 Best shapewear ever."
-          }
+          "type": "video_card"
         },
         {
-          "type": "video_card",
-          "settings": {
-            "handle": "@emma_glam",
-            "quote": "Fits under my tightest dress with ZERO lines visible! 🔥"
-          }
+          "type": "video_card"
         },
         {
-          "type": "video_card",
-          "settings": {
-            "handle": "@chloe_style",
-            "quote": "Doesn't roll down at all! I wore it for 12 hrs comfortably."
-          }
+          "type": "video_card"
         },
         {
-          "type": "video_card",
-          "settings": {
-            "handle": "@mia_beauty",
-            "quote": "Bought 3 pairs. Never going back to plain underwear!"
-          }
+          "type": "video_card"
         }
       ]
     }

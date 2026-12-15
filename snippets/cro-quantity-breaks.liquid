@@ -1,67 +1,226 @@
 {% comment %}
-  Quantity Breaks / Tiered Volume Discounts Block (Shrine Pro Feature)
-  ConvertStudio Theme
+  Quantity breaks / tiered volume offers
+  Usage: {% render 'cro-quantity-breaks', product: product, override_tiers: block.settings.cro_override_qb_tiers %}
+
+  IMPORTANT: the prices shown here are display only. The cart charges the discount only when the merchant
+  has created matching automatic discounts in Shopify admin > Discounts (this is explained in the settings).
 {% endcomment %}
 
-<div class="cro-quantity-breaks" data-cro-quantity-breaks>
-  <div class="cro-qb__header">
-    <span class="cro-qb__title">🔥 CHOOSE YOUR QUANTITY & SAVE</span>
-    <span class="cro-qb__subtitle">Stock is limited — discount applied automatically</span>
-  </div>
+{%- liquid
+  comment
+    All content comes from Theme settings > CRO groups > Quantity breaks.
+    Fallbacks below match the defaults in config/settings_schema.json; blank colors are derived from the theme colors.
+  endcomment
+
+  assign qb_enabled = false
+  if settings.cro_qb_enable
+    assign qb_enabled = true
+  endif
+  comment
+    No product yet (e.g. a Featured product section before a product is picked): nothing to price.
+  endcomment
+  if product == blank
+    assign qb_enabled = false
+  endif
+
+  assign qb_title = settings.cro_qb_title
+  if qb_title == nil
+    assign qb_title = 'Choose your quantity'
+  endif
+  assign qb_subtitle = settings.cro_qb_subtitle
+  assign qb_suffix = settings.cro_qb_price_suffix
+  if qb_suffix == nil
+    assign qb_suffix = '/ea'
+  endif
+
+  assign qb_bg = settings.cro_qb_bg_color | default: 'var(--color-background, #ffffff)'
+  assign qb_text = settings.cro_qb_text_color | default: 'var(--color-foreground, #000000)'
+  assign qb_accent = settings.cro_qb_accent_color | default: 'var(--color-foreground, #000000)'
+  assign qb_selected_bg = settings.cro_qb_selected_bg_color | default: 'color-mix(in srgb, var(--qb-text) 5%, var(--qb-bg))'
+  assign qb_highlight = settings.cro_qb_highlight_color | default: 'var(--color-foreground, #000000)'
+  assign qb_highlight_bg = settings.cro_qb_highlight_bg_color | default: 'color-mix(in srgb, var(--qb-highlight) 5%, var(--qb-bg))'
+  assign qb_badge_text = settings.cro_qb_badge_text_color | default: 'var(--color-background, #ffffff)'
+  assign qb_highlight_shadow = 'color-mix(in srgb, var(--qb-highlight) 12%, transparent)'
+  assign qb_radius = settings.cro_qb_radius | default: 14
+  assign qb_card_radius = settings.cro_qb_card_radius | default: 10
+
+  assign qb_muted = settings.cro_qb_muted_color | default: 'color-mix(in srgb, var(--qb-text) 70%, transparent)'
+  assign qb_border = settings.cro_qb_border_color | default: 'color-mix(in srgb, var(--qb-text) 18%, transparent)'
+  assign qb_border_hover = 'color-mix(in srgb, var(--qb-border) 65%, var(--qb-text))'
+  assign qb_faint = settings.cro_qb_compare_color | default: 'color-mix(in srgb, var(--qb-text) 65%, transparent)'
+
+  assign qb_d_qty = '1|2|3|4' | split: '|'
+  assign qb_d_discount = '0|0|0|0' | split: '|'
+  assign qb_d_title = 'Buy 1|Buy 2|Buy 3|Buy 4' | split: '|'
+
+  comment
+    Optional per-template / per-product options (param "override_tiers", set on the Product details block,
+    can be connected to a product metafield). One option per line:
+      quantity | discount % | title | subtitle | badge
+    When filled, these lines replace the store-wide options 1-4 (up to 4 lines).
+  endcomment
+  assign qb_override_lines = override_tiers | default: '' | strip | newline_to_br | strip_newlines | split: '<br />'
+  assign qb_has_override = false
+  if qb_override_lines.size > 0
+    assign qb_has_override = true
+  endif
+
+  comment
+    Pre-selected option: fall back to the first visible option when the chosen one is switched off.
+  endcomment
+  assign qb_default_tier = settings.cro_qb_default_tier | default: '1' | append: ''
+  assign qb_default_key = 'cro_qb_tier_' | append: qb_default_tier | append: '_enable'
+  if settings[qb_default_key] == false or qb_has_override
+    assign qb_default_tier = 'first'
+  endif
+  if qb_default_tier == '4' and settings.cro_qb_tier_4_enable != true
+    assign qb_default_tier = 'first'
+  endif
+  if qb_has_override
+    assign qb_override_default = settings.cro_qb_default_tier | default: '1' | plus: 0
+    if qb_override_lines.size >= qb_override_default
+      assign qb_default_tier = qb_override_default | append: ''
+    endif
+  endif
+  assign qb_selected_done = false
+
+  comment
+    Prices follow the selected variant (refreshed by the script below when the shopper changes variant).
+  endcomment
+  assign qb_base_price = product.selected_or_first_available_variant.price | default: product.price
+-%}
+
+{%- capture qb_options_html -%}
+  {%- if qb_enabled -%}
+    {%- for i in (1..4) -%}
+      {%- liquid
+        assign idx = forloop.index0
+        assign tier_str = i | append: ''
+        assign base_key = 'cro_qb_tier_' | append: tier_str
+
+        assign key = base_key | append: '_style'
+        assign tier_style = settings[key] | default: 'standard'
+
+        if qb_has_override
+          assign qb_line = qb_override_lines[idx] | strip
+          if qb_line == blank
+            continue
+          endif
+          assign qb_parts = qb_line | split: '|'
+          assign tier_qty = qb_parts[0] | strip | plus: 0 | at_least: 1
+          assign tier_discount = qb_parts[1] | strip | remove: '%' | plus: 0 | at_least: 0 | at_most: 100
+          assign tier_title = qb_parts[2] | strip
+          assign tier_sub = qb_parts[3] | strip
+          assign tier_badge = qb_parts[4] | strip
+        else
+          assign key = base_key | append: '_enable'
+          if settings[key] == false
+            continue
+          endif
+          comment
+            Option 4 is new and off until the merchant switches it on.
+          endcomment
+          if i == 4 and settings[key] != true
+            continue
+          endif
+
+          assign key = base_key | append: '_quantity'
+          assign tier_qty = settings[key] | default: qb_d_qty[idx] | plus: 0
+          if tier_qty < 1
+            assign tier_qty = 1
+          endif
+
+          assign key = base_key | append: '_discount'
+          assign tier_discount = settings[key] | default: qb_d_discount[idx] | plus: 0
+
+          assign key = base_key | append: '_title'
+          assign tier_title = settings[key]
+          if tier_title == nil
+            assign tier_title = qb_d_title[idx]
+          endif
+
+          assign key = base_key | append: '_subtitle'
+          assign tier_sub = settings[key]
+
+          assign key = base_key | append: '_badge'
+          assign tier_badge = settings[key]
+        endif
+
+        assign tier_selected = false
+        if qb_selected_done == false
+          if qb_default_tier == tier_str or qb_default_tier == 'first'
+            assign tier_selected = true
+            assign qb_selected_done = true
+          endif
+        endif
+
+        assign tier_multiplier = 100 | minus: tier_discount | divided_by: 100.0
+      -%}
+      <label
+        class="cro-qb__card{% if tier_selected %} is-selected{% endif %}{% if tier_style == 'highlight' %} is-best-value{% elsif tier_badge != blank %} is-popular{% endif %}"
+        data-quantity="{{ tier_qty }}"
+        data-discount="{{ tier_discount }}"
+      >
+        {%- if tier_badge != blank -%}
+          <div class="cro-qb__badge {% if tier_style == 'highlight' %}cro-qb__badge--best{% else %}cro-qb__badge--popular{% endif %}">
+            {{- tier_badge | escape -}}
+          </div>
+        {%- endif -%}
+        <input type="radio" name="cro_qty_break" value="{{ tier_qty }}" {% if tier_selected %}checked{% endif %}>
+        <div class="cro-qb__card-radio"></div>
+        <div class="cro-qb__card-info">
+          {%- if tier_title != blank -%}
+            <div class="cro-qb__card-title">{{ tier_title | escape }}</div>
+          {%- endif -%}
+          {%- if tier_sub != blank -%}
+            <div class="cro-qb__card-sub">{{ tier_sub | escape }}</div>
+          {%- endif -%}
+        </div>
+        <div class="cro-qb__card-price">
+          <span class="cro-qb__price-current">
+            {{- qb_base_price | times: tier_multiplier | money -}}
+            {%- if tier_qty > 1 -%}{{ qb_suffix | escape }}{%- endif -%}
+          </span>
+          {%- if tier_discount > 0 -%}
+            <span class="cro-qb__price-compare">{{ qb_base_price | money }}</span>
+          {%- endif -%}
+        </div>
+      </label>
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
+{%- assign qb_options_html = qb_options_html | strip -%}
+
+{%- if qb_options_html != blank -%}
+<div
+  class="cro-quantity-breaks"
+  data-cro-quantity-breaks
+  style="--qb-bg: {{ qb_bg }}; --qb-text: {{ qb_text }}; --qb-accent: {{ qb_accent }}; --qb-selected-bg: {{ qb_selected_bg }}; --qb-highlight: {{ qb_highlight }}; --qb-highlight-bg: {{ qb_highlight_bg }}; --qb-highlight-shadow: {{ qb_highlight_shadow }}; --qb-badge-text: {{ qb_badge_text }}; --qb-radius: {{ qb_radius }}px; --qb-card-radius: {{ qb_card_radius }}px; --qb-muted: {{ qb_muted }}; --qb-border: {{ qb_border }}; --qb-border-hover: {{ qb_border_hover }}; --qb-faint: {{ qb_faint }};"
+>
+  {%- if qb_title != blank or qb_subtitle != blank -%}
+    <div class="cro-qb__header">
+      {%- if qb_title != blank -%}
+        <span class="cro-qb__title">{{ qb_title | escape }}</span>
+      {%- endif -%}
+      {%- if qb_subtitle != blank -%}
+        <span class="cro-qb__subtitle">{{ qb_subtitle | escape }}</span>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
 
   <div class="cro-qb__options">
-    <!-- Option 1: Buy 1 -->
-    <label class="cro-qb__card" data-quantity="1" data-discount="0">
-      <input type="radio" name="cro_qty_break" value="1">
-      <div class="cro-qb__card-radio"></div>
-      <div class="cro-qb__card-info">
-        <div class="cro-qb__card-title">Buy 1 Pair</div>
-        <div class="cro-qb__card-sub">Standard Price</div>
-      </div>
-      <div class="cro-qb__card-price">
-        <span class="cro-qb__price-current">{{ product.price | money }}</span>
-      </div>
-    </label>
-
-    <!-- Option 2: Buy 2 (15% OFF - Most Popular) -->
-    <label class="cro-qb__card is-selected is-popular" data-quantity="2" data-discount="15">
-      <div class="cro-qb__badge cro-qb__badge--popular">MOST POPULAR — SAVE 15%</div>
-      <input type="radio" name="cro_qty_break" value="2" checked>
-      <div class="cro-qb__card-radio"></div>
-      <div class="cro-qb__card-info">
-        <div class="cro-qb__card-title">Buy 2 Pairs</div>
-        <div class="cro-qb__card-sub">Save 15% + Free Shipping</div>
-      </div>
-      <div class="cro-qb__card-price">
-        <span class="cro-qb__price-current">{{ product.price | times: 0.85 | money }}/ea</span>
-        <span class="cro-qb__price-compare">{{ product.price | money }}</span>
-      </div>
-    </label>
-
-    <!-- Option 3: Buy 3 (25% OFF - Best Value + Free Gift) -->
-    <label class="cro-qb__card is-best-value" data-quantity="3" data-discount="25">
-      <div class="cro-qb__badge cro-qb__badge--best">BEST VALUE — 25% OFF + FREE GIFT</div>
-      <input type="radio" name="cro_qty_break" value="3">
-      <div class="cro-qb__card-radio"></div>
-      <div class="cro-qb__card-info">
-        <div class="cro-qb__card-title">Buy 3 Pairs</div>
-        <div class="cro-qb__card-sub">25% OFF + Free Body Gel ($25 Value)</div>
-      </div>
-      <div class="cro-qb__card-price">
-        <span class="cro-qb__price-current">{{ product.price | times: 0.75 | money }}/ea</span>
-        <span class="cro-qb__price-compare">{{ product.price | money }}</span>
-      </div>
-    </label>
+    {{ qb_options_html }}
   </div>
 </div>
 
 <style>
   .cro-quantity-breaks {
-    margin-block: 1.5rem;
+    margin-block: 1rem;
     padding: 1.25rem;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    background: var(--qb-bg);
+    border: 1px solid color-mix(in srgb, var(--qb-text) 12%, transparent);
+    border-radius: var(--qb-radius, 14px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
   }
 
   .cro-qb__header {
@@ -69,23 +228,27 @@
   }
 
   .cro-qb__title {
-    display: block;
-    font-family: 'Hunter', sans-serif;
-    font-size: 0.9375rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif)) !important;
+    font-size: 0.95rem;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    color: #0f172a;
+    letter-spacing: 0.04em;
+    color: var(--qb-text);
   }
 
   .cro-qb__subtitle {
-    font-size: 0.8125rem;
-    color: #64748b;
+    display: block;
+    font-size: 0.8rem;
+    color: var(--qb-muted);
+    margin-top: 0.2rem;
   }
 
   .cro-qb__options {
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 0.75rem;
   }
 
   .cro-qb__card {
@@ -93,66 +256,86 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.25rem;
-    background: #ffffff;
-    border: 2px solid #cbd5e1;
-    border-radius: 10px;
+    padding: 0.9rem 1.15rem;
+    background: var(--qb-bg);
+    border: 2px solid var(--qb-border);
+    border-radius: var(--qb-card-radius, 10px);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .cro-qb__card:hover {
-    border-color: #94a3b8;
+    border-color: var(--qb-border-hover);
+    transform: translateY(-1px);
   }
 
   .cro-qb__card.is-selected {
-    border-color: #0f172a;
-    background: #f1f5f9;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    border-color: var(--qb-accent);
+    background: var(--qb-selected-bg);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
   }
 
   .cro-qb__card.is-best-value.is-selected {
-    border-color: #10b981;
-    background: #ecfdf5;
+    border-color: var(--qb-highlight);
+    background: var(--qb-highlight-bg);
+    box-shadow: 0 4px 14px var(--qb-highlight-shadow);
   }
 
   .cro-qb__badge {
     position: absolute;
-    top: -12px;
-    right: 16px;
-    font-size: 0.6875rem;
+    top: -10px;
+    right: 14px;
+    font-size: 0.65rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     padding: 0.2rem 0.65rem;
     border-radius: 50px;
-    color: #ffffff;
+    color: var(--qb-badge-text);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   }
 
   .cro-qb__badge--popular {
-    background: #0f172a;
+    background: var(--qb-accent);
   }
 
   .cro-qb__badge--best {
-    background: #10b981;
+    background: var(--qb-highlight);
   }
 
+  /* Visually hidden but still focusable, so the options can be chosen with the keyboard (Tab + arrow keys) */
   .cro-qb__card input[type="radio"] {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .cro-qb__card:has(input[type="radio"]:focus-visible) {
+    outline: 2px solid var(--qb-accent);
+    outline-offset: 2px;
   }
 
   .cro-qb__card-radio {
     width: 20px;
     height: 20px;
-    border: 2px solid #94a3b8;
+    border: 2px solid var(--qb-faint);
     border-radius: 50%;
     margin-right: 0.85rem;
     position: relative;
     flex-shrink: 0;
+    transition: border-color 0.15s ease;
   }
 
   .cro-qb__card.is-selected .cro-qb__card-radio {
-    border-color: #0f172a;
+    border-color: var(--qb-accent);
+  }
+
+  .cro-qb__card.is-best-value.is-selected .cro-qb__card-radio {
+    border-color: var(--qb-highlight);
   }
 
   .cro-qb__card.is-selected .cro-qb__card-radio::after {
@@ -162,8 +345,12 @@
     left: 3px;
     width: 10px;
     height: 10px;
-    background: #0f172a;
+    background: var(--qb-accent);
     border-radius: 50%;
+  }
+
+  .cro-qb__card.is-best-value.is-selected .cro-qb__card-radio::after {
+    background: var(--qb-highlight);
   }
 
   .cro-qb__card-info {
@@ -172,13 +359,14 @@
 
   .cro-qb__card-title {
     font-weight: 700;
-    font-size: 0.9375rem;
-    color: #0f172a;
+    font-size: 0.925rem;
+    color: var(--qb-text);
   }
 
   .cro-qb__card-sub {
     font-size: 0.775rem;
-    color: #64748b;
+    color: var(--qb-muted);
+    margin-top: 0.15rem;
   }
 
   .cro-qb__card-price {
@@ -187,41 +375,163 @@
 
   .cro-qb__price-current {
     font-weight: 800;
-    font-size: 1rem;
-    color: #0f172a;
+    font-size: 0.975rem;
+    color: var(--qb-text);
   }
 
   .cro-qb__price-compare {
     display: block;
     font-size: 0.775rem;
     text-decoration: line-through;
-    color: #94a3b8;
+    color: var(--qb-faint);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cro-qb__card,
+    .cro-qb__card-radio {
+      transition: none;
+    }
+
+    .cro-qb__card:hover {
+      transform: none;
+    }
   }
 </style>
 
 <script>
   (function () {
+    // Listeners are delegated on document: register them once, even when the snippet is re-rendered in the theme editor.
+    if (window.__croQuantityBreaksInit) return;
+    window.__croQuantityBreaksInit = true;
+
+    // Everything is scoped to the section (or quick view dialog) that holds the quantity breaks, so other
+    // product forms and the cart's own quantity fields on the page are never touched.
+    function scopeOf(el) {
+      return el.closest('.shopify-section, dialog') || document;
+    }
+
+    function isMainContainer(container) {
+      return document.querySelector('.cro-quantity-breaks') === container;
+    }
+
+    function selectCard(container, card) {
+      container.querySelectorAll('.cro-qb__card').forEach((c) => c.classList.remove('is-selected'));
+      card.classList.add('is-selected');
+      const radio = card.querySelector('input[type="radio"]');
+      if (radio) radio.checked = true;
+    }
+
+    function syncQuantity(container, qty) {
+      const scope = scopeOf(container);
+      const value = String(qty);
+
+      // 1. Quantity inputs of this product form (and the sticky bar for the main product) that still differ
+      const inputs = Array.from(scope.querySelectorAll('input[name="quantity"]'));
+      if (isMainContainer(container)) {
+        inputs.push(...document.querySelectorAll('[data-sticky-quantity-input]'));
+      }
+      const stale = inputs.filter((input) => input.value !== value);
+      if (!stale.length) return;
+
+      stale.forEach((input) => {
+        input.value = value;
+      });
+
+      // 2. Let the theme's quantity selector announce the new value (price per item, sticky bar, +/- states)
+      const qtyComponent = scope.querySelector('quantity-selector-component');
+      if (qtyComponent && stale.some((input) => qtyComponent.contains(input))) {
+        qtyComponent.onQuantityChange?.();
+        qtyComponent.updateButtonStates?.();
+      }
+
+      stale.forEach((input) => {
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+
     document.addEventListener('change', function (e) {
       if (e.target && e.target.name === 'cro_qty_break') {
         const container = e.target.closest('.cro-quantity-breaks');
-        if (!container) return;
-
-        const cards = container.querySelectorAll('.cro-qb__card');
-        cards.forEach((card) => card.classList.remove('is-selected'));
-
         const selectedCard = e.target.closest('.cro-qb__card');
-        if (selectedCard) {
-          selectedCard.classList.add('is-selected');
-          const qty = selectedCard.getAttribute('data-quantity');
+        if (!container || !selectedCard) return;
 
-          // Sync quantity with Shopify primary product form quantity input
-          const primaryQtyInput = document.querySelector('form[action*="/cart/add"] input[name="quantity"]');
-          if (primaryQtyInput) {
-            primaryQtyInput.value = qty;
-            primaryQtyInput.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-        }
+        selectCard(container, selectedCard);
+        syncQuantity(container, selectedCard.getAttribute('data-quantity'));
       }
+    });
+
+    // Two-way listener: if quantity changes via + / - or typing in the same product form, highlight the matching break
+    function onQuantityChanged(e) {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target) return;
+      let container = null;
+      let input = null;
+      if (target.hasAttribute('data-sticky-quantity-input')) {
+        container = document.querySelector('.cro-quantity-breaks');
+        input = target;
+      } else if (target.getAttribute('name') === 'quantity') {
+        container = scopeOf(target).querySelector('.cro-quantity-breaks');
+        input = target;
+      } else if (e.type === 'quantity-selector:update' && !target.closest('cart-items-component, .cart-items')) {
+        // The theme's quantity selector announces + / - clicks with this event (no native input event)
+        input = target.querySelector('input[name="quantity"]');
+        if (input) container = scopeOf(target).querySelector('.cro-quantity-breaks');
+      }
+      if (!container || !input) return;
+
+      // Compare values instead of building a selector from user-typed input (an invalid selector would throw).
+      const currentQty = String(input.value).trim();
+      const matchingCard = Array.from(container.querySelectorAll('.cro-qb__card[data-quantity]')).find(
+        (card) => card.getAttribute('data-quantity') === currentQty
+      );
+      if (matchingCard) selectCard(container, matchingCard);
+    }
+
+    document.addEventListener('input', onQuantityChanged);
+    document.addEventListener('quantity-selector:update', onQuantityChanged);
+
+    // On load (and when the section is re-rendered in the theme editor) the quantity field takes the
+    // quantity of the pre-selected option, so what is highlighted is what gets added to the cart.
+    function initContainers(root) {
+      const scope = root instanceof Element ? root : document;
+      scope.querySelectorAll('.cro-quantity-breaks').forEach((container) => {
+        const checked = container.querySelector('input[name="cro_qty_break"]:checked');
+        const card = checked ? checked.closest('.cro-qb__card') : null;
+        if (card) syncQuantity(container, card.getAttribute('data-quantity'));
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initContainers);
+    } else {
+      initContainers(document);
+    }
+    document.addEventListener('shopify:section:load', (e) => initContainers(e.target));
+
+    // Variant change: the variant picker fetches the section again; copy the new per-item prices from it.
+    document.addEventListener('shopify:product:select', function (e) {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target || target.closest('product-card') || !e.promise || typeof e.promise.then !== 'function') return;
+      const container = scopeOf(target).querySelector('.cro-quantity-breaks');
+      if (!container) return;
+
+      e.promise
+        .then(function (result) {
+          const html = result && result.detail ? result.detail.html : null;
+          if (!html || typeof html.querySelector !== 'function') return;
+          // Same section in the fetched page first, so a second product section never supplies the prices
+          const scope = scopeOf(container);
+          const freshScope = scope instanceof Element && scope.id ? html.getElementById(scope.id) : null;
+          const fresh = (freshScope || html).querySelector('.cro-quantity-breaks');
+          if (!fresh) return;
+          const freshPrices = fresh.querySelectorAll('.cro-qb__card-price');
+          container.querySelectorAll('.cro-qb__card-price').forEach(function (el, index) {
+            if (freshPrices[index]) el.innerHTML = freshPrices[index].innerHTML;
+          });
+        })
+        .catch(function () {});
     });
   })();
 </script>
+{%- endif -%}

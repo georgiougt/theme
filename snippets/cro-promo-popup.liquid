@@ -1,153 +1,712 @@
 {% comment %}
-  Exit-Intent & Timed Promo Discount Popup (Shrine Pro Feature)
-  ConvertStudio Theme
+  Exit-Intent & Timed Promo Popup (email sign-up, with an optional discount code)
+
+  Every customer-facing part is driven by theme settings
+  (Theme settings > CRO groups > Promo popup, ids "cro_popup_*").
+  Off by default. Without a discount code the popup is an email sign-up only: no code box, copy button or
+  apply button is rendered.
 {% endcomment %}
 
-<div id="cro-promo-popup" class="cro-promo-popup" style="display: none;">
-  <div class="cro-pp__backdrop" onclick="closeCroPromoPopup()"></div>
+{%- liquid
+  comment
+    Page targeting (cro_popup_show_on): all (default) | home | product | collection | not_cart
+  endcomment
+  assign pp_render = false
+  if settings.cro_popup_enable
+    assign pp_render = true
+  endif
+  case settings.cro_popup_show_on
+    when 'home'
+      if template.name != 'index'
+        assign pp_render = false
+      endif
+    when 'product'
+      if template.name != 'product'
+        assign pp_render = false
+      endif
+    when 'collection'
+      if template.name != 'collection' and template.name != 'list-collections'
+        assign pp_render = false
+      endif
+    when 'not_cart'
+      if template.name == 'cart'
+        assign pp_render = false
+      endif
+  endcase
+-%}
+{%- if pp_render -%}
+  {%- liquid
+    assign pp_code = settings.cro_popup_code | strip
 
-  <div class="cro-pp__card">
-    <button type="button" class="cro-pp__close" onclick="closeCroPromoPopup()">&times;</button>
-    <div class="cro-pp__badge">SPECIAL OFFER UNLOCKED</div>
-    <h3 class="cro-pp__title">CLAIM AN EXTRA 15% OFF YOUR ENTIRE ORDER</h3>
-    <p class="cro-pp__text">Enter your email below to unlock your instant 15% OFF discount code & VIP shapewear drop access.</p>
+    assign pp_badge = settings.cro_popup_badge
+    if pp_badge == nil
+      assign pp_badge = 'Newsletter'
+    endif
+    assign pp_title = settings.cro_popup_title
+    if pp_title == nil
+      assign pp_title = 'Join our newsletter'
+    endif
+    assign pp_text = settings.cro_popup_text
+    if pp_text == nil
+      assign pp_text = 'Enter your email address to receive news and updates from our store.'
+    endif
+    assign pp_placeholder = settings.cro_popup_placeholder
+    if pp_placeholder == nil
+      assign pp_placeholder = 'Enter your email address'
+    endif
+    assign pp_button = settings.cro_popup_button
+    if pp_button == nil or pp_button == blank
+      assign pp_button = 'Sign up'
+    endif
+    assign pp_guarantee = settings.cro_popup_guarantee
+    if pp_guarantee == nil
+      assign pp_guarantee = 'You can unsubscribe at any time.'
+    endif
 
-    <form onsubmit="handleCroPromoSubmit(event)" class="cro-pp__form">
-      <input type="email" placeholder="Enter your email address" required class="cro-pp__input">
-      <button type="submit" class="cro-pp__btn">GET MY 15% OFF CODE</button>
-    </form>
+    assign pp_success_badge = settings.cro_popup_success_badge
+    assign pp_success_title = settings.cro_popup_success_title
+    if pp_success_title == nil
+      assign pp_success_title = 'You are signed up'
+    endif
+    assign pp_success_text = settings.cro_popup_success_text
+    if pp_success_text == nil
+      assign pp_success_text = 'Thank you for joining our newsletter.'
+    endif
+    # A sentence about a code makes no sense when no code is entered
+    if pp_code == blank and pp_success_text contains '[code]'
+      assign pp_success_text = ''
+    endif
+    assign pp_copy_label = settings.cro_popup_copy_label
+    if pp_copy_label == nil or pp_copy_label == blank
+      assign pp_copy_label = 'Copy code'
+    endif
+    assign pp_copied_label = settings.cro_popup_copied_label
+    if pp_copied_label == nil or pp_copied_label == blank
+      assign pp_copied_label = 'Copied'
+    endif
+    assign pp_apply_label = settings.cro_popup_apply_label
+    if pp_apply_label == nil
+      assign pp_apply_label = 'Apply code'
+    endif
+    assign pp_close_label = settings.cro_popup_close_label
+    if pp_close_label == nil or pp_close_label == blank
+      assign pp_close_label = 'Close popup'
+    endif
 
-    <span class="cro-pp__guarantee">🔒 No spam ever. Unsubscribe anytime.</span>
+    assign pp_code_html = pp_code | escape | prepend: '<strong>' | append: '</strong>'
+    assign pp_success_html = pp_success_text | escape | replace: '[code]', pp_code_html
+
+    assign pp_delay = settings.cro_popup_delay | default: 8
+    assign pp_frequency = settings.cro_popup_frequency | default: 'session'
+    assign pp_exit_intent = true
+    if settings.cro_popup_exit_intent == false
+      assign pp_exit_intent = false
+    endif
+    assign pp_timer = false
+    if settings.cro_popup_timer_enable
+      assign pp_timer = true
+    endif
+    assign pp_save_email = true
+    if settings.cro_popup_save_email == false
+      assign pp_save_email = false
+      # Nobody is signed up in this mode, so the default sign-up texts would be untrue
+      if pp_success_title == 'You are signed up'
+        assign pp_success_title = ''
+      endif
+      if pp_success_text == 'Thank you for joining our newsletter.'
+        assign pp_success_text = ''
+        assign pp_success_html = ''
+      endif
+      if pp_guarantee == 'You can unsubscribe at any time.'
+        assign pp_guarantee = ''
+      endif
+    endif
+
+    # Colours default to the theme palette. Empty ones (text, small print, borders, tinted surfaces) are derived
+    # from the heading and background colours in the stylesheet below.
+    assign pp_bg = settings.cro_popup_bg_color | default: settings.color_palette.background
+    assign pp_heading = settings.cro_popup_heading_color | default: settings.color_palette.foreground
+    assign pp_btn_bg = settings.cro_popup_button_color | default: settings.color_palette.foreground
+    assign pp_btn_text = settings.cro_popup_button_text_color | default: settings.color_palette.background
+    assign pp_accent = settings.cro_popup_accent_color | default: settings.color_palette.foreground
+    assign pp_overlay_color = settings.cro_popup_overlay_color | default: '#000000'
+    assign pp_overlay_opacity = settings.cro_popup_overlay_opacity | default: 75
+    assign pp_overlay_alpha = pp_overlay_opacity | divided_by: 100.0
+    assign pp_overlay = pp_overlay_color | color_modify: 'alpha', pp_overlay_alpha
+    assign pp_radius = settings.cro_popup_radius | default: 20
+    assign pp_max_width = settings.cro_popup_max_width | default: 480
+
+    assign pp_image = settings.cro_popup_image
+    assign pp_mobile = true
+    if settings.cro_popup_show_mobile == false
+      assign pp_mobile = false
+    endif
+    assign pp_exit_mobile = false
+    if settings.cro_popup_exit_intent_mobile
+      assign pp_exit_mobile = true
+    endif
+  -%}
+
+  <div
+    id="cro-promo-popup"
+    class="cro-promo-popup"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    {% if pp_title != blank %}
+      aria-labelledby="cro-promo-title"
+    {% else %}
+      aria-label="{{ pp_badge | default: pp_button | escape }}"
+    {% endif %}
+    data-cro-promo-popup
+    data-delay="{{ pp_delay }}"
+    data-timer="{{ pp_timer }}"
+    data-exit-intent="{{ pp_exit_intent }}"
+    data-exit-intent-mobile="{{ pp_exit_mobile }}"
+    data-mobile="{{ pp_mobile }}"
+    data-frequency="{{ pp_frequency | escape }}"
+    data-code="{{ pp_code | escape }}"
+    data-copy-label="{{ pp_copy_label | escape }}"
+    data-copied-label="{{ pp_copied_label | escape }}"
+    {% if settings.cro_popup_apply_link != blank %}
+      data-apply-link="{{ settings.cro_popup_apply_link | escape }}"
+    {% endif %}
+    {% if request.design_mode and settings.cro_popup_preview %}
+      data-preview="true"
+    {% endif %}
+    style="
+      --cro-pp-bg: {{ pp_bg }};
+      --cro-pp-heading: {{ pp_heading }};
+      --cro-pp-btn-bg: {{ pp_btn_bg }};
+      --cro-pp-btn-text: {{ pp_btn_text }};
+      --cro-pp-accent: {{ pp_accent }};
+      --cro-pp-overlay: {{ pp_overlay }};
+      --cro-pp-radius: {{ pp_radius }}px;
+      --cro-pp-max-width: {{ pp_max_width }}px;
+      {%- if settings.cro_popup_text_color != blank %} --cro-pp-text: {{ settings.cro_popup_text_color }};{% endif -%}
+      {%- if settings.cro_popup_muted_color != blank %} --cro-pp-muted: {{ settings.cro_popup_muted_color }};{% endif -%}
+      {%- if settings.cro_popup_soft_bg_color != blank %} --cro-pp-soft: {{ settings.cro_popup_soft_bg_color }};{% endif -%}
+      {%- if settings.cro_popup_field_border_color != blank %} --cro-pp-line: {{ settings.cro_popup_field_border_color }};{% endif -%}
+      {%- if settings.cro_popup_field_bg_color != blank %} --cro-pp-input-bg: {{ settings.cro_popup_field_bg_color }};{% endif -%}
+      {%- if settings.cro_popup_field_text_color != blank %} --cro-pp-input-text: {{ settings.cro_popup_field_text_color }};{% endif %}
+    "
+  >
+    <div class="cro-pp__backdrop" data-cro-pp-close></div>
+
+    <div class="cro-pp__card" tabindex="-1" data-cro-pp-card>
+      <button type="button" class="cro-pp__close" data-cro-pp-close aria-label="{{ pp_close_label | escape }}">&times;</button>
+
+      {%- if pp_image != blank -%}
+        <div class="cro-pp__media">
+          {{
+            pp_image
+            | image_url: width: 960
+            | image_tag:
+              loading: 'lazy',
+              decoding: 'async',
+              widths: '480, 720, 960',
+              sizes: '(min-width: 520px) 480px, 90vw',
+              alt: pp_image.alt,
+              class: 'cro-pp__image'
+          }}
+        </div>
+      {%- endif -%}
+
+      <!-- Initial State -->
+      <div id="cro-pp-initial-view" data-cro-pp-initial>
+        {%- if pp_badge != blank -%}
+          <div class="cro-pp__badge">{{ pp_badge | escape }}</div>
+        {%- endif -%}
+        {%- if pp_title != blank -%}
+          <h3 id="cro-promo-title" class="cro-pp__title">{{ pp_title | escape }}</h3>
+        {%- endif -%}
+        {%- if pp_text != blank -%}
+          <p class="cro-pp__text">{{ pp_text | escape | newline_to_br }}</p>
+        {%- endif -%}
+
+        {%- if pp_save_email -%}
+          {%- form 'customer', class: 'cro-pp__form', id: 'cro-pp-form' -%}
+            {%- liquid
+              assign pp_customer_tags = settings.cro_popup_customer_tags
+              if pp_customer_tags == nil
+                assign pp_customer_tags = 'newsletter'
+              endif
+            -%}
+            {%- if pp_customer_tags != blank -%}
+              <input type="hidden" name="contact[tags]" value="{{ pp_customer_tags | escape }}">
+            {%- endif -%}
+            <input type="email" name="contact[email]" id="cro-pp-email" placeholder="{{ pp_placeholder | escape }}" aria-label="{{ pp_placeholder | default: 'Email' | escape }}" required class="cro-pp__input" autocomplete="email">
+            <button type="submit" class="cro-pp__btn" id="cro-pp-submit-btn">{{ pp_button | escape }}</button>
+          {%- endform -%}
+        {%- else -%}
+          <form class="cro-pp__form" id="cro-pp-form">
+            <button type="submit" class="cro-pp__btn" id="cro-pp-submit-btn">{{ pp_button | escape }}</button>
+          </form>
+        {%- endif -%}
+
+        {%- if pp_guarantee != blank -%}
+          <span class="cro-pp__guarantee">{{ pp_guarantee | escape }}</span>
+        {%- endif -%}
+      </div>
+
+      <!-- Success State (code box only when a discount code is set) -->
+      <div id="cro-pp-success-view" data-cro-pp-success hidden>
+        {%- if pp_success_badge != blank -%}
+          <div class="cro-pp__badge cro-pp__badge--success">{{ pp_success_badge | escape }}</div>
+        {%- endif -%}
+        {%- if pp_success_title != blank -%}
+          <h3 class="cro-pp__title">{{ pp_success_title | escape }}</h3>
+        {%- endif -%}
+        {%- if pp_success_text != blank -%}
+          <p class="cro-pp__text">{{ pp_success_html }}</p>
+        {%- endif -%}
+
+        {%- if pp_code != blank -%}
+          <div class="cro-pp__voucher">
+            <span class="cro-pp__voucher-code" id="cro-pp-code">{{ pp_code | escape }}</span>
+            <button type="button" class="cro-pp__copy-btn" id="cro-pp-copy-btn" data-cro-pp-copy>{{ pp_copy_label | escape }}</button>
+          </div>
+
+          {%- if pp_apply_label != blank -%}
+            <button type="button" class="cro-pp__btn cro-pp__btn--apply" data-cro-pp-apply>
+              {{ pp_apply_label | escape }}
+            </button>
+          {%- endif -%}
+        {%- endif -%}
+      </div>
+    </div>
   </div>
-</div>
 
-<style>
-  .cro-promo-popup {
-    position: fixed;
-    inset: 0;
-    z-index: 99999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem;
-  }
+  <style>
+    /* Derived colours; the inline style on the popup overrides the ones set in the theme settings */
+    .cro-promo-popup {
+      --cro-pp-text: color-mix(in srgb, var(--cro-pp-heading) 78%, var(--cro-pp-bg));
+      --cro-pp-muted: color-mix(in srgb, var(--cro-pp-heading) 72%, var(--cro-pp-bg));
+      --cro-pp-soft: color-mix(in srgb, var(--cro-pp-heading) 6%, var(--cro-pp-bg));
+      --cro-pp-line: color-mix(in srgb, var(--cro-pp-heading) 25%, var(--cro-pp-bg));
+      --cro-pp-accent-soft: color-mix(in srgb, var(--cro-pp-accent) 10%, var(--cro-pp-bg));
+      --cro-pp-accent-border: color-mix(in srgb, var(--cro-pp-accent) 25%, var(--cro-pp-bg));
+      --cro-pp-accent-hover: color-mix(in srgb, var(--cro-pp-accent) 82%, var(--cro-pp-bg));
+      --cro-pp-input-bg: var(--cro-pp-bg);
+      --cro-pp-input-text: var(--cro-pp-heading);
 
-  .cro-pp__backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.8);
-    backdrop-filter: blur(6px);
-  }
-
-  .cro-pp__card {
-    position: relative;
-    z-index: 2;
-    background: #ffffff;
-    border-radius: 20px;
-    padding: 2.5rem 2rem;
-    max-width: 460px;
-    width: 100%;
-    text-align: center;
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
-  }
-
-  .cro-pp__close {
-    position: absolute;
-    top: 15px;
-    right: 20px;
-    background: none;
-    border: none;
-    font-size: 1.75rem;
-    cursor: pointer;
-    color: #64748b;
-  }
-
-  .cro-pp__badge {
-    display: inline-block;
-    background: #ecfdf5;
-    color: #047857;
-    font-size: 0.75rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    padding: 0.35rem 0.85rem;
-    border-radius: 50px;
-    margin-bottom: 1rem;
-  }
-
-  .cro-pp__title {
-    font-family: 'Hunter', sans-serif !important;
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: #0f172a;
-    line-height: 1.25;
-    margin-bottom: 0.75rem;
-  }
-
-  .cro-pp__text {
-    font-size: 0.9rem;
-    color: #475569;
-    line-height: 1.5;
-    margin-bottom: 1.5rem;
-  }
-
-  .cro-pp__form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .cro-pp__input {
-    padding: 0.85rem 1.25rem;
-    border: 2px solid #cbd5e1;
-    border-radius: 10px;
-    font-size: 0.9375rem;
-    width: 100%;
-  }
-
-  .cro-pp__btn {
-    padding: 0.85rem 1.25rem;
-    background: #0f172a;
-    color: #ffffff;
-    font-family: 'Hunter', sans-serif;
-    font-size: 0.9375rem;
-    font-weight: 700;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: background 0.2s ease;
-  }
-
-  .cro-pp__btn:hover {
-    background: #38bdf8;
-  }
-
-  .cro-pp__guarantee {
-    font-size: 0.75rem;
-    color: #94a3b8;
-  }
-</style>
-
-<script>
-  (function () {
-    const shown = sessionStorage.getItem('cro_promo_shown');
-    if (!shown) {
-      setTimeout(() => {
-        const popup = document.getElementById('cro-promo-popup');
-        if (popup) popup.style.display = 'flex';
-      }, 7000);
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
     }
-  })();
 
-  function closeCroPromoPopup() {
-    const popup = document.getElementById('cro-promo-popup');
-    if (popup) popup.style.display = 'none';
-    sessionStorage.setItem('cro_promo_shown', 'true');
-  }
+    .cro-promo-popup[hidden],
+    .cro-promo-popup [hidden] {
+      display: none;
+    }
 
-  function handleCroPromoSubmit(e) {
-    e.preventDefault();
-    alert('🎉 Success! Your 15% OFF discount code VIP15 has been applied.');
-    closeCroPromoPopup();
-  }
-</script>
+    .cro-pp__backdrop {
+      position: absolute;
+      inset: 0;
+      background: var(--cro-pp-overlay, rgba(0, 0, 0, 0.75));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      animation: cro-pp-fade-in 0.25s ease forwards;
+    }
+
+    .cro-pp__card {
+      position: relative;
+      z-index: 2;
+      background: var(--cro-pp-bg);
+      border-radius: var(--cro-pp-radius, 20px);
+      padding: 2.75rem 2.25rem 2.25rem;
+      max-width: var(--cro-pp-max-width, 480px);
+      width: 100%;
+      max-height: 100%;
+      overflow-y: auto;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+      border: 1px solid color-mix(in srgb, var(--cro-pp-heading) 10%, transparent);
+      animation: cro-pp-scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      outline: none;
+    }
+
+    @keyframes cro-pp-fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes cro-pp-scale-in {
+      from { opacity: 0; transform: scale(0.92) translateY(12px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cro-pp__backdrop,
+      .cro-pp__card {
+        animation: none;
+      }
+
+      .cro-pp__btn,
+      .cro-pp__btn:hover {
+        transition: none;
+        transform: none;
+      }
+    }
+
+    .cro-pp__close {
+      position: absolute;
+      top: 16px;
+      right: 18px;
+      background: none;
+      border: none;
+      font-size: 1.75rem;
+      cursor: pointer;
+      color: var(--cro-pp-muted);
+      line-height: 1;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .cro-pp__close:hover {
+      background-color: var(--cro-pp-soft);
+      color: var(--cro-pp-heading);
+    }
+
+    .cro-pp__badge {
+      display: inline-block;
+      background: var(--cro-pp-soft);
+      color: var(--cro-pp-heading);
+      font-size: 0.725rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      padding: 0.35rem 0.9rem;
+      border-radius: 50px;
+      margin-bottom: 1rem;
+      border: 1px solid var(--cro-pp-line);
+    }
+
+    .cro-pp__badge--success {
+      background: var(--cro-pp-accent-soft);
+      color: var(--cro-pp-accent);
+      border-color: var(--cro-pp-accent-border);
+    }
+
+    .cro-pp__title {
+      font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif)) !important;
+      font-size: clamp(1.4rem, 4vw, 1.75rem);
+      font-weight: 700;
+      color: var(--cro-pp-heading);
+      line-height: 1.2;
+      margin-bottom: 0.75rem;
+      letter-spacing: -0.01em;
+    }
+
+    .cro-pp__text {
+      font-size: 0.9rem;
+      color: var(--cro-pp-text);
+      line-height: 1.55;
+      margin-bottom: 1.5rem;
+    }
+
+    .cro-pp__text strong {
+      color: var(--cro-pp-heading);
+    }
+
+    .cro-pp__form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .cro-pp__input {
+      padding: 0.9rem 1.25rem;
+      border: 1.5px solid var(--cro-pp-line);
+      background-color: var(--cro-pp-input-bg);
+      color: var(--cro-pp-input-text);
+      border-radius: 12px;
+      font-size: 0.95rem;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .cro-pp__input:focus {
+      border-color: var(--cro-pp-heading);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--cro-pp-heading) 15%, transparent);
+    }
+
+    .cro-pp__btn {
+      padding: 0.95rem 1.5rem;
+      background: var(--cro-pp-btn-bg);
+      color: var(--cro-pp-btn-text);
+      font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif));
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    .cro-pp__btn:hover {
+      background: var(--cro-pp-accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .cro-pp__btn--apply {
+      width: 100%;
+      margin-top: 1rem;
+      background: var(--cro-pp-accent);
+    }
+
+    .cro-pp__btn--apply:hover {
+      background: var(--cro-pp-accent-hover);
+    }
+
+    .cro-pp__voucher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--cro-pp-soft);
+      border: 2px dashed var(--cro-pp-accent);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .cro-pp__voucher-code {
+      font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif)), monospace;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      color: var(--cro-pp-accent);
+    }
+
+    .cro-pp__copy-btn {
+      background: var(--cro-pp-btn-bg);
+      color: var(--cro-pp-btn-text);
+      border: none;
+      font-size: 0.775rem;
+      font-weight: 700;
+      padding: 0.45rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .cro-pp__copy-btn:hover {
+      background: var(--cro-pp-accent-hover);
+    }
+
+    .cro-pp__guarantee {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--cro-pp-muted);
+    }
+
+    /* Optional image above the text (Theme settings > CRO: Popups & overlays > Promo popup > Image) */
+    .cro-pp__media {
+      margin: -2.75rem -2.25rem 1.5rem;
+      border-radius: var(--cro-pp-radius, 20px) var(--cro-pp-radius, 20px) 0 0;
+      overflow: hidden;
+    }
+
+    .cro-pp__image {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 240px;
+      object-fit: cover;
+    }
+
+    .cro-pp__card:has(.cro-pp__media) .cro-pp__close {
+      z-index: 1;
+      background-color: var(--cro-pp-bg);
+    }
+  </style>
+
+  <script>
+    (function () {
+      const popup = document.querySelector('[data-cro-promo-popup]');
+      if (!popup) return;
+
+      const KEY = 'cro_promo_shown';
+      const data = popup.dataset;
+      const preview = data.preview === 'true';
+      const frequency = data.frequency || 'session';
+      const delay = Math.max(0, parseFloat(data.delay) || 0) * 1000;
+      const code = data.code || '';
+      let triggered = false;
+      let lastFocus = null;
+
+      const wasShown = () => {
+        if (preview) return false;
+        try {
+          if (frequency === 'session') return !!sessionStorage.getItem(KEY);
+          const last = parseInt(localStorage.getItem(KEY), 10);
+          return !!last && Date.now() - last < parseFloat(frequency) * 86400000;
+        } catch (e) {
+          return false;
+        }
+      };
+
+      const markShown = () => {
+        if (preview) return;
+        try {
+          if (frequency === 'session') sessionStorage.setItem(KEY, 'true');
+          else localStorage.setItem(KEY, String(Date.now()));
+        } catch (e) {}
+      };
+
+      const isOpen = () => !popup.hidden;
+
+      const showPopup = () => {
+        if (triggered || wasShown()) return;
+        triggered = true;
+        lastFocus = document.activeElement;
+        popup.hidden = false;
+        document.body.style.overflow = 'hidden';
+        const card = popup.querySelector('[data-cro-pp-card]');
+        if (card) card.focus({ preventScroll: true });
+      };
+
+      const closePopup = () => {
+        if (isOpen()) {
+          popup.hidden = true;
+          document.body.style.overflow = '';
+          if (lastFocus instanceof HTMLElement && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
+          lastFocus = null;
+        }
+        markShown();
+      };
+
+      const applyCode = () => {
+        const link = data.applyLink || '';
+        if (!code) {
+          closePopup();
+          if (link) window.location.href = link;
+          return;
+        }
+        const discountUrl = {{ routes.root_url | append: '/discount/' | replace: '//', '/' | json }} + encodeURIComponent(code);
+        closePopup();
+        if (link && link.charAt(0) === '/' && link.charAt(1) !== '/') {
+          window.location.href = discountUrl + '?redirect=' + encodeURIComponent(link);
+          return;
+        }
+        const request = fetch(discountUrl, { method: 'GET' }).catch(() => {});
+        if (link) request.then(() => { window.location.href = link; });
+      };
+
+      const copyCode = (btn) => {
+        const done = () => {
+          btn.textContent = data.copiedLabel || '';
+          setTimeout(() => { btn.textContent = data.copyLabel || ''; }, 2000);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(done).catch(() => {});
+        } else {
+          btn.textContent = data.copiedLabel || '';
+        }
+      };
+
+      popup.addEventListener('click', (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+        if (target.closest('[data-cro-pp-close]')) return closePopup();
+        const copyBtn = target.closest('[data-cro-pp-copy]');
+        if (copyBtn) return copyCode(copyBtn);
+        if (target.closest('[data-cro-pp-apply]')) return applyCode();
+      });
+
+      popup.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const showSuccess = () => {
+          const initialView = popup.querySelector('[data-cro-pp-initial]');
+          const successView = popup.querySelector('[data-cro-pp-success]');
+          if (successView && !successView.childElementCount) return closePopup();
+          if (initialView && successView) {
+            initialView.hidden = true;
+            successView.hidden = false;
+          }
+        };
+        const savesEmail = form instanceof HTMLFormElement && form.querySelector('[name="contact[email]"]');
+        if (!savesEmail || (window.Shopify && window.Shopify.designMode)) return showSuccess();
+
+        // Save the email as a newsletter subscriber (Shopify customer form). "Signed up" is only shown once Shopify
+        // accepted the request; otherwise the form is sent normally, so Shopify can show its own spam check or error.
+        const submitBtn = form.querySelector('[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        const sendNormally = () => {
+          markShown();
+          HTMLFormElement.prototype.submit.call(form);
+        };
+        fetch(form.action, { method: 'POST', body: new FormData(form) })
+          .then((response) => {
+            if (!response.ok || response.url.includes('/challenge')) sendNormally();
+            else showSuccess();
+          })
+          .catch(sendNormally);
+      });
+
+      // ESC key dismissal
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isOpen()) closePopup();
+      });
+
+      // Backwards compatible global helpers
+      window.closeCroPromoPopup = closePopup;
+
+      if (preview) {
+        showPopup();
+        return;
+      }
+      if (wasShown()) return;
+
+      // Optional: never show on phones ("Show on mobile" turned off)
+      const isMobile = window.matchMedia('(max-width: 749px)').matches;
+      if (data.mobile === 'false' && isMobile) return;
+
+      // 1. Desktop exit intent (cursor leaves top of page)
+      if (data.exitIntent !== 'false') {
+        document.addEventListener('mouseleave', (e) => {
+          if (e.clientY <= 0) showPopup();
+        });
+      }
+
+      // 1b. Optional mobile exit intent: the visitor scrolled down the page and then flicks back up quickly
+      if (data.exitIntentMobile === 'true' && window.matchMedia('(pointer: coarse)').matches) {
+        let lastY = window.scrollY;
+        let lastT = Date.now();
+        let maxY = lastY;
+        const onScroll = () => {
+          const y = window.scrollY;
+          const t = Date.now();
+          if (y > maxY) maxY = y;
+          const speed = (lastY - y) / Math.max(1, t - lastT);
+          if (maxY > window.innerHeight * 0.6 && lastY - y > 40 && speed > 1.2) {
+            window.removeEventListener('scroll', onScroll);
+            showPopup();
+          }
+          lastY = y;
+          lastT = t;
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+      }
+
+      // 2. Mobile / timed fallback after the configured delay
+      if (data.timer !== 'false') {
+        setTimeout(showPopup, delay);
+      }
+    })();
+  </script>
+{%- endif -%}

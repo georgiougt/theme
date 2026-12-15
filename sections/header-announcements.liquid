@@ -1,6 +1,30 @@
+{%- liquid
+  assign show_marquee = true
+  if section.settings.enable_marquee == false
+    assign show_marquee = false
+  endif
+-%}
 
+{%- comment -%}
+  The announcement blocks are rendered once and reused below: as rotating slides (marquee off) or as
+  marquee messages (marquee on + "Marquee messages come from" = Announcement blocks). The block itself
+  (blocks/_announcement.liquid) outputs the right markup for each mode.
+{%- endcomment -%}
+{%- capture announcement_blocks -%}
+  {% content_for 'blocks' %}
+{%- endcapture -%}
 
-{% if section.blocks.size > 1 %}
+{%- liquid
+  assign visibility_class = ''
+  case section.settings.show_on
+    when 'desktop'
+      assign visibility_class = ' announcement--hide-mobile'
+    when 'mobile'
+      assign visibility_class = ' announcement--hide-desktop'
+  endcase
+-%}
+
+{% if section.blocks.size > 1 and show_marquee == false %}
   <script
     src="{{ 'announcement-bar.js' | asset_url }}"
     type="module"
@@ -8,38 +32,152 @@
   ></script>
 {% endif %}
 
-{%- assign show_marquee = true -%}
-{%- if section.settings.enable_marquee == false -%}
-  {%- assign show_marquee = false -%}
-{%- endif -%}
-
 {%- if show_marquee -%}
-  <div
-    class="announcement-marquee spacing-style section section--full-width color-custom-{{ section.id }}"
-    style="{% render 'spacing-padding', settings: section.settings %}; --marquee-speed: {{ section.settings.marquee_speed | default: 20 }}s; --border-bottom-width: {{ section.settings.divider_width }}px;{% if section.settings.divider_color != blank %} --color-border: {{ section.settings.divider_color }};{% endif %}"
-  >
-    <div class="announcement-marquee__track">
-      <div class="announcement-marquee__content">
-        <span class="announcement-marquee__item">🚚 {{ section.settings.marquee_text | default: "FREE SHIPPING WORLDWIDE ON ALL ORDERS OVER $50" }}</span>
-        <span class="announcement-marquee__dot">•</span>
-        <span class="announcement-marquee__item">⚡ 30-DAY EASY RETURNS & MONEY-BACK GUARANTEE</span>
-        <span class="announcement-marquee__dot">•</span>
-        <span class="announcement-marquee__item">🚀 EXPRESS 2-DAY WORLDWIDE DELIVERY</span>
-        <span class="announcement-marquee__dot">•</span>
-      </div>
-      <div class="announcement-marquee__content" aria-hidden="true">
-        <span class="announcement-marquee__item">🚚 {{ section.settings.marquee_text | default: "FREE SHIPPING WORLDWIDE ON ALL ORDERS OVER $50" }}</span>
-        <span class="announcement-marquee__dot">•</span>
-        <span class="announcement-marquee__item">⚡ 30-DAY EASY RETURNS & MONEY-BACK GUARANTEE</span>
-        <span class="announcement-marquee__dot">•</span>
-        <span class="announcement-marquee__item">🚀 EXPRESS 2-DAY WORLDWIDE DELIVERY</span>
-        <span class="announcement-marquee__dot">•</span>
+  {%- liquid
+    # Every part of the marquee is editable from the section settings. The Liquid fallbacks below
+    # match the setting defaults (colors: theme text color bar with theme background color text).
+
+    assign marquee_separator = section.settings.marquee_separator
+    assign marquee_bg_color = section.settings.marquee_bg_color | default: settings.page_text_color
+    assign marquee_bg_opacity = section.settings.marquee_bg_opacity | default: 100
+    assign marquee_border_color = section.settings.marquee_border_color | default: settings.page_background_color
+    assign marquee_border_opacity = section.settings.marquee_border_opacity | default: 15
+    assign marquee_border_width = section.settings.marquee_border_width | default: 1
+    assign marquee_blur = section.settings.marquee_blur | default: 0
+    assign marquee_font_size = section.settings.marquee_font_size | default: 13 | divided_by: 16.0
+    assign marquee_gap = section.settings.marquee_gap | default: 40 | divided_by: 16.0
+    assign marquee_letter_spacing = section.settings.marquee_letter_spacing | default: 5 | divided_by: 100.0
+    assign marquee_padding = section.settings.marquee_padding | default: 8
+    # Blank = follow the overlay header text colour (Theme settings > CRO: Header, fonts & SEO) while that
+    # header is on, otherwise the theme background colour.
+    assign marquee_text_color = section.settings.marquee_text_color
+
+    case section.settings.marquee_font
+      when 'body'
+        assign marquee_font = 'var(--font-body--family)'
+      when 'subheading'
+        assign marquee_font = 'var(--font-subheading--family)'
+      when 'heading'
+        assign marquee_font = 'var(--font-heading--family)'
+      when 'accent'
+        assign marquee_font = 'var(--font-accent--family)'
+      else
+        assign marquee_font = "var(--cro-brand-font, var(--font-heading--family, sans-serif))"
+    endcase
+
+    assign marquee_case = 'uppercase'
+    if section.settings.marquee_uppercase == false
+      assign marquee_case = 'none'
+    endif
+
+    assign marquee_weight = 700
+    if section.settings.marquee_bold == false
+      assign marquee_weight = 400
+    endif
+
+    assign marquee_classes = 'announcement-marquee'
+    if section.settings.marquee_pause_on_hover == nil or section.settings.marquee_pause_on_hover
+      assign marquee_classes = marquee_classes | append: ' announcement-marquee--pause-on-hover'
+    endif
+    if section.settings.marquee_reduce_motion == nil or section.settings.marquee_reduce_motion
+      assign marquee_classes = marquee_classes | append: ' announcement-marquee--reduce-motion'
+    endif
+    if marquee_text_color != blank
+      assign marquee_classes = marquee_classes | append: ' announcement-marquee--custom-color'
+    endif
+    assign marquee_classes = marquee_classes | append: visibility_class
+
+    assign marquee_source = section.settings.marquee_source | default: 'settings'
+    assign marquee_font_size_mobile = section.settings.marquee_font_size_mobile | default: 'same'
+  -%}
+
+  {%- if marquee_source == 'blocks' -%}
+    {%- assign marquee_items = announcement_blocks -%}
+  {%- else -%}
+  {%- capture marquee_items -%}
+    {%- for i in (1..5) -%}
+      {%- liquid
+        assign icon_key = 'marquee_icon_' | append: i
+        assign text_key = 'marquee_text_' | append: i
+        assign item_icon = section.settings[icon_key]
+        if i == 1
+          # Message 1 keeps its original setting id (marquee_text) so saved text is not lost.
+          assign item_text = section.settings.marquee_text
+        else
+          # Messages 2-5 are inline rich text too (bold, italic and links allowed), same as message 1.
+          assign item_text = section.settings[text_key]
+        endif
+      -%}
+      {%- if item_text != blank -%}
+        <span class="announcement-marquee__item">
+          {%- if item_icon != blank -%}{{ item_icon | escape }} {% endif -%}
+          {{- item_text -}}
+        </span>
+        {%- if marquee_separator != blank -%}
+          <span class="announcement-marquee__dot" aria-hidden="true">{{ marquee_separator | escape }}</span>
+        {%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endcapture -%}
+  {%- endif -%}
+
+  {%- assign marquee_items_check = marquee_items | strip -%}
+  {%- if marquee_items_check != blank -%}
+    {%- liquid
+      # Short messages are repeated so the bar stays filled on wide screens. The loop moves by exactly one copy,
+      # so it never jumps. Rough width of one copy: 8px per character.
+      assign marquee_chars = marquee_items | strip_html | strip_newlines | replace: '  ', '' | size | at_least: 10
+      assign marquee_repeats = 2600 | divided_by: 8 | divided_by: marquee_chars | plus: 1 | at_most: 16
+    -%}
+    <div
+      class="{{ marquee_classes }} spacing-style section section--full-width color-custom-{{ section.id }}"
+      style="{% render 'spacing-padding', settings: section.settings %}; --marquee-copies: {{ marquee_repeats | plus: 1 }}; --marquee-speed: {{ section.settings.marquee_speed | default: 20 }}s; --marquee-bg: rgb({{ marquee_bg_color.red | default: 0 }} {{ marquee_bg_color.green | default: 0 }} {{ marquee_bg_color.blue | default: 0 }} / {{ marquee_bg_opacity }}%); --marquee-blur: {{ marquee_blur }}px; --marquee-border-width: {{ marquee_border_width }}px; --marquee-border-color: rgb({{ marquee_border_color.red | default: 255 }} {{ marquee_border_color.green | default: 255 }} {{ marquee_border_color.blue | default: 255 }} / {{ marquee_border_opacity }}%); --marquee-font: {{ marquee_font }}; --marquee-font-size: {{ marquee_font_size }}rem; --marquee-font-weight: {{ marquee_weight }}; --marquee-case: {{ marquee_case }}; --marquee-gap: {{ marquee_gap }}rem; --marquee-letter-spacing: {{ marquee_letter_spacing }}em; --marquee-padding: {{ marquee_padding }}px;{% if marquee_text_color != blank %} --marquee-color: {{ marquee_text_color }};{% endif %}{% if marquee_font_size_mobile != 'same' %} --marquee-font-size-mobile: {{ marquee_font_size_mobile | divided_by: 16.0 }}rem;{% endif %}{% if section.settings.marquee_direction == 'right' %} --marquee-direction: reverse;{% endif %} --border-bottom-width: {{ section.settings.divider_width }}px;{% if section.settings.divider_color != blank %} --color-border: {{ section.settings.divider_color }};{% endif %}"
+    >
+      <div class="announcement-marquee__track">
+        <div class="announcement-marquee__content">
+          {{ marquee_items }}
+        </div>
+        {%- assign marquee_clone = marquee_items | replace: 'data-shopify-editor-block', 'data-marquee-clone' | replace: '<a ', '<a tabindex="-1" ' -%}
+        {%- for i in (1..marquee_repeats) -%}
+          <div class="announcement-marquee__content" aria-hidden="true">
+            {{ marquee_clone }}
+          </div>
+        {%- endfor -%}
       </div>
     </div>
-  </div>
+    {%- if request.design_mode and marquee_source == 'blocks' -%}
+      {%- comment -%} Theme editor only: stop the loop on the announcement block being edited. {%- endcomment -%}
+      <script>
+        (function () {
+          var marquee = document.querySelector('#shopify-section-{{ section.id }} .announcement-marquee');
+          if (!marquee) return;
+          var track = marquee.querySelector('.announcement-marquee__track');
+          marquee.addEventListener('shopify:block:select', function (event) {
+            if (!track || !event.target || !event.target.offsetLeft) {
+              if (track) {
+                track.style.animation = 'none';
+                track.style.transform = 'translateX(0)';
+              }
+              return;
+            }
+            track.style.animation = 'none';
+            track.style.transform = 'translateX(' + -1 * Math.max(event.target.offsetLeft - 16, 0) + 'px)';
+          });
+          marquee.addEventListener('shopify:block:deselect', function () {
+            if (!track) return;
+            track.style.animation = '';
+            track.style.transform = '';
+          });
+        })();
+      </script>
+    {%- endif -%}
+  {%- endif -%}
 {%- else -%}
+  {%- if section.settings.background_color != blank -%}
+    {% render 'contrast-override', background_color: section.settings.background_color, section_id: section.id %}
+  {%- endif -%}
   <aside
-    class="announcement-bar spacing-style section section--{{ section.settings.section_width }} color-custom-{{ section.id }}"
+    class="announcement-bar spacing-style section section--{{ section.settings.section_width }} color-custom-{{ section.id }}{{ visibility_class }}"
     style="{% render 'spacing-padding', settings: section.settings %}; --border-bottom-width: {{ section.settings.divider_width }}px;{% if section.settings.divider_color != blank %} --color-border: {{ section.settings.divider_color }};{% endif %}"
   >
     {% liquid
@@ -62,7 +200,7 @@
       {% endif %}
 
       <div class="announcement-bar__slides">
-        {% content_for 'blocks' %}
+        {{ announcement_blocks }}
       </div>
     </announcement-bar-component>
   </aside>
@@ -158,45 +296,120 @@
     width: 100%;
     display: flex;
     align-items: center;
-    background: rgba(0, 0, 0, 0.35) !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-block-end: 1px solid rgba(255, 255, 255, 0.15);
-    padding-block: 0.5rem;
+    background: var(--marquee-bg, var(--color-foreground)) !important;
+    backdrop-filter: blur(var(--marquee-blur, 0px));
+    -webkit-backdrop-filter: blur(var(--marquee-blur, 0px));
+    border-block-end: var(--marquee-border-width, 1px) solid var(--marquee-border-color, color-mix(in srgb, var(--color-background) 15%, transparent));
+    padding-block: var(--marquee-padding, 0.5rem);
     position: relative;
     z-index: 10;
+  }
+
+  /*
+    assets/base.css pins the un-scrolled marquee look with an ID selector. Repeat the editable values
+    here with a higher specificity so the section settings win. The scrolled (solid) state keeps
+    following the global header colour.
+  */
+  #header-group:not(.is-scrolled) .announcement-marquee.announcement-marquee.announcement-marquee {
+    background: var(--marquee-bg, var(--color-foreground)) !important;
+    backdrop-filter: blur(var(--marquee-blur, 0px));
+    -webkit-backdrop-filter: blur(var(--marquee-blur, 0px));
+    border-bottom: var(--marquee-border-width, 1px) solid var(--marquee-border-color, color-mix(in srgb, var(--color-background) 15%, transparent));
   }
 
   .announcement-marquee__track {
     display: flex;
     width: max-content;
     animation: marquee-infinite var(--marquee-speed, 20s) linear infinite;
+    animation-direction: var(--marquee-direction, normal);
   }
 
-  .announcement-marquee__track:hover {
+  .announcement-marquee--pause-on-hover .announcement-marquee__track:hover {
     animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .announcement-marquee--reduce-motion {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .announcement-marquee--reduce-motion .announcement-marquee__track {
+      animation: none;
+    }
+
+    .announcement-marquee--reduce-motion .announcement-marquee__content[aria-hidden='true'] {
+      display: none;
+    }
   }
 
   .announcement-marquee__content {
     display: flex;
     align-items: center;
-    gap: 2.5rem;
-    padding-inline-end: 2.5rem;
+    gap: var(--marquee-gap, 2.5rem);
+    padding-inline-end: var(--marquee-gap, 2.5rem);
   }
 
   .announcement-marquee__item {
-    font-family: 'Hunter', sans-serif;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #ffffff !important;
+    font-family: var(--marquee-font, var(--cro-brand-font, var(--font-heading--family, sans-serif)));
+    font-size: var(--marquee-font-size, 0.8125rem);
+    font-weight: var(--marquee-font-weight, 700);
+    letter-spacing: var(--marquee-letter-spacing, 0.05em);
+    text-transform: var(--marquee-case, uppercase);
+    color: var(--marquee-color, var(--color-background)) !important;
+  }
+
+  @media screen and (max-width: 749px) {
+    .announcement-marquee__item {
+      font-size: var(--marquee-font-size-mobile, var(--marquee-font-size, 0.8125rem));
+    }
+
+    .announcement--hide-mobile {
+      display: none !important;
+    }
+  }
+
+  @media screen and (min-width: 750px) {
+    .announcement--hide-desktop {
+      display: none !important;
+    }
   }
 
   .announcement-marquee__dot {
-    color: #ffffff !important;
+    color: var(--marquee-color, var(--color-background)) !important;
     opacity: 0.8;
     font-weight: bold;
+  }
+
+  /*
+    snippets/fonts.liquid pins the marquee to the brand font with !important while the brand font is on.
+    Repeat the section's "Font" choice with a higher specificity so that setting is never ignored
+    (the default "Brand font" option resolves to the same brand font, so the default look is unchanged).
+  */
+  .announcement-marquee .announcement-marquee__item {
+    font-family: var(--marquee-font, var(--cro-brand-font, var(--font-heading--family, sans-serif))) !important;
+  }
+
+  .announcement-marquee__item a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  /* Whole-message link (Announcement block "Link"): no underline, the message itself is the link. */
+  .announcement-marquee__item a.announcement-marquee__link {
+    text-decoration: none;
+  }
+
+  /*
+    Section setting "Text color": when filled it wins over the global header text colour that
+    assets/base.css applies inside #header-group (higher specificity, both !important).
+  */
+  #header-group .announcement-marquee.announcement-marquee--custom-color .announcement-marquee__item,
+  #header-group .announcement-marquee.announcement-marquee--custom-color .announcement-marquee__dot,
+  #header-group .announcement-marquee.announcement-marquee--custom-color a,
+  #header-group .announcement-marquee.announcement-marquee--custom-color span {
+    color: var(--marquee-color) !important;
   }
 
   @keyframes marquee-infinite {
@@ -204,7 +417,7 @@
       transform: translateX(0);
     }
     100% {
-      transform: translateX(-50%);
+      transform: translateX(calc(-100% / var(--marquee-copies, 2)));
     }
   }
 {% endstylesheet %}
@@ -218,20 +431,126 @@
     }
   ],
   "enabled_on": {
-    "groups": ["header"]
+    "groups": [
+      "header"
+    ]
   },
   "settings": [
     {
       "type": "checkbox",
       "id": "enable_marquee",
       "label": "Enable Continuous Scrolling Marquee",
-      "default": true
+      "default": true,
+      "info": "On: messages scroll continuously in one line. Off: the announcement blocks below are shown one at a time."
+    },
+    {
+      "type": "header",
+      "content": "Scrolling marquee messages",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "select",
+      "id": "marquee_source",
+      "label": "Marquee messages come from",
+      "options": [
+        {
+          "value": "settings",
+          "label": "The 5 message fields below"
+        },
+        {
+          "value": "blocks",
+          "label": "Announcement blocks"
+        }
+      ],
+      "default": "settings",
+      "info": "Choose Announcement blocks to add, remove and reorder as many messages as you like, each with its own link. The marquee style settings below apply to both.",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "paragraph",
+      "content": "Up to 5 messages scroll in a loop. Leave a message empty to hide it.",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}"
+    },
+    {
+      "type": "text",
+      "id": "marquee_icon_1",
+      "label": "Message 1 icon or emoji",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}"
     },
     {
       "type": "inline_richtext",
       "id": "marquee_text",
-      "label": "Marquee Announcement Text",
-      "default": "FREE SHIPPING WORLDWIDE ON ALL ORDERS OVER $50"
+      "label": "Message 1",
+      "default": "Welcome to our store",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}",
+      "info": "Select text to make it bold or add a link."
+    },
+    {
+      "type": "text",
+      "id": "marquee_icon_2",
+      "label": "Message 2 icon or emoji",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "marquee_text_2",
+      "label": "Message 2",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}",
+      "default": "Browse our latest products",
+      "info": "Select text to make it bold or add a link."
+    },
+    {
+      "type": "text",
+      "id": "marquee_icon_3",
+      "label": "Message 3 icon or emoji",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "marquee_text_3",
+      "label": "Message 3",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}",
+      "default": "Contact us if you have any questions",
+      "info": "Select text to make it bold or add a link."
+    },
+    {
+      "type": "text",
+      "id": "marquee_icon_4",
+      "label": "Message 4 icon or emoji",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "marquee_text_4",
+      "label": "Message 4",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}",
+      "info": "Select text to make it bold or add a link."
+    },
+    {
+      "type": "text",
+      "id": "marquee_icon_5",
+      "label": "Message 5 icon or emoji",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "marquee_text_5",
+      "label": "Message 5",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_source == 'settings' }}",
+      "info": "Select text to make it bold or add a link."
+    },
+    {
+      "type": "text",
+      "id": "marquee_separator",
+      "label": "Separator between messages",
+      "default": "•",
+      "info": "Leave empty for no separator.",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "header",
+      "content": "Scrolling marquee behavior",
+      "visible_if": "{{ section.settings.enable_marquee }}"
     },
     {
       "type": "range",
@@ -241,7 +560,254 @@
       "max": 40,
       "step": 1,
       "unit": "s",
-      "default": 20
+      "default": 20,
+      "visible_if": "{{ section.settings.enable_marquee }}",
+      "info": "Time for one full loop. Lower is faster."
+    },
+    {
+      "type": "select",
+      "id": "marquee_direction",
+      "label": "Scroll direction",
+      "options": [
+        {
+          "value": "left",
+          "label": "Right to left"
+        },
+        {
+          "value": "right",
+          "label": "Left to right"
+        }
+      ],
+      "default": "left",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "marquee_pause_on_hover",
+      "label": "Pause when hovered",
+      "default": true,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "marquee_reduce_motion",
+      "label": "Stop scrolling for visitors who prefer reduced motion",
+      "info": "Recommended for accessibility. Those visitors can swipe the bar instead.",
+      "default": true,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "header",
+      "content": "Scrolling marquee style",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "paragraph",
+      "content": "The solid background shown after scrolling follows Theme settings > CRO: Header, fonts & SEO. Text color: set it below, or leave it empty to follow the header text color from the same place.",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "color",
+      "id": "marquee_text_color",
+      "label": "Text color",
+      "info": "Leave empty to follow the header text color while the overlay header is on, and the theme background color otherwise. If you change the sticky bar color, check that this color stays readable on it.",
+      "visible_if": "{{ section.settings.enable_marquee }}",
+      "default": "{{ settings.color_palette.background }}"
+    },
+    {
+      "type": "select",
+      "id": "marquee_font",
+      "label": "Font",
+      "options": [
+        {
+          "value": "brand",
+          "label": "Brand font"
+        },
+        {
+          "value": "body",
+          "label": "Body"
+        },
+        {
+          "value": "subheading",
+          "label": "Subheading"
+        },
+        {
+          "value": "heading",
+          "label": "Heading"
+        },
+        {
+          "value": "accent",
+          "label": "Accent"
+        }
+      ],
+      "default": "brand",
+      "info": "Brand font is set in Theme settings > CRO: Header, fonts & SEO. While it is off, the theme heading font is used.",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "range",
+      "id": "marquee_font_size",
+      "label": "Text size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 13,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "select",
+      "id": "marquee_font_size_mobile",
+      "label": "Text size on mobile",
+      "options": [
+        {
+          "value": "same",
+          "label": "Same as desktop"
+        },
+        {
+          "value": "10",
+          "label": "10px"
+        },
+        {
+          "value": "11",
+          "label": "11px"
+        },
+        {
+          "value": "12",
+          "label": "12px"
+        },
+        {
+          "value": "13",
+          "label": "13px"
+        },
+        {
+          "value": "14",
+          "label": "14px"
+        },
+        {
+          "value": "16",
+          "label": "16px"
+        },
+        {
+          "value": "18",
+          "label": "18px"
+        }
+      ],
+      "default": "same",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "marquee_bold",
+      "label": "Bold text",
+      "default": true,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "marquee_uppercase",
+      "label": "Uppercase text",
+      "default": true,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "range",
+      "id": "marquee_gap",
+      "label": "Space between messages",
+      "min": 8,
+      "max": 96,
+      "step": 4,
+      "unit": "px",
+      "default": 40,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "range",
+      "id": "marquee_letter_spacing",
+      "label": "Letter spacing",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "default": 5,
+      "info": "In hundredths of the font size. 5 is the standard spacing, 0 is none.",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "range",
+      "id": "marquee_padding",
+      "label": "Bar padding (top and bottom)",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 8,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "color",
+      "id": "marquee_bg_color",
+      "label": "Background color",
+      "default": "{{ settings.color_palette.foreground }}",
+      "info": "Shown at the top of the page, before scrolling. While the overlay header is on (Theme settings > CRO: Header, fonts & SEO > Header overlay), the bar switches to the sticky bar color from there once the page is scrolled, and on pages that do not start with a hero.",
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "range",
+      "id": "marquee_bg_opacity",
+      "label": "Background opacity",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100,
+      "visible_if": "{{ section.settings.enable_marquee }}",
+      "info": "Lower it to let the hero image show through while the overlay header is on."
+    },
+    {
+      "type": "range",
+      "id": "marquee_blur",
+      "label": "Background blur",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "default": 0,
+      "visible_if": "{{ section.settings.enable_marquee }}",
+      "info": "Only visible when the background opacity is below 100%."
+    },
+    {
+      "type": "range",
+      "id": "marquee_border_width",
+      "label": "Bottom border thickness",
+      "min": 0,
+      "max": 5,
+      "step": 0.5,
+      "unit": "px",
+      "default": 1,
+      "visible_if": "{{ section.settings.enable_marquee }}"
+    },
+    {
+      "type": "color",
+      "id": "marquee_border_color",
+      "label": "Bottom border color",
+      "default": "{{ settings.color_palette.background }}",
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_border_width > 0 }}"
+    },
+    {
+      "type": "range",
+      "id": "marquee_border_opacity",
+      "label": "Bottom border opacity",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 15,
+      "visible_if": "{{ section.settings.enable_marquee and section.settings.marquee_border_width > 0 }}"
+    },
+    {
+      "type": "header",
+      "content": "Rotating announcements",
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "range",
@@ -250,11 +816,32 @@
       "min": 2,
       "max": 10,
       "default": 5,
-      "unit": "sec"
+      "unit": "sec",
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "header",
       "content": "t:content.appearance"
+    },
+    {
+      "type": "select",
+      "id": "show_on",
+      "label": "Show on",
+      "options": [
+        {
+          "value": "all",
+          "label": "Desktop and mobile"
+        },
+        {
+          "value": "desktop",
+          "label": "Desktop only"
+        },
+        {
+          "value": "mobile",
+          "label": "Mobile only"
+        }
+      ],
+      "default": "all"
     },
     {
       "type": "select",
@@ -270,13 +857,16 @@
           "label": "t:options.full"
         }
       ],
-      "default": "page-width"
+      "default": "page-width",
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "color",
       "id": "background_color",
       "label": "t:settings.background_color",
-      "placeholder": "t:settings.default"
+      "placeholder": "t:settings.default",
+      "info": "While the overlay header is on (Theme settings > CRO: Header, fonts & SEO), the bar uses the header colors from there once the page is scrolled.",
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "range",
@@ -286,18 +876,20 @@
       "max": 5,
       "step": 0.5,
       "unit": "px",
-      "default": 0
+      "default": 0,
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "color",
       "id": "divider_color",
       "label": "t:settings.divider_color",
       "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.divider_width > 0 }}"
+      "visible_if": "{{ section.settings.enable_marquee == false and section.settings.divider_width > 0 }}"
     },
     {
       "type": "header",
-      "content": "t:content.padding"
+      "content": "t:content.padding",
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "range",
@@ -307,7 +899,8 @@
       "max": 100,
       "step": 1,
       "unit": "px",
-      "default": 15
+      "default": 15,
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     },
     {
       "type": "range",
@@ -317,7 +910,8 @@
       "max": 100,
       "step": 1,
       "unit": "px",
-      "default": 15
+      "default": 15,
+      "visible_if": "{{ section.settings.enable_marquee == false }}"
     }
   ],
   "presets": [
@@ -328,7 +922,9 @@
           "type": "_announcement"
         }
       },
-      "block_order": ["announcement_1"]
+      "block_order": [
+        "announcement_1"
+      ]
     }
   ]
 }

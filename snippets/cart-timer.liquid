@@ -1,81 +1,217 @@
 {% comment %}
   Renders Cart Drawer Reservation Countdown Timer
   Usage: {% render 'cart-timer' %}
+
+  Optional param `only`:
+    'markup' - renders only the <cart-timer> element (used inside the re-rendered drawer body)
+    'assets' - renders only the <style> + <script> (rendered once, outside the re-rendered drawer body,
+               so the component also works when the drawer content is injected after page load)
+    (blank)  - renders everything
+
+  Theme editor settings (Theme settings > CRO groups), all with code fallbacks:
+    cro_cart_timer_enable (default off), cro_cart_timer_text ([timer] token), cro_cart_timer_minutes,
+    cro_cart_timer_expired_text, cro_cart_timer_show_icon, cro_cart_timer_bg_color,
+    cro_cart_timer_border_color, cro_cart_timer_text_color, cro_cart_timer_accent_color
 {% endcomment %}
 
-<cart-timer class="cart-timer">
-  <div class="cart-timer__container">
-    <svg class="cart-timer__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <circle cx="12" cy="12" r="10"></circle>
-      <polyline points="12 6 12 12 16 14"></polyline>
-    </svg>
-    <span class="cart-timer__text">
-      Your cart is reserved for <strong data-cart-countdown>09:59</strong> minutes!
-    </span>
-  </div>
-</cart-timer>
+{%- liquid
+  assign only = only | default: 'all'
 
-<style>
-  .cart-timer {
-    display: block;
-    width: 100%;
-    padding: 0.5rem 1rem;
-    background-color: #fef2f2;
-    border-bottom: 1px solid #fee2e2;
-  }
+  # Off by default: Shopify does not reserve stock for carts, so the merchant has to switch this on deliberately
+  assign cart_timer_enabled = false
+  if settings.cro_cart_timer_enable and settings.cro_cart_timer_text != ''
+    assign cart_timer_enabled = true
+  endif
+-%}
 
-  .cart-timer__container {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    font-size: 0.8125rem;
-    color: #991b1b;
-  }
+{%- if cart_timer_enabled -%}
+  {%- unless only == 'assets' -%}
+    {%- liquid
+      assign cart_timer_text = settings.cro_cart_timer_text | default: 'Your cart is reserved for [timer] minutes'
+      assign cart_timer_expired_text = settings.cro_cart_timer_expired_text
+      assign cart_timer_minutes = settings.cro_cart_timer_minutes | default: 10
 
-  .cart-timer__icon {
-    width: 16px;
-    height: 16px;
-    color: #dc2626;
-    flex-shrink: 0;
-  }
+      # Only the colours that are set are passed on; the stylesheet derives the others from the text colour
+      capture cart_timer_style
+        if settings.cro_cart_timer_bg_color != blank
+          echo '--cart-timer-bg: ' | append: settings.cro_cart_timer_bg_color | append: '; '
+        endif
+        if settings.cro_cart_timer_border_color != blank
+          echo '--cart-timer-border: ' | append: settings.cro_cart_timer_border_color | append: '; '
+        endif
+        if settings.cro_cart_timer_text_color != blank
+          echo '--cart-timer-color: ' | append: settings.cro_cart_timer_text_color | append: '; '
+        endif
+        if settings.cro_cart_timer_accent_color != blank
+          echo '--cart-timer-accent: ' | append: settings.cro_cart_timer_accent_color | append: '; '
+        endif
+      endcapture
 
-  .cart-timer strong {
-    font-weight: 700;
-    color: #dc2626;
-    font-variant-numeric: tabular-nums;
-  }
-</style>
+      assign cart_timer_show_icon = true
+      if settings.cro_cart_timer_show_icon == false
+        assign cart_timer_show_icon = false
+      endif
 
-<script>
-  if (!customElements.get('cart-timer')) {
-    customElements.define(
-      'cart-timer',
-      class CartTimer extends HTMLElement {
-        connectedCallback() {
-          this.initCountdown();
-        }
+      # Duration is minutes minus one second, so a 10 minute timer starts at 09:59
+      assign cart_timer_seconds = cart_timer_minutes | times: 60 | minus: 1 | at_least: 1
+      assign cart_timer_start_mins = cart_timer_seconds | divided_by: 60
+      assign cart_timer_start_secs = cart_timer_seconds | modulo: 60
+      if cart_timer_start_mins < 10
+        assign cart_timer_start_mins = cart_timer_start_mins | prepend: '0'
+      endif
+      if cart_timer_start_secs < 10
+        assign cart_timer_start_secs = cart_timer_start_secs | prepend: '0'
+      endif
+    -%}
+    {%- capture cart_timer_countdown -%}
+      <strong data-cart-countdown>{{ cart_timer_start_mins }}:{{ cart_timer_start_secs }}</strong>
+    {%- endcapture -%}
 
-        initCountdown() {
-          const countdownEl = this.querySelector('[data-cart-countdown]');
-          if (!countdownEl) return;
+    <cart-timer
+      class="cart-timer"
+      data-duration="{{ cart_timer_seconds }}"
+      {% if cart_timer_expired_text != blank %}
+        data-expired-text="{{ cart_timer_expired_text | escape }}"
+      {% endif %}
+      style="{{ cart_timer_style | strip }}"
+    >
+      <div class="cart-timer__container">
+        {%- if cart_timer_show_icon -%}
+          <svg
+            class="cart-timer__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="16"
+            height="16"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        {%- endif -%}
+        <span class="cart-timer__text" data-cart-timer-text>
+          {{ cart_timer_text | escape | replace: '[timer]', cart_timer_countdown }}
+        </span>
+      </div>
+    </cart-timer>
+  {%- endunless -%}
 
-          let seconds = 599; // 9 min 59 sec
+  {%- unless only == 'markup' -%}
+    <style>
+      .cart-timer {
+        display: block;
+        width: 100%;
+        padding: 0.5rem 1rem;
+        background-color: var(
+          --cart-timer-bg,
+          color-mix(in srgb, var(--cart-timer-color, var(--color-foreground)) 6%, transparent)
+        );
+        border-bottom: 1px solid
+          var(--cart-timer-border, color-mix(in srgb, var(--cart-timer-color, var(--color-foreground)) 12%, transparent));
+      }
 
-          const timer = setInterval(() => {
-            if (seconds <= 0) {
-              clearInterval(timer);
-              countdownEl.textContent = '00:00';
-              return;
+      .cart-timer__container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        font-size: 0.8125rem;
+        color: var(--cart-timer-color, var(--color-foreground));
+      }
+
+      .cart-timer__icon {
+        width: 16px;
+        height: 16px;
+        color: var(--cart-timer-accent, var(--color-foreground));
+        flex-shrink: 0;
+      }
+
+      .cart-timer strong {
+        font-weight: 700;
+        color: var(--cart-timer-accent, var(--color-foreground));
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+
+    <script>
+      if (!customElements.get('cart-timer')) {
+        customElements.define(
+          'cart-timer',
+          class CartTimer extends HTMLElement {
+            constructor() {
+              super();
+              this.timer = null;
             }
 
-            seconds--;
-            const mins = Math.floor(seconds / 60);
-            const secs = seconds % 60;
-            countdownEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-          }, 1000);
-        }
+            connectedCallback() {
+              this.initCountdown();
+            }
+
+            disconnectedCallback() {
+              if (this.timer) {
+                clearInterval(this.timer);
+                this.timer = null;
+              }
+            }
+
+            initCountdown() {
+              const countdownEl = this.querySelector('[data-cart-countdown]');
+              const textEl = this.querySelector('[data-cart-timer-text]');
+              const expiredText = this.dataset.expiredText || '';
+              if (!countdownEl && !expiredText) return;
+
+              // Duration (seconds) comes from the theme setting via data-duration
+              const DURATION = parseInt(this.dataset.duration || '599', 10) || 599;
+              let endTime = 0;
+              try {
+                endTime = parseInt(sessionStorage.getItem('cart_timer_end') || '0', 10);
+              } catch (e) {
+                endTime = 0;
+              }
+              const now = Math.floor(Date.now() / 1000);
+
+              // Start a new countdown when none is running, it has expired, or the merchant shortened the duration
+              // (and always in the theme editor, so a changed duration is visible straight away)
+              const inEditor = typeof Shopify !== 'undefined' && Shopify.designMode && !this.hasAttribute('data-started');
+              this.setAttribute('data-started', '');
+              if (!endTime || endTime <= now || endTime - now > DURATION || inEditor) {
+                endTime = now + DURATION;
+                try {
+                  sessionStorage.setItem('cart_timer_end', String(endTime));
+                } catch (e) {}
+              }
+
+              const update = () => {
+                const currentNow = Math.floor(Date.now() / 1000);
+                const remaining = Math.max(0, endTime - currentNow);
+
+                const mins = Math.floor(remaining / 60);
+                const secs = remaining % 60;
+                if (countdownEl) {
+                  countdownEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                }
+
+                if (remaining <= 0) {
+                  if (this.timer) clearInterval(this.timer);
+                  this.timer = null;
+                  if (countdownEl) countdownEl.textContent = '00:00';
+                  // Optional "timer ended" message from the theme settings
+                  if (expiredText && textEl) textEl.textContent = expiredText;
+                }
+              };
+
+              if (this.timer) clearInterval(this.timer);
+              update();
+              if (endTime > Math.floor(Date.now() / 1000)) {
+                this.timer = setInterval(update, 1000);
+              }
+            }
+          }
+        );
       }
-    );
-  }
-</script>
+    </script>
+  {%- endunless -%}
+{%- endif -%}

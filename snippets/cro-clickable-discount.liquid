@@ -1,91 +1,260 @@
 {% comment %}
-  Clickable Auto-Apply Discount Code Banner (Shrine Pro Feature)
-  ConvertStudio Theme
+  Click-to-apply discount code banner
+
+  Every customer-facing part is driven by theme settings
+  (Theme settings > CRO groups > Click-to-apply discount banner, ids "cro_discount_*").
+  Fallbacks match the defaults in config/settings_schema.json. Nothing is rendered until the banner is
+  switched on and a discount code is entered; blank colors are derived from the theme colors.
 {% endcomment %}
 
-<div class="cro-clickable-discount" id="cro-discount-banner" onclick="applyCroDiscount('SCULPT20')">
-  <div class="cro-cd__left">
-    <span class="cro-cd__badge">COUPON UNLOCKED</span>
-    <span class="cro-cd__text">Tap to apply <strong>SCULPT20</strong> for extra 20% OFF</span>
+{%- liquid
+  assign cd_code = settings.cro_discount_code
+  comment
+    Optional per-template / per-product values passed by the Product details block
+    (code_override, text_override). Blank = store-wide values.
+  endcomment
+  if code_override != blank
+    assign cd_code = code_override
+  endif
+  assign cd_code = cd_code | strip
+
+  assign cd_show = false
+  if settings.cro_discount_enable and cd_code != blank
+    assign cd_show = true
+  endif
+-%}
+
+{%- if cd_show -%}
+  {%- liquid
+    assign cd_badge = settings.cro_discount_badge
+    if cd_badge == nil
+      assign cd_badge = 'Discount code'
+    endif
+    assign cd_text = settings.cro_discount_text
+    if cd_text == nil
+      assign cd_text = 'Tap to apply code [code]'
+    endif
+    if text_override != blank
+      assign cd_text = text_override
+    endif
+    assign cd_button = settings.cro_discount_button
+    if cd_button == nil
+      assign cd_button = 'Apply'
+    endif
+    assign cd_applied = settings.cro_discount_applied_label
+    if cd_applied == nil
+      assign cd_applied = 'Applied'
+    endif
+    assign cd_saved = settings.cro_discount_saved_label
+    if cd_saved == nil
+      assign cd_saved = 'Code saved'
+    endif
+    assign cd_rejected = settings.cro_discount_rejected_label
+    if cd_rejected == nil
+      assign cd_rejected = 'Not valid for this cart'
+    endif
+
+    assign cd_code_html = cd_code | escape | prepend: '<strong>' | append: '</strong>'
+    assign cd_text_html = cd_text | escape | replace: '[code]', cd_code_html
+
+    assign cd_bg = settings.cro_discount_bg_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 4%, transparent)'
+    assign cd_bg_hover = settings.cro_discount_hover_bg_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 8%, transparent)'
+    assign cd_border = settings.cro_discount_border_color | default: 'color-mix(in srgb, var(--color-foreground, #000000) 35%, transparent)'
+    assign cd_badge_color = settings.cro_discount_badge_color | default: 'var(--color-foreground, #000000)'
+    assign cd_text_color = settings.cro_discount_text_color | default: 'var(--color-foreground, #000000)'
+    assign cd_btn_bg = settings.cro_discount_button_color | default: 'var(--color-foreground, #000000)'
+    assign cd_btn_text = settings.cro_discount_button_text_color | default: 'var(--color-background, #ffffff)'
+    assign cd_applied_bg = settings.cro_discount_applied_bg_color | default: '#ecfdf5'
+    assign cd_applied_accent = settings.cro_discount_applied_accent_color | default: '#047857'
+    assign cd_applied_badge = settings.cro_discount_applied_badge_color | default: '#047857'
+    assign cd_applied_text = settings.cro_discount_applied_text_color | default: '#065f46'
+    assign cd_radius = settings.cro_discount_radius | default: 10
+  -%}
+
+  <div
+    class="cro-clickable-discount"
+    id="cro-discount-banner"
+    data-cro-discount
+    data-code="{{ cd_code | escape }}"
+    data-applied-label="{{ cd_applied | escape }}"
+    data-saved-label="{{ cd_saved | escape }}"
+    data-rejected-label="{{ cd_rejected | escape }}"
+    style="
+      --cro-cd-bg: {{ cd_bg }};
+      --cro-cd-bg-hover: {{ cd_bg_hover }};
+      --cro-cd-border: {{ cd_border }};
+      --cro-cd-badge: {{ cd_badge_color }};
+      --cro-cd-text: {{ cd_text_color }};
+      --cro-cd-btn-bg: {{ cd_btn_bg }};
+      --cro-cd-btn-text: {{ cd_btn_text }};
+      --cro-cd-applied-bg: {{ cd_applied_bg }};
+      --cro-cd-applied-accent: {{ cd_applied_accent }};
+      --cro-cd-applied-badge: {{ cd_applied_badge }};
+      --cro-cd-applied-text: {{ cd_applied_text }};
+      --cro-cd-radius: {{ cd_radius }}px;
+    "
+  >
+    <div class="cro-cd__left">
+      {%- if cd_badge != blank -%}
+        <span class="cro-cd__badge">{{ cd_badge | escape }}</span>
+      {%- endif -%}
+      {%- if cd_text != blank -%}
+        <span class="cro-cd__text">{{ cd_text_html }}</span>
+      {%- endif -%}
+    </div>
+    {%- if cd_button != blank -%}
+      <button type="button" class="cro-cd__btn" id="cro-discount-btn" data-cro-discount-btn aria-live="polite">{{ cd_button | escape }}</button>
+    {%- endif -%}
   </div>
-  <button type="button" class="cro-cd__btn" id="cro-discount-btn">APPLY NOW</button>
-</div>
 
-<style>
-  .cro-clickable-discount {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 1rem;
-    margin-block: 1rem;
-    background: #fffbeb;
-    border: 2px dashed #f59e0b;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: transform 0.15s ease, background 0.15s ease;
-  }
-
-  .cro-clickable-discount:hover {
-    transform: translateY(-1px);
-    background: #fef3c7;
-  }
-
-  .cro-cd__left {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .cro-cd__badge {
-    font-size: 0.6875rem;
-    font-weight: 800;
-    color: #b45309;
-    letter-spacing: 0.08em;
-  }
-
-  .cro-cd__text {
-    font-size: 0.8125rem;
-    color: #78350f;
-  }
-
-  .cro-cd__btn {
-    font-family: 'Hunter', sans-serif;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.4rem 0.85rem;
-    background: #d97706;
-    color: #ffffff;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  .cro-clickable-discount.is-applied {
-    background: #ecfdf5;
-    border-color: #10b981;
-  }
-
-  .cro-clickable-discount.is-applied .cro-cd__badge {
-    color: #047857;
-  }
-
-  .cro-clickable-discount.is-applied .cro-cd__text {
-    color: #065f46;
-  }
-
-  .cro-clickable-discount.is-applied .cro-cd__btn {
-    background: #10b981;
-  }
-</style>
-
-<script>
-  function applyCroDiscount(code) {
-    const banner = document.getElementById('cro-discount-banner');
-    const btn = document.getElementById('cro-discount-btn');
-    if (banner && btn) {
-      banner.classList.add('is-applied');
-      btn.textContent = '✓ APPLIED!';
-      // Store in session for checkout
-      fetch('/discount/' + code);
+  <style>
+    .cro-clickable-discount {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      margin-block: 1rem;
+      background: var(--cro-cd-bg);
+      border: 2px dashed var(--cro-cd-border);
+      border-radius: var(--cro-cd-radius, 10px);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
     }
-  }
-</script>
+
+    .cro-clickable-discount:hover {
+      transform: translateY(-1px);
+      background: var(--cro-cd-bg-hover);
+    }
+
+    .cro-cd__left {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cro-cd__badge {
+      font-size: 0.6875rem;
+      font-weight: 800;
+      color: var(--cro-cd-badge);
+      letter-spacing: 0.08em;
+    }
+
+    .cro-cd__text {
+      font-size: 0.8125rem;
+      color: var(--cro-cd-text);
+    }
+
+    .cro-cd__btn {
+      font-family: var(--cro-brand-font, var(--font-heading--family, sans-serif));
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.4rem 0.85rem;
+      background: var(--cro-cd-btn-bg);
+      color: var(--cro-cd-btn-text);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .cro-clickable-discount.is-applied,
+    .cro-clickable-discount.is-applied:hover {
+      background: var(--cro-cd-applied-bg);
+      border-color: var(--cro-cd-applied-accent);
+    }
+
+    .cro-clickable-discount.is-applied .cro-cd__badge {
+      color: var(--cro-cd-applied-badge);
+    }
+
+    .cro-clickable-discount.is-applied .cro-cd__text {
+      color: var(--cro-cd-applied-text);
+    }
+
+    .cro-clickable-discount.is-applied .cro-cd__btn {
+      background: var(--cro-cd-applied-accent);
+      color: #ffffff;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cro-clickable-discount {
+        transition: none;
+      }
+
+      .cro-clickable-discount:hover {
+        transform: none;
+      }
+    }
+  </style>
+
+  <script>
+    (function () {
+      // The banner lives inside the product details block, which can be
+      // re-rendered, so the listener is delegated and registered only once.
+      if (window.__croDiscountInit) return;
+      window.__croDiscountInit = true;
+
+      const cartUrl = {{ routes.cart_url | append: '.js' | json }};
+      const cartUpdateUrl = {{ routes.cart_update_url | append: '.js' | json }};
+      const discountUrl = {{ routes.root_url | append: '/discount/' | replace: '//', '/' | json }};
+      const sameCode = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+
+      const updateCodes = async (codes) => {
+        const response = await fetch(cartUpdateUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ discount: codes.join(',') }),
+        });
+        if (!response.ok) throw new Error('Cart update failed');
+        return response.json();
+      };
+
+      // Adds the code to the cart, keeping codes already there.
+      // Resolves to "applied", "rejected" (then the code is taken out again) or "saved" (empty cart).
+      const addToCart = async (code) => {
+        const cart = await (await fetch(cartUrl, { headers: { Accept: 'application/json' } })).json();
+        if (!cart.item_count) {
+          // Shopify remembers the code for the next cart
+          await fetch(discountUrl + encodeURIComponent(code), { method: 'GET' });
+          return 'saved';
+        }
+        const kept = (cart.discount_codes || []).map((d) => d.code).filter((c) => !sameCode(c, code));
+        const updated = await updateCodes([...kept, code]);
+        if ((updated.discount_codes || []).some((d) => sameCode(d.code, code) && d.applicable === true)) return 'applied';
+        await updateCodes(kept);
+        return 'rejected';
+      };
+
+      const applyDiscount = async (banner) => {
+        const code = banner.dataset.code;
+        if (!code || banner.dataset.busy || banner.classList.contains('is-applied')) return;
+        banner.dataset.busy = 'true';
+        const btn = banner.querySelector('[data-cro-discount-btn]');
+        const setLabel = (label) => {
+          if (btn && label) btn.textContent = label;
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).catch(() => {});
+        }
+
+        // The banner only claims what Shopify confirmed. After a network error it stays as it is, ready to retry.
+        const result = await addToCart(code).catch(() => '');
+        if (result === 'applied') banner.classList.add('is-applied');
+        if (result) setLabel(banner.dataset[result + 'Label']);
+        delete banner.dataset.busy;
+      };
+
+      document.addEventListener('click', (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        const banner = target ? target.closest('[data-cro-discount]') : null;
+        if (banner) applyDiscount(banner);
+      });
+
+      // Backwards compatible global helper
+      window.applyCroDiscount = () => {
+        const banner = document.querySelector('[data-cro-discount]');
+        if (banner) applyDiscount(banner);
+      };
+    })();
+  </script>
+{%- endif -%}

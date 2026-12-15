@@ -30,6 +30,7 @@
   <div
     class="collection-image spacing-style collection-image-{{ block.id }}"
     style="--ratio: {{ ratio }}; --image-width: {{ image_width }}%; {% render 'spacing-style', settings: block_settings %}"
+    {{ block.shopify_attributes }}
   >
     {% liquid
       assign media_width_desktop = 100 | divided_by: 2 | append: 'vw'

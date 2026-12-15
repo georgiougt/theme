@@ -4,7 +4,29 @@
 {%- assign plain_text = block_settings.text | strip_newlines | strip_html | strip -%}
 {%- assign block_index = section.blocks | find_index: 'id', block.id -%}
 
-{%- unless plain_text == '' -%}
+{%- liquid
+  # Marquee on (Announcement bar section): the block is either a marquee message or not shown at all.
+  assign marquee_on = true
+  if section.settings.enable_marquee == false
+    assign marquee_on = false
+  endif
+-%}
+
+{%- if marquee_on -%}
+  {%- if section.settings.marquee_source == 'blocks' and plain_text != '' -%}
+    <span class="announcement-marquee__item" {{ block.shopify_attributes }}>
+      {%- if block_settings.link != blank -%}
+        {%- comment -%} Links inside the text are dropped here so links are never nested. {%- endcomment -%}
+        <a class="announcement-marquee__link" href="{{ block_settings.link }}">{{ block_settings.text | strip_html }}</a>
+      {%- else -%}
+        {{- block_settings.text -}}
+      {%- endif -%}
+    </span>
+    {%- if section.settings.marquee_separator != blank -%}
+      <span class="announcement-marquee__dot" aria-hidden="true">{{ section.settings.marquee_separator | escape }}</span>
+    {%- endif -%}
+  {%- endif -%}
+{%- elsif plain_text != '' -%}
   <slideshow-slide
     ref="slides[]"
     class="
@@ -42,7 +64,7 @@
       </a>
     {% endif %}
   </slideshow-slide>
-{%- endunless -%}
+{%- endif -%}
 
 {% stylesheet %}
   .text-block:not(.text-block--full-width).rte,
@@ -121,6 +143,10 @@
   "tag": null,
   "settings": [
     {
+      "type": "paragraph",
+      "content": "Marquee off: announcements rotate one at a time. Marquee on: announcement blocks are only shown when \"Marquee messages come from\" is set to \"Announcement blocks\" in the Announcement bar section; the text and link are used and the look follows the section's marquee style settings."
+    },
+    {
       "type": "inline_richtext",
       "id": "text",
       "label": "t:settings.text",
@@ -129,7 +155,8 @@
     {
       "type": "url",
       "id": "link",
-      "label": "t:settings.link"
+      "label": "t:settings.link",
+      "info": "Makes the whole announcement clickable."
     },
     {
       "type": "header",
@@ -319,7 +346,8 @@
       "type": "color",
       "id": "text_color",
       "label": "t:settings.text_color",
-      "placeholder": "t:settings.default"
+      "placeholder": "t:settings.default",
+      "info": "While the overlay header is on (Theme settings > CRO: Header, fonts & SEO), the header text color from there is used instead."
     }
   ],
   "presets": [

@@ -17,7 +17,7 @@
         "announcement_BxgCk9": {
           "type": "_announcement",
           "settings": {
-            "text": "🚚 FREE SHIPPING WORLDWIDE ON ALL ORDERS OVER $50 🚀",
+            "text": "Welcome to our store",
             "font": "var(--font-subheading--family)",
             "font_size": "0.75rem",
             "letter_spacing": "normal",
@@ -32,7 +32,7 @@
       "name": "t:names.announcement_bar",
       "settings": {
         "enable_marquee": true,
-        "marquee_text": "FREE SHIPPING WORLDWIDE ON ALL ORDERS OVER $50",
+        "marquee_text": "Welcome to our store",
         "marquee_speed": 20,
         "speed": 5,
         "section_width": "page-width",
@@ -97,7 +97,7 @@
         "divider_width": 0,
         "divider_size": "page-width",
         "border_width": 0,
-        "background_color_top": "rgba(0,0,0,0)",
+        "background_color_top": "{{ settings.color_palette.background }}",
         "enable_transparent_header_home": true,
         "enable_transparent_header_product": false,
         "enable_transparent_header_collection": false

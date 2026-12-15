@@ -36,6 +36,18 @@
     assign initial_quantity = current_variant.quantity_rule.min | default: 1
   %}
 
+  {% comment %}
+    The CRO sticky bar (snippets/sticky-add-to-cart.liquid, Theme settings > CRO groups >
+    Sticky Add to Cart Bar) uses the same <sticky-add-to-cart> tag and replaces this bar. Rendering both
+    stacks two fixed bars on top of each other, so this one is skipped while the CRO bar is on.
+  {% endcomment %}
+  {% liquid
+    assign cro_sticky_bar_active = false
+    if template.name == 'product' and settings.sticky_atc_enable
+      assign cro_sticky_bar_active = true
+    endif
+  %}
+  {% unless cro_sticky_bar_active %}
   <sticky-add-to-cart
     class="sticky-add-to-cart"
     data-variant-available="{{ current_variant.available }}"
@@ -170,6 +182,7 @@
       </button>
     </div>
   </sticky-add-to-cart>
+  {% endunless %}
 
   {% render 'add-to-cart-button-styles' %}
 {% endif %}
@@ -446,6 +459,7 @@
       "type": "checkbox",
       "id": "enable_sticky_add_to_cart",
       "label": "t:settings.enable_sticky_add_to_cart",
+      "info": "The theme's built-in floating bar. While Theme settings > CRO: Product page > Sticky Add to Cart Bar is on, that bar (with its own texts, colors and mobile/desktop options) is shown on product pages instead of this one.",
       "default": true
     },
     {
