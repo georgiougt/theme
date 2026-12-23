@@ -113,7 +113,7 @@
           {%- liquid
             assign bs = block.settings
             assign card_alt = bs.image_alt | default: bs.image.alt | default: bs.handle
-            assign placeholder_name = forloop.index0 | modulo: 2 | plus: 1 | prepend: 'lifestyle-'
+            assign placeholder_name = 'image'
             assign card_tag = 'div'
             if bs.link != blank
               assign card_tag = 'a'
@@ -176,7 +176,7 @@
       {%- else -%}
         {%- comment -%} Placeholder cards: shown only while the section has no Video card blocks (can be switched off in the section settings). {%- endcomment -%}
         {%- for i in (1..2) -%}
-          {%- assign placeholder_name = 'lifestyle-' | append: i -%}
+          {%- assign placeholder_name = 'image' -%}
           <div class="tv-card">
             {{ placeholder_name | placeholder_svg_tag: 'tv-img tv-img--placeholder' }}
             <div class="tv-overlay">

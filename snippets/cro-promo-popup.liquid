@@ -120,6 +120,25 @@
       if pp_guarantee == 'You can unsubscribe at any time.'
         assign pp_guarantee = ''
       endif
+      # Same for the first step: the untouched defaults ask for an email that this mode has no field for
+      if pp_badge == 'Newsletter'
+        assign pp_badge = ''
+      endif
+      if pp_title == 'Join our newsletter'
+        assign pp_title = ''
+        if pp_code != blank
+          assign pp_title = 'A discount code for you'
+        endif
+      endif
+      if pp_text == 'Enter your email address to receive news and updates from our store.'
+        assign pp_text = ''
+      endif
+      if pp_button == 'Sign up'
+        assign pp_button = 'Continue'
+        if pp_code != blank
+          assign pp_button = 'Show code'
+        endif
+      endif
     endif
 
     # Colours default to the theme palette. Empty ones (text, small print, borders, tinted surfaces) are derived

@@ -1,4 +1,18 @@
 
+{% liquid
+  assign social_links = 'facebook_url,instagram_url,youtube_url,tiktok_url,twitter_url,threads_url,linkedin_url,bluesky_url,snapchat_url,pinterest_url,tumblr_url,vimeo_url,custom_url' | split: ','
+
+  # With no link filled in, the storefront gets no markup at all (the theme editor keeps the wrapper so the block stays selectable)
+  assign has_social_links = false
+  for link_key in social_links
+    if block.settings[link_key] != blank
+      assign has_social_links = true
+      break
+    endif
+  endfor
+%}
+
+{% if has_social_links or request.design_mode %}
 <div
   class="social-icons__wrapper social-icons__wrapper--{{ block.id }}"
   {{ block.shopify_attributes }}
@@ -10,9 +24,6 @@
       }
     {% endstyle %}
   {% endif %}
-  {% liquid
-    assign social_links = 'facebook_url,instagram_url,youtube_url,tiktok_url,twitter_url,threads_url,linkedin_url,bluesky_url,snapchat_url,pinterest_url,tumblr_url,vimeo_url,custom_url' | split: ','
-  %}
 
   {% for link_key in social_links %}
     {% liquid
@@ -112,6 +123,7 @@
     {% endif %}
   {% endfor %}
 </div>
+{% endif %}
 
 {% stylesheet %}
   .social-icons__wrapper {

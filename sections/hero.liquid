@@ -367,7 +367,7 @@
           assign placeholder_attributes = placeholder_attributes | append: ' aria-hidden="true"'
         endif
       -%}
-      {{ 'hero-apparel-1' | placeholder_svg_tag: placeholder_class | replace_first: '<svg', placeholder_attributes }}
+      {{ 'image' | placeholder_svg_tag: placeholder_class | replace_first: '<svg', placeholder_attributes }}
     {%- else -%}
       <div class="{{ placeholder_class }} hero__placeholder--empty"></div>
     {%- endif -%}
@@ -402,7 +402,7 @@
     }}
   {% endif %}
   {% if media_count == 0 and show_placeholder %}
-    {{ 'hero-apparel-1' | placeholder_svg_tag: 'hero__media' }}
+    {{ 'image' | placeholder_svg_tag: 'hero__media' }}
   {% endif %}
 {% endcapture %}
 
@@ -486,7 +486,7 @@
             }}
         {% endif %}
         {% if media_count == 0 %}
-          {{ 'hero-apparel-1' | placeholder_svg_tag: 'hero__media' }}
+          {{ 'image' | placeholder_svg_tag: 'hero__media' }}
         {% endif %}
       {% endif %}
     {% endif %}
