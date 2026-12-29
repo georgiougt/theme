@@ -195,6 +195,7 @@
 <div
   class="cro-quantity-breaks"
   data-cro-quantity-breaks
+  data-product-id="{{ product.id }}"
   style="--qb-bg: {{ qb_bg }}; --qb-text: {{ qb_text }}; --qb-accent: {{ qb_accent }}; --qb-selected-bg: {{ qb_selected_bg }}; --qb-highlight: {{ qb_highlight }}; --qb-highlight-bg: {{ qb_highlight_bg }}; --qb-highlight-shadow: {{ qb_highlight_shadow }}; --qb-badge-text: {{ qb_badge_text }}; --qb-radius: {{ qb_radius }}px; --qb-card-radius: {{ qb_card_radius }}px; --qb-muted: {{ qb_muted }}; --qb-border: {{ qb_border }}; --qb-border-hover: {{ qb_border_hover }}; --qb-faint: {{ qb_faint }};"
 >
   {%- if qb_title != blank or qb_subtitle != blank -%}
@@ -404,14 +405,27 @@
     if (window.__croQuantityBreaksInit) return;
     window.__croQuantityBreaksInit = true;
 
-    // Everything is scoped to the section (or quick view dialog) that holds the quantity breaks, so other
-    // product forms and the cart's own quantity fields on the page are never touched.
+    // Everything is scoped to the product (<product-info>, also inside a quick add modal) that holds the
+    // quantity breaks, so other product forms and the cart's own quantity fields on the page are never touched.
     function scopeOf(el) {
-      return el.closest('.shopify-section, dialog') || document;
+      return el.closest('product-info') || el.closest('gaia-modal, .shopify-section') || document;
     }
 
+    // Quantity fields of the buy form in that scope
+    function quantityInputs(scope) {
+      const selector =
+        scope instanceof Element && scope.matches('product-info')
+          ? 'input[name="quantity"]'
+          : 'form[data-type="add-to-cart-form"] input[name="quantity"]';
+      return Array.from(scope.querySelectorAll(selector)).filter((input) => !input.closest('gaia-sticky-bar'));
+    }
+
+    // The quantity breaks of the main product (not the ones inside a quick add modal or a product card)
     function isMainContainer(container) {
-      return document.querySelector('.cro-quantity-breaks') === container;
+      const main = Array.from(document.querySelectorAll('.cro-quantity-breaks')).find(
+        (el) => !el.closest('gaia-modal, [data-product-card]')
+      );
+      return main === container;
     }
 
     function selectCard(container, card) {
@@ -426,7 +440,7 @@
       const value = String(qty);
 
       // 1. Quantity inputs of this product form (and the sticky bar for the main product) that still differ
-      const inputs = Array.from(scope.querySelectorAll('input[name="quantity"]'));
+      const inputs = quantityInputs(scope);
       if (isMainContainer(container)) {
         inputs.push(...document.querySelectorAll('[data-sticky-quantity-input]'));
       }
@@ -437,13 +451,7 @@
         input.value = value;
       });
 
-      // 2. Let the theme's quantity selector announce the new value (price per item, sticky bar, +/- states)
-      const qtyComponent = scope.querySelector('quantity-selector-component');
-      if (qtyComponent && stale.some((input) => qtyComponent.contains(input))) {
-        qtyComponent.onQuantityChange?.();
-        qtyComponent.updateButtonStates?.();
-      }
-
+      // 2. Announce the new value like a shopper's own edit would (the buy form reads the field on submit)
       stale.forEach((input) => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -468,15 +476,13 @@
       let container = null;
       let input = null;
       if (target.hasAttribute('data-sticky-quantity-input')) {
-        container = document.querySelector('.cro-quantity-breaks');
+        container = Array.from(document.querySelectorAll('.cro-quantity-breaks')).find(isMainContainer) || null;
         input = target;
       } else if (target.getAttribute('name') === 'quantity') {
-        container = scopeOf(target).querySelector('.cro-quantity-breaks');
+        // Only the buy form of a product: the cart's quantity fields have no <product-info> around them
+        const scope = target.closest('product-info') || target.closest('gaia-modal');
+        container = scope ? scope.querySelector('.cro-quantity-breaks') : null;
         input = target;
-      } else if (e.type === 'quantity-selector:update' && !target.closest('cart-items-component, .cart-items')) {
-        // The theme's quantity selector announces + / - clicks with this event (no native input event)
-        input = target.querySelector('input[name="quantity"]');
-        if (input) container = scopeOf(target).querySelector('.cro-quantity-breaks');
       }
       if (!container || !input) return;
 
@@ -488,8 +494,9 @@
       if (matchingCard) selectCard(container, matchingCard);
     }
 
+    // Typing fires "input"; the theme's + / - buttons fire a bubbling "change" on the field
     document.addEventListener('input', onQuantityChanged);
-    document.addEventListener('quantity-selector:update', onQuantityChanged);
+    document.addEventListener('change', onQuantityChanged);
 
     // On load (and when the section is re-rendered in the theme editor) the quantity field takes the
     // quantity of the pre-selected option, so what is highlighted is what gets added to the cart.
@@ -509,28 +516,42 @@
     }
     document.addEventListener('shopify:section:load', (e) => initContainers(e.target));
 
-    // Variant change: the variant picker fetches the section again; copy the new per-item prices from it.
-    document.addEventListener('shopify:product:select', function (e) {
-      const target = e.target instanceof Element ? e.target : null;
-      if (!target || target.closest('product-card') || !e.promise || typeof e.promise.then !== 'function') return;
-      const container = scopeOf(target).querySelector('.cro-quantity-breaks');
-      if (!container) return;
+    // Variant change: the theme announces "variant:change" with the re-rendered section
+    // (detail: sectionId, productId, variant, html). Copy the new per-item prices from it.
+    document.addEventListener('variant:change', function (e) {
+      const detail = e.detail || {};
+      const html = detail.html;
 
-      e.promise
-        .then(function (result) {
-          const html = result && result.detail ? result.detail.html : null;
-          if (!html || typeof html.querySelector !== 'function') return;
-          // Same section in the fetched page first, so a second product section never supplies the prices
-          const scope = scopeOf(container);
-          const freshScope = scope instanceof Element && scope.id ? html.getElementById(scope.id) : null;
-          const fresh = (freshScope || html).querySelector('.cro-quantity-breaks');
-          if (!fresh) return;
-          const freshPrices = fresh.querySelectorAll('.cro-qb__card-price');
-          container.querySelectorAll('.cro-qb__card-price').forEach(function (el, index) {
-            if (freshPrices[index]) el.innerHTML = freshPrices[index].innerHTML;
-          });
-        })
-        .catch(function () {});
+      document.querySelectorAll('.cro-quantity-breaks').forEach(function (container) {
+        // Only the widget of the product that changed: same product, and the same section when both are known.
+        // Product cards never hold this widget; a quick add of another product announces another product id.
+        const productId = container.getAttribute('data-product-id');
+        if (productId && detail.productId != null && String(detail.productId) !== productId) return;
+        const host = container.closest('product-info');
+        const sectionId = host ? host.getAttribute('data-section-id') : '';
+        if (sectionId && detail.sectionId && String(detail.sectionId) !== sectionId) return;
+
+        if (html && typeof html.querySelector === 'function') {
+          const fresh = html.querySelector('.cro-quantity-breaks');
+          if (fresh) {
+            const freshPrices = fresh.querySelectorAll('.cro-qb__card-price');
+            container.querySelectorAll('.cro-qb__card-price').forEach(function (el, index) {
+              if (freshPrices[index]) el.innerHTML = freshPrices[index].innerHTML;
+            });
+          }
+        }
+
+        // The buy area is re-rendered with the variant (quantity back to 1): put the chosen option's
+        // quantity back, so what is highlighted is still what gets added to the cart.
+        const resync = function () {
+          if (!container.isConnected) return;
+          const checked = container.querySelector('input[name="cro_qty_break"]:checked');
+          const card = checked ? checked.closest('.cro-qb__card') : null;
+          if (card) syncQuantity(container, card.getAttribute('data-quantity'));
+        };
+        resync();
+        requestAnimationFrame(resync);
+      });
     });
   })();
 </script>

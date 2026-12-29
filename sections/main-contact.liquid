@@ -1,0 +1,364 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'page'
+      assign container_class = 'container'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container container--narrow'
+  endcase
+
+  assign form_id = 'ContactForm-' | append: section.id
+  assign button_label = s.button_label
+  if button_label == blank
+    assign button_label = 'contact.form.submit' | t
+  endif
+-%}
+
+<div class="section main-contact main-contact--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    <div class="main-contact__inner">
+      {%- if s.heading != blank or s.text != blank -%}
+        <div class="main-contact__header">
+          {%- if s.heading != blank -%}
+            <{{ s.heading_tag }} class="main-contact__heading h3">{{ s.heading | escape }}</{{ s.heading_tag }}>
+          {%- endif -%}
+          {%- if s.text != blank -%}
+            <div class="main-contact__text rte">{{ s.text }}</div>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+
+      {%- form 'contact', id: form_id, class: 'main-contact__form' -%}
+        {%- if form.posted_successfully? -%}
+          <div class="main-contact__status main-contact__status--success" role="status" tabindex="-1" autofocus>
+            {%- render 'icon', name: 'check' -%}
+            <span>
+              {%- if s.success_message != blank -%}
+                {{- s.success_message | escape -}}
+              {%- else -%}
+                {{- 'contact.form.success' | t -}}
+              {%- endif -%}
+            </span>
+          </div>
+        {%- elsif form.errors -%}
+          <div class="main-contact__status main-contact__status--error" role="alert" tabindex="-1" autofocus>
+            <p class="main-contact__status-title">{{ 'contact.form.error_heading' | t }}</p>
+            <ul class="main-contact__errors" role="list">
+              {%- for field in form.errors -%}
+                <li>
+                  {%- if field == 'form' -%}
+                    {{ form.errors.messages[field] }}
+                  {%- else -%}
+                    <a href="#{{ form_id }}-{{ field }}">
+                      {{- form.errors.translated_fields[field] | capitalize }} {{ form.errors.messages[field] -}}
+                    </a>
+                  {%- endif -%}
+                </li>
+              {%- endfor -%}
+            </ul>
+          </div>
+        {%- endif -%}
+
+        <p class="main-contact__required-note text-small text-muted">{{ 'contact.form.required_note' | t }}</p>
+
+        <div class="main-contact__fields">
+          <div class="field main-contact__field">
+            <label class="field__label" for="{{ form_id }}-name">{{ 'contact.form.name' | t }}</label>
+            <input
+              class="input"
+              type="text"
+              id="{{ form_id }}-name"
+              name="contact[name]"
+              autocomplete="name"
+              value="{% if form.name %}{{ form.name | escape }}{% elsif customer %}{{ customer.name | escape }}{% endif %}"
+            >
+          </div>
+
+          <div class="field main-contact__field">
+            <label class="field__label" for="{{ form_id }}-email">
+              {{- 'contact.form.email' | t }} <span aria-hidden="true">*</span>
+            </label>
+            <input
+              class="input"
+              type="email"
+              id="{{ form_id }}-email"
+              name="contact[email]"
+              autocomplete="email"
+              autocapitalize="off"
+              spellcheck="false"
+              required
+              aria-required="true"
+              value="{% if form.email %}{{ form.email | escape }}{% elsif customer %}{{ customer.email | escape }}{% endif %}"
+              {% if form.errors contains 'email' %}
+                aria-invalid="true"
+                aria-describedby="{{ form_id }}-email-error"
+              {% endif %}
+            >
+            {%- if form.errors contains 'email' -%}
+              <p class="field__error" id="{{ form_id }}-email-error">
+                {{- form.errors.translated_fields.email | capitalize }} {{ form.errors.messages.email -}}
+              </p>
+            {%- endif -%}
+          </div>
+
+          {%- if s.show_phone -%}
+            <div class="field main-contact__field main-contact__field--wide">
+              <label class="field__label" for="{{ form_id }}-phone">
+                {{- 'contact.form.phone' | t }} <span class="text-muted">({{ 'contact.form.optional' | t }})</span>
+              </label>
+              <input
+                class="input"
+                type="tel"
+                id="{{ form_id }}-phone"
+                name="contact[phone]"
+                autocomplete="tel"
+                value="{% if form.phone %}{{ form.phone | escape }}{% endif %}"
+              >
+            </div>
+          {%- endif -%}
+
+          <div class="field main-contact__field main-contact__field--wide">
+            <label class="field__label" for="{{ form_id }}-body">
+              {{- 'contact.form.message' | t }} <span aria-hidden="true">*</span>
+            </label>
+            <textarea
+              class="textarea"
+              id="{{ form_id }}-body"
+              name="contact[body]"
+              rows="6"
+              required
+              aria-required="true"
+            >
+              {{- form.body | escape -}}
+            </textarea>
+          </div>
+        </div>
+
+        <div class="main-contact__actions">
+          <button type="submit" class="button">{{ button_label | escape }}</button>
+        </div>
+      {%- endform -%}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .main-contact__inner {
+    max-width: 640px;
+  }
+
+  .main-contact--center .main-contact__inner {
+    margin-inline: auto;
+  }
+
+  .main-contact--center .main-contact__header {
+    text-align: center;
+  }
+
+  .main-contact__header {
+    margin-bottom: 24px;
+  }
+
+  .main-contact__heading {
+    margin: 0 0 8px;
+  }
+
+  .main-contact__text > :last-child {
+    margin-bottom: 0;
+  }
+
+  .main-contact__required-note {
+    margin: 0 0 16px;
+  }
+
+  .main-contact__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .main-contact__field {
+    margin: 0;
+  }
+
+  .main-contact__field .input,
+  .main-contact__field .textarea {
+    width: 100%;
+  }
+
+  .main-contact__field .textarea {
+    resize: vertical;
+  }
+
+  .main-contact__actions {
+    margin-top: 24px;
+  }
+
+  .main-contact--center .main-contact__actions {
+    text-align: center;
+  }
+
+  .main-contact__status {
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-input, 0);
+  }
+
+  .main-contact__status:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .main-contact__status--success {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-success);
+  }
+
+  .main-contact__status--success .icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  .main-contact__status--error {
+    color: var(--color-error);
+  }
+
+  .main-contact__status-title {
+    margin: 0 0 4px;
+    font-weight: 600;
+  }
+
+  .main-contact__errors {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .main-contact__errors a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  @media (min-width: 750px) {
+    .main-contact__fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .main-contact__field--wide {
+      grid-column: 1 / -1;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Contact form",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Messages are sent to the store email address set in your Shopify admin."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading level",
+      "options": [
+        { "value": "h1", "label": "H1 (main page heading)" },
+        { "value": "h2", "label": "H2 (section heading)" },
+        { "value": "h3", "label": "H3 (smaller heading)" }
+      ],
+      "default": "h2"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Text above the form"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_phone",
+      "label": "Ask for a phone number (optional field)",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "default": "Send message"
+    },
+    {
+      "type": "text",
+      "id": "success_message",
+      "label": "Message shown after sending",
+      "default": "Thanks for your message. We will get back to you as soon as we can."
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Form position",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "narrow"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 32
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 80
+    }
+  ]
+}
+{% endschema %}

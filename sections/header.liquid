@@ -1,1758 +1,1237 @@
+{%- comment -%}
+  Header (Gaia): logo, desktop navigation, search with live results, account, cart, mobile menu drawer.
+  Publishes --header-height on :root. Overlay behaviour lives in snippets/header-overlay.liquid.
+{%- endcomment -%}
 
+{%- liquid
+  assign menu = section.settings.menu
 
-{% liquid
-  assign order = 'logo,menu,localization,search,drawer_search,actions'
-
-  if shop.customer_accounts_enabled
-    assign order = 'drawer_search,logo,menu,localization,search,actions'
+  assign logo_position = section.settings.logo_position
+  assign menu_position = section.settings.menu_position
+  if logo_position == 'center' and menu_position != 'below'
+    assign menu_position = 'left'
   endif
 
-  assign rows = 'top,bottom' | split: ','
-  assign search_style = 'none'
-
-  if section.settings.show_search
-    assign search_style = 'modal'
+  assign show_account = false
+  if section.settings.show_account and shop.customer_accounts_enabled
+    assign show_account = true
   endif
 
-  if section.settings.show_search
-    render 'slideshow-styles'
+  assign show_country = false
+  if section.settings.show_country and localization.available_countries.size > 1
+    assign show_country = true
   endif
 
-  if section.settings.enable_transparent_header_home and template.name == 'index'
-    assign transparent = 'always'
-    assign transparent_text_color_setting = section.settings.text_color_transparent_home
-  elsif section.settings.enable_transparent_header_product and template.name == 'product'
-    assign transparent = 'always'
-    assign transparent_text_color_setting = section.settings.text_color_transparent_product
-  elsif section.settings.enable_transparent_header_collection and template.name == 'collection'
-    assign transparent = 'always'
-    assign transparent_text_color_setting = section.settings.text_color_transparent_collection
+  assign show_language = false
+  if section.settings.show_language and localization.available_languages.size > 1
+    assign show_language = true
   endif
 
-  if section.settings.enable_sticky_header == 'always'
-    assign sticky = 'always'
-  elsif section.settings.enable_sticky_header == 'scroll-up'
-    assign sticky = 'scroll-up'
+  assign cart_opens_drawer = false
+  if settings.cart_type == 'drawer' and template.name != 'cart'
+    assign cart_opens_drawer = true
   endif
 
-  if transparent and sticky
-    assign transparent = 'not-sticky'
-  endif
+  assign logo_width = settings.logo_width | default: 120
+  assign search_id = 'header-search-' | append: section.id
+-%}
 
-  assign text_color_transparent = transparent_text_color_setting | default: settings.page_text_color
-  assign transparent_text_brightness = text_color_transparent | color_brightness
-  if transparent_text_brightness > 128
-    assign transparent_text_contrast = 'var(--palette-darkest)'
-  else
-    assign transparent_text_contrast = 'var(--palette-lightest)'
-  endif
-
-  # Cart bubble colors: custom styles apply in every header state; default
-  # mirrors the top row's effective text color, with a contrasting text color.
-  if section.settings.bubble_style == 'custom' or section.settings.text_color_top != blank or section.settings.background_color_top != blank
-    assign cart_bubble_color_override = true
-  endif
-  if cart_bubble_color_override
-    if section.settings.bubble_style == 'custom'
-      assign cart_bubble_background = section.settings.bubble_background_color | default: section.settings.text_color_top | default: settings.page_text_color
-      assign cart_bubble_text = section.settings.bubble_text_color | default: section.settings.background_color_top | default: settings.page_background_color
-    elsif section.settings.text_color_top != blank
-      assign cart_bubble_background = section.settings.text_color_top
-      if section.settings.background_color_top != blank
-        assign cart_bubble_text = section.settings.background_color_top
-      else
-        assign cart_bubble_bg_brightness = cart_bubble_background | color_brightness
-        if cart_bubble_bg_brightness > 128
-          assign cart_bubble_text = 'var(--palette-darkest)'
-        else
-          assign cart_bubble_text = 'var(--palette-lightest)'
-        endif
-      endif
-    elsif section.settings.background_color_top != blank
-      assign bg_top = section.settings.background_color_top
-      assign bg_top_brightness = bg_top | color_brightness
-      assign cart_bubble_text = bg_top
-      if bg_top_brightness > 128
-        assign cart_bubble_background = 'var(--palette-darkest)'
-      else
-        assign cart_bubble_background = 'var(--palette-lightest)'
-      endif
-    endif
-  endif
-
-  capture logo
-    content_for 'block', type: '_header-logo', id: 'header-logo'
-  endcapture
-
-  capture menu
-    content_for 'block', type: '_header-menu', id: 'header-menu'
-  endcapture
-
-  capture drawer_menu
-    content_for 'block', type: '_header-menu', id: 'header-menu', variant: 'mobile'
-  endcapture
-
-  capture navigation_bar
-    content_for 'block', type: '_header-menu', id: 'header-menu', variant: 'navigation_bar', transparent: transparent
-  endcapture
-
-  capture actions
-    render 'header-actions', customer_account_menu: section.settings.customer_account_menu, display_style: section.settings.actions_display_style, section: section
-  endcapture
-
-  if shop.customer_accounts_enabled
-    assign search_class = 'search-action--hidden-on-drawer'
-  endif
-
-  # Handle localization positioning
-  if section.settings.localization_position == 'left'
-    if section.settings.search_position == 'left'
-      if shop.customer_accounts_enabled
-        assign order = 'drawer_search,logo,search,localization,menu,actions'
-      else
-        assign order = 'logo,search,localization,menu,drawer_search,actions'
-      endif
-    else
-      if shop.customer_accounts_enabled
-        assign order = 'drawer_search,logo,localization,menu,search,actions'
-      else
-        assign order = 'logo,localization,menu,search,drawer_search,actions'
-      endif
-    endif
-  else
-    if section.settings.search_position == 'left'
-      if shop.customer_accounts_enabled
-        assign order = 'drawer_search,logo,search,menu,localization,actions'
-      else
-        assign order = 'logo,search,menu,localization,drawer_search,actions'
-      endif
-    endif
-  endif
-  capture search
-    render 'search', style: search_style, class: search_class, display_style: section.settings.actions_display_style
-  endcapture
-
-  # Skip drawer search under specific conditions:
-  # Always render if search_row is bottom
-  # Don't render when shop.customer_accounts_enabled is false and search_position is left and search_style is not none
-  assign skip_drawer_search = false
-  if shop.customer_accounts_enabled == false and section.settings.search_position == 'left' and search_style != 'none'
-    assign skip_drawer_search = true
-  endif
-
-  if section.settings.search_row == 'bottom' or search_style != 'none' and skip_drawer_search == false
-    # Mobile search duplicate for when search is not in the right order for mobile layout
-    capture drawer_search
-      render 'search', class: 'search-action--hidden-on-menu', style: search_style, display_style: section.settings.actions_display_style
-    endcapture
-  endif
-
-  assign show_language = section.settings.show_language
-  if localization.available_languages.size <= 1
-    assign show_language = false
-  endif
-
-  assign show_country = section.settings.show_country
-  if localization.available_countries.size <= 1
-    assign show_country = false
-  endif
-
-  assign bottom_row_blocks = ''
-
-  if section.settings.menu_row == 'bottom'
-    assign bottom_row_blocks = bottom_row_blocks | append: 'menu,'
-  endif
-
-  if section.settings.search_style != 'none'
-    if section.settings.search_row == 'bottom'
-      assign bottom_row_blocks = bottom_row_blocks | append: 'search,'
-    endif
-  endif
-
-  if section.settings.show_country or section.settings.show_language
-    if section.settings.localization_row == 'bottom'
-      assign bottom_row_blocks = bottom_row_blocks | append: 'localization,'
-    endif
-  endif
-
-  assign bottom_row_blocks = bottom_row_blocks | split: ',' | compact
-
-  if section.settings.section_height == 'compact'
-    assign header_height_class = ' header--compact'
-  endif
-
-  if bottom_row_blocks.size > 0 and section.settings.background_color_top == section.settings.background_color_bottom and section.settings.divider_width == 0
-    assign collapse_header_paddings_class = 'header--collapse-row-paddings'
-  endif
-
-  assign class = 'header'
-
-  if header_height_class
-    assign class = class | append: ' ' | append: header_height_class
-  endif
-
-  if collapse_header_paddings_class
-    assign class = class | append: ' ' | append: collapse_header_paddings_class
-  endif
-
-  # Determine transparent background value
-  assign top_transparent = false
-  assign bottom_transparent = false
-
-  if section.settings.background_color_top.alpha != 1
-    assign top_transparent = true
-  endif
-
-  if section.settings.background_color_bottom.alpha != 1
-    assign bottom_transparent = true
-  endif
-
-  if top_transparent and bottom_transparent
-    assign background_transparent_color_value = 'both'
-  elsif top_transparent
-    assign background_transparent_color_value = 'top'
-  elsif bottom_transparent
-    assign background_transparent_color_value = 'bottom'
-  endif
-%}
-
-{% capture localization_markup %}
-  {% liquid
-    assign localization_font = '--menu-localization-font: var(--font-[localization_font]--family); ' | replace: '[localization_font]', section.settings.localization_font
-    assign localization_font_size = '--menu-localization-font-size: [localization_font_size]; ' | replace: '[localization_font_size]', section.settings.localization_font_size
-    assign color_shadow = '--color-shadow: rgb(var(--color-foreground-rgb) / var(--opacity-10-25));'
-    assign form_style = localization_font | append: localization_font_size | append: color_shadow
-  %}
-  {% if show_language and show_country == false %}
-    <div class="dropdown-localization mobile:hidden">
-      {% render 'localization-form',
-        show_country: show_country,
-        show_language: show_language,
-        localization_style: 'dropdown',
-        form_style: form_style,
-        form_id: section.id
-      %}
-    </div>
-  {% elsif show_country %}
-    <dropdown-localization-component
-      class="dropdown-localization mobile:hidden"
-    >
-      <button
-        type="button"
-        class="button dropdown-localization__button localization-selector header-actions__action"
-        aria-expanded="false"
-        aria-controls="dropdown-localization-results"
-        ref="button"
-        on:click="/toggleSelector"
-        style="{{ localization_font }} {{ localization_font_size }}"
-      >
-        {% if show_country %}
-          {% if section.settings.country_selector_style == true %}
-            {% assign localization_background_color = 'background_color_[row]' | replace: '[row]', section.settings.localization_row %}
-            {% liquid
-              assign background_brightness = section.settings[localization_background_color] | color_brightness
-              if background_brightness < 64
-                assign shadow_size = 4
-              else
-                assign shadow_size = 2
-              endif
-            %}
-            <span
-              class="icon-flag"
-              style="
-                background-image: url({{- localization.country | image_url: width: 32 }});
-                --size-shadow: {{ shadow_size }}px;
-                --color-shadow: rgb(var(--color-foreground-rgb) / var(--opacity-30-60));
-              "
-            ></span>
-          {% endif %}
-          <span
-            class="currency-code"
-            data-testid="localization-currency-code"
-          >
-            {{- localization.country.currency.iso_code -}}
-          </span>
-        {% endif %}
-        <span
-          class="visually-hidden"
-          data-testid="localization-visually-hidden"
-        >
-          {{- 'accessibility.localization_region_and_language' | t -}}
-        </span>
-
-        {%- if show_country and show_language -%}
-          <span>/</span>
-        {%- endif -%}
-
-        {%- if show_language -%}
-          <span>
-            {{ localization.language.iso_code | upcase }}
-          </span>
-        {%- endif -%}
-        <span class="svg-wrapper icon-caret">
-          {{- 'icon-caret.svg' | inline_asset_content -}}
-        </span>
-      </button>
-
-      <div
-        class="localization-wrapper {{ section.settings.localization_position }}-bound color-custom-popover"
-        hidden
-        ref="panel"
-      >
-        {% render 'localization-form',
-          show_country: show_country,
-          show_language: show_language,
-          localization_style: 'dropdown',
-          form_style: form_style,
-          form_id: section.id
-        %}
-      </div>
-    </dropdown-localization-component>
-  {% endif %}
-{% endcapture %}
-
-<script type="application/ld+json">
-  {
-    "@context": "http://schema.org",
-    "@type": "Organization",
-    "name": {{ shop.name | json }},
-    {% if settings.logo %}
-      "logo": {{ settings.logo | image_url: width: 500 | prepend: "https:" | json }},
-    {% endif %}
-    "url": {{ request.origin | append: page.url | json }}
-  }
-</script>
-
-<header-component
-  id="header-component"
-  class="{{ class }}"
-  data-theme-color="rgb({{ section.settings.background_color_top.rgb | default: settings.page_background_color.rgb }})"
-  data-bubble-style="{{ section.settings.bubble_style }}"
-  {% if transparent %}
-    transparent="{{ transparent }}"
-  {% endif %}
-  {% if sticky %}
-    sticky="{{ sticky }}"
-  {% endif %}
-  data-skip-node-update
-  data-scroll-direction="none"
-  {% if section.settings.menu_row == 'top' and bottom_row_blocks.size > 0 %}
-    data-submenu-overlap-bottom-row
-  {% endif %}
-  {% if background_transparent_color_value %}
-    data-transparent-background="{{ background_transparent_color_value }}"
-  {% endif %}
+<gaia-header
+  class="header header--logo-{{ logo_position }} header--menu-{{ menu_position }} header--mobile-logo-{{ section.settings.mobile_logo_position }}{% if section.settings.show_border %} header--border{% endif %}"
+  data-sticky="{{ section.settings.sticky }}"
   style="
-    --color-background-top-row: rgba({{ section.settings.background_color_top.rgba | default: settings.page_background_color.rgba }});
-    --color-background-bottom-row: rgba({{ section.settings.background_color_bottom.rgba | default: settings.page_background_color.rgba }});
-    {% if transparent and text_color_transparent != blank %}
-      --color-transparent-text: {{ text_color_transparent }};
-      --color-transparent-text-rgb: {{ text_color_transparent.rgb }};
-      --color-transparent-text-contrast: {{ transparent_text_contrast }};
-    {% endif %}
-    {% if cart_bubble_color_override %}
-      --cart-bubble-background: {{ cart_bubble_background }};
-      --cart-bubble-text: {{ cart_bubble_text }};
-    {% endif %}
-    {% if section.settings.actions_display_style == 'text' %}
-      --header-actions-font-size: {{ section.settings.actions_font_size | default: '1rem' }};
-      --header-actions-font-family: var(--font-{{ section.settings.actions_font | default: 'heading' }}--family);
-      --header-actions-font-weight: var(--font-{{ section.settings.actions_font | default: 'heading' }}--weight);
-      --header-actions-text-case: {{ section.settings.actions_text_case | default: 'none' }};
-    {% endif %}
+    {%- if section.settings.color_background != blank %}--header-bg: {{ section.settings.color_background }};{% endif -%}
+    {%- if section.settings.color_text != blank %} --header-fg: {{ section.settings.color_text }};{% endif -%}
+    {%- if section.settings.color_menu_background != blank %} --header-panel-bg: {{ section.settings.color_menu_background }};{% endif %}
+    --header-pt: {{ section.settings.padding_top }}px;
+    --header-pb: {{ section.settings.padding_bottom }}px;
+    --header-menu-size: {{ section.settings.menu_font_size }}px;
+    --header-menu-case: {% if section.settings.menu_uppercase %}uppercase{% else %}none{% endif %};
+    --logo-width: {{ logo_width }}px;
   "
 >
-  <div class="header__underlay header__underlay-closed"></div>
-  <div
-    class="header__underlay header__underlay-open"
-  ></div>
-  {%- if request.page_type == 'index' -%}
-    <h1 class="visually-hidden">{{ shop.name }}</h1>
-  {%- endif -%}
-  {% for row in rows %}
-    {% liquid
-      assign background = 'background_color_' | append: row
-      assign row_setting = 'background_color_' | append: row
-      assign text_setting = 'text_color_' | append: row
-      assign row_class_id = row | append: '-' | append: section.id
-      assign row_class = ' color-custom-' | append: row_class_id
-      assign class = 'header__row header__row--[row] color-[row_background] section section--full-width-margin section--[section-width]' | replace: '[row]', row | replace: '[row_background]', section.settings[background] | replace: '[section-width]', section.settings.section_width
+  <header class="header__inner container{% if section.settings.width == 'full' %} container--full{% endif %}">
+    <button
+      type="button"
+      class="header__icon header__menu-toggle"
+      data-drawer-open="menu-drawer"
+      aria-controls="menu-drawer"
+      aria-label="{{ 'header.open_menu' | t | escape }}"
+    >
+      {%- render 'icon', name: 'menu' -%}
+    </button>
 
-      case row
-        when 'top'
-          assign first = drawer_menu
-
-          if bottom_row_blocks.size > 0 and section.settings.divider_size == 'page-width'
-            assign class = class | append: ' divider--page-width'
-          endif
-
-          if bottom_row_blocks.size > 0
-            assign border_bottom_setting_id = 'divider_width'
-            assign border_bottom_color_setting_id = 'divider_color'
-          else
-            assign border_bottom_setting_id = 'border_width'
-            assign border_bottom_color_setting_id = 'bottom_border_color'
-          endif
-        when 'bottom'
-          assign first = ''
-          assign class = class | append: ' mobile:hidden'
-
-          assign border_bottom_setting_id = 'border_width'
-          assign border_bottom_color_setting_id = 'bottom_border_color'
-      endcase
-
-      assign style = '--border-bottom-width: [width]px; ' | replace: '[width]', section.settings[border_bottom_setting_id]
-
-      assign border_bottom_color_value = section.settings[border_bottom_color_setting_id]
-      if border_bottom_color_value != blank
-        assign style = style | append: '--border-bottom-color: [color]; ' | replace: '[color]', border_bottom_color_value
-      endif
-
-      if row == 'top'
-        assign custom_color_styles = true
-        assign class = class | append: row_class
-        assign style = style | append: '--border-bottom-width-mobile: [width]px; ' | replace: '[width]', section.settings.border_width
-
-        assign mobile_border_color = section.settings.bottom_border_color | default: 'var(--color-border)'
-        assign style = style | append: '--border-bottom-color-mobile: [color]; ' | replace: '[color]', mobile_border_color
-      elsif bottom_row_blocks.size > 0
-        assign custom_color_styles = true
-        assign class = class | append: row_class
-      else
-        assign custom_color_styles = false
-      endif
-    %}
-
-    {% capture content %}
-      {% if custom_color_styles %}
-        {% render 'contrast-override', background_color: section.settings[row_setting], text_color: section.settings[text_setting], section_id: row_class_id %}
-      {% endif %}
-      {% render 'header-row',
-        row: row,
-        order: order,
-        settings: section.settings,
-        first: first,
-        logo: logo,
-        menu: menu,
-        actions: actions,
-        localization: localization_markup,
-        search: search,
-        drawer_search: drawer_search
-      %}
-    {% endcapture %}
-
-    {% assign content = content | strip %}
-    {% if content != blank %}
-      <div
-        class="{{ class | strip }}"
-        ref="headerRowTop"
-        {%- if style != blank -%}
-          style="{{ style | strip }}"
+    <div class="header__logo">
+      <a href="{{ routes.root_url }}" class="header__logo-link">
+        {%- if settings.logo != blank -%}
+          {%- liquid
+            assign logo_alt = settings.logo.alt | default: shop.name
+            assign logo_sizes = logo_width | append: 'px'
+            render 'image', image: settings.logo, sizes: logo_sizes, class: 'header__logo-image', loading: 'eager', alt: logo_alt
+          -%}
+        {%- else -%}
+          <span class="header__logo-text">{{ shop.name | escape }}</span>
         {%- endif -%}
-      >
-        <div class="header__columns spacing-style">
-          {{ content }}
-        </div>
-      </div>
-    {% endif %}
-  {% endfor %}
-
-  {% if navigation_bar != blank %}
-    <div class="header__row header__navigation-bar-row">
-      {{ navigation_bar }}
+      </a>
     </div>
-  {% endif %}
-</header-component>
 
-<script
-  src="{{ 'header.js' | asset_url }}"
-  type="module"
-></script>
+    {%- if menu.links.size > 0 -%}
+      <nav class="header__nav" aria-label="{{ 'header.main_navigation' | t | escape }}">
+        {%- render 'header-menu',
+          menu: menu,
+          mega: section.settings.mega_menu,
+          id_prefix: section.id,
+          featured_collection: section.settings.mega_featured_collection,
+          featured_count: section.settings.mega_featured_count,
+          featured_item: section.settings.mega_featured_menu_item,
+          featured_heading: section.settings.mega_featured_heading
+        -%}
+      </nav>
+    {%- endif -%}
+
+    <div class="header__actions">
+      {%- if show_country or show_language -%}
+        <div class="header__localization">
+          {%- render 'localization-form', id_prefix: 'header', show_country: show_country, show_language: show_language -%}
+        </div>
+      {%- endif -%}
+
+      {%- if section.settings.show_search -%}
+        <a
+          href="{{ routes.search_url }}"
+          class="header__icon header__search-toggle"
+          data-search-toggle
+          aria-controls="{{ search_id }}"
+        >
+          {%- render 'icon', name: 'search' -%}
+          <span class="visually-hidden">{{ 'header.search' | t }}</span>
+        </a>
+      {%- endif -%}
+
+      {%- if show_account -%}
+        <a
+          href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}"
+          class="header__icon header__account"
+        >
+          {%- render 'icon', name: 'account' -%}
+          <span class="visually-hidden">
+            {%- if customer -%}
+              {{- 'header.account' | t -}}
+            {%- else -%}
+              {{- 'header.log_in' | t -}}
+            {%- endif -%}
+          </span>
+        </a>
+      {%- endif -%}
+
+      <a
+        href="{{ routes.cart_url }}"
+        class="header__icon header__cart"
+        {%- if cart_opens_drawer %} data-drawer-open="cart-drawer" aria-controls="cart-drawer"{% endif %}
+      >
+        {%- render 'icon', name: 'cart' -%}
+        <span class="visually-hidden">{{ 'header.cart' | t }}</span>
+        <span class="cart-count" data-cart-count {% if cart.item_count == 0 %}hidden{% endif %}>{{ cart.item_count }}</span>
+      </a>
+    </div>
+  </header>
+
+  {%- if section.settings.show_search -%}
+    <div class="header__search" id="{{ search_id }}" data-search-panel hidden>
+      <gaia-search
+        class="search container{% if section.settings.width == 'full' %} container--full{% endif %}"
+        data-url="{{ routes.predictive_search_url }}"
+        data-loading-text="{{ 'search_predictive.loading' | t | escape }}"
+        {%- if settings.predictive_search_enabled %} data-predictive{% endif %}
+      >
+        <form action="{{ routes.search_url }}" method="get" role="search" class="search__form">
+          <label class="visually-hidden" for="{{ search_id }}-input">{{ 'search_predictive.label' | t }}</label>
+          <span class="search__icon" aria-hidden="true">{%- render 'icon', name: 'search' -%}</span>
+          <input
+            type="search"
+            id="{{ search_id }}-input"
+            class="search__input"
+            name="q"
+            value="{{ search.terms | escape }}"
+            placeholder="{{ 'search_predictive.placeholder' | t | escape }}"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            data-results-id="{{ search_id }}-results"
+          >
+          <input type="hidden" name="options[prefix]" value="last">
+          <span class="search__spinner spinner" aria-hidden="true"></span>
+          <button type="submit" class="search__submit button button--small">{{ 'search_predictive.submit' | t }}</button>
+          <button type="button" class="header__icon search__close" data-search-close aria-label="{{ 'header.close_search' | t | escape }}">
+            {%- render 'icon', name: 'close' -%}
+          </button>
+        </form>
+        <p class="visually-hidden" role="status" aria-live="polite" data-search-status></p>
+        <div
+          class="search-results"
+          id="{{ search_id }}-results"
+          role="listbox"
+          aria-label="{{ 'search_predictive.results_label' | t | escape }}"
+          data-search-results
+          hidden
+        ></div>
+      </gaia-search>
+    </div>
+  {%- endif -%}
+</gaia-header>
+
+{%- if section.settings.show_search -%}
+  <div class="header__search-backdrop" data-search-backdrop hidden></div>
+{%- endif -%}
+
+{%- render 'header-drawer', menu: menu, show_account: show_account, show_country: show_country, show_language: show_language -%}
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var group = document.getElementById('header-group');
+    var header = document.querySelector('.header');
+    var bar = document.querySelector('.announcement');
+    if (!header) return;
+    var height = header.offsetHeight;
+    root.style.setProperty('--header-height', height + 'px');
+    root.style.setProperty('--announcement-height', (bar ? bar.offsetHeight : 0) + 'px');
+    if (!group) return;
+    root.style.setProperty('--header-group-height', Math.max(group.offsetHeight - height, 0) + 'px');
+    root.style.setProperty(
+      '--header-offset-top',
+      Math.max(Math.round(header.getBoundingClientRect().top - group.getBoundingClientRect().top), 0) + 'px'
+    );
+    var sticky = header.getAttribute('data-sticky');
+    var overlay = window.GaiaHeaderOverlay && window.GaiaHeaderOverlay.active;
+    if (!overlay && (sticky === 'always' || sticky === 'scroll-up')) {
+      group.setAttribute('data-header-sticky', sticky);
+    } else {
+      group.removeAttribute('data-header-sticky');
+    }
+  })();
+</script>
+<script src="{{ 'header.js' | asset_url }}" defer></script>
 
 {% stylesheet %}
-  body {
-    --header-height: 60px;
-    --header-group-height: var(--header-height);
-    --transparent-header-offset-boolean: 0; /* stylelint-disable-line declaration-property-value-disallowed-list */
+  /* Sticky header (set by the header script; not used while the overlay header is active). */
+  #header-group[data-header-sticky] {
+    position: sticky;
+    top: calc(var(--header-offset-top, 0px) * -1);
+    z-index: 999;
+    transition: top 0.25s ease;
+  }
+
+  #header-group[data-header-sticky].is-header-hidden {
+    top: calc((var(--header-offset-top, 0px) + var(--header-height, 0px) + 2px) * -1);
   }
 
   .header {
-    /* Set header paddings based on height setting */
-    --header-padding: var(--padding-sm);
-    --font-paragraph--line-height: 1;
-    --header-content-transition-timing: 0s;
-
     display: block;
-    contain: layout style;
-    background: transparent;
-
-    a,
-    .button,
-    .button-secondary,
-    .header-actions__action {
-      /* reset style from base.css */
-      transition: color var(--header-content-transition-timing), border-color var(--header-content-transition-timing);
-    }
+    position: relative;
+    z-index: 100;
+    background-color: var(--header-overlay-bg, var(--header-bg, var(--color-background)));
+    color: var(--header-overlay-fg, var(--header-fg, var(--color-foreground)));
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 
-  #header-component :is(.header-menu, .dropdown-localization) {
+  .header--border {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  .header__inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: 'toggle logo actions';
+    align-items: stretch;
+    column-gap: 12px;
+  }
+
+  .header--mobile-logo-left .header__inner {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .header__menu-toggle,
+  .header__logo,
+  .header__actions {
+    margin-block: var(--header-pt, 12px) var(--header-pb, 12px);
+  }
+
+  .header__menu-toggle {
+    grid-area: toggle;
+    align-self: center;
+    justify-self: start;
+    margin-inline-start: -10px;
+  }
+
+  .header__logo {
+    display: flex;
+    grid-area: logo;
+    align-items: center;
+    justify-self: center;
+    min-width: 0;
+  }
+
+  .header--mobile-logo-left .header__logo {
+    justify-self: start;
+  }
+
+  .header__logo-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .header__logo-image {
+    display: block;
+    width: var(--logo-width, 120px);
+    max-width: min(100%, 45vw);
+    height: auto;
+  }
+
+  .header__logo-text {
+    font-family: var(--font-heading--family);
+    font-style: var(--font-heading--style);
+    font-weight: var(--font-heading--weight);
+    font-size: 1.25rem;
+    line-height: 1.2;
+    letter-spacing: var(--heading-spacing, normal);
+    text-transform: var(--heading-case, none);
+    overflow-wrap: anywhere;
+  }
+
+  .header__nav {
+    display: none;
+    grid-area: nav;
+    min-width: 0;
+  }
+
+  .header__actions {
+    display: flex;
+    grid-area: actions;
+    align-items: center;
+    justify-self: end;
+    margin-inline-end: -10px;
+  }
+
+  .header__localization {
+    display: none;
+    align-items: center;
+    margin-inline-end: 8px;
+  }
+
+  .header__icon {
+    display: inline-flex;
+    position: relative;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .header__icon .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .header__account {
     display: none;
   }
 
-  @media screen and (min-width: 750px) {
-    #header-component[data-menu-style='menu'] :is(.header-menu, .dropdown-localization) {
-      display: flex;
-    }
-  }
-
-  #header-component[data-menu-style='drawer'] .header__column {
-    display: contents;
-  }
-
-  @media screen and (min-width: 750px) {
-    #header-component[data-menu-style='menu'] .header__navigation-bar-row {
-      display: none;
-    }
-  }
-
-  .header[transparent] {
-    --language-button-background-color: transparent;
-    --language-button-border-color: transparent;
-    --header-content-transition-timing: calc(var(--submenu-animation-speed) - var(--animation-speed-fast))
-      var(--animation-speed-fast) var(--ease-out-cubic);
-
-    --closed-underlay-height: 0px;
-
-    /* used to display the appropriate logo based on transparency state */
-    --header-logo-display: none;
-    --header-logo-inverse-display: block;
-
+  .header__cart .cart-count {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-
-    z-index: var(--layer-overlay);
-
-    &[transparent='not-sticky'][data-sticky-state='active'],
-    &:has(.menu-list__link:not([aria-haspopup]):hover) {
-      --header-logo-display: unset;
-      --header-logo-inverse-display: unset;
-      --color-foreground: inherit;
-      --color-foreground-rgb: inherit;
-      --color-background: inherit;
-      --color-background-rgb: inherit;
-      --color-border: inherit;
-      --color-border-rgb: inherit;
-      --closed-underlay-height: 100%;
-    }
-
-    /** For transparent header, apply transparent text color to rows when menu is not hovered */
-    &:not([data-sticky-state='active']):not(:has(.menu-list__link:is(:hover, [aria-expanded='true']))) .header__row {
-      --color-foreground: var(--color-transparent-text);
-      --color-foreground-rgb: var(--color-transparent-text-rgb);
-      --color-border: var(--color-transparent-text);
-      --color-border-rgb: var(--color-transparent-text-rgb);
-      --color-primary-button-background: var(--color-transparent-text);
-      --color-primary-button-text: var(--color-transparent-text-contrast);
-    }
-
-    /* Swap the cart bubble in transparent state only when using the default
-       style. Custom bubble colors apply unchanged across header states. */
-    &[data-bubble-style='default']:not([data-sticky-state='active']):not(
-        :has(.menu-list__link:is(:hover, [aria-expanded='true']))
-      )
-      .header__row {
-      --cart-bubble-background: var(--color-transparent-text, var(--cart-bubble-background-fallback));
-      --cart-bubble-text: var(--color-transparent-text-contrast, var(--cart-bubble-text-fallback));
-    }
-
-    /* Multiple selectors for performance: each simple :has() check is faster than one complex selector with multiple conditions */
-    &:has(.mega-menu__list:hover),
-    &:has(.menu-list__link:is(:hover, [aria-expanded='true'])),
-    &:has(.menu-list__list-item[slot='overflow'] .menu-list__link:is(:hover, [aria-expanded='true'])) {
-      --header-logo-display: unset;
-      --header-logo-inverse-display: unset;
-      --color-foreground: inherit;
-      --color-foreground-rgb: inherit;
-      --color-background: inherit;
-      --color-background-rgb: inherit;
-      --color-border: inherit;
-      --color-border-rgb: inherit;
-      --header-content-transition-timing: var(--submenu-animation-speed) var(--ease-out-cubic);
-    }
+    top: 3px;
+    inset-inline-end: 1px;
+    box-sizing: border-box;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background-color: currentColor;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
   }
 
-  /* When top row has transparent background, make it inherit colors from header component */
-  [data-transparent-background='top']:hover .header__row--top,
-  [data-transparent-background='top']:focus-within .header__row--top,
-  [data-transparent-background='both']:hover .header__row--top,
-  [data-transparent-background='both']:focus-within .header__row--top {
-    --color-foreground: inherit;
-    --color-foreground-rgb: inherit;
-    --color-border: inherit;
-    --color-border-rgb: inherit;
-    --color-primary-button-background: inherit;
-    --color-primary-button-text: inherit;
+  /* The number is a text node of the badge, so it is coloured with a text fill instead of `color`
+     (the badge background uses currentColor). */
+  .header__cart .cart-count {
+    -webkit-text-fill-color: var(--header-overlay-badge-fg, var(--header-bg, var(--color-background)));
   }
 
-  /* When bottom row has transparent background, make it inherit colors from header component */
-  [data-transparent-background='bottom']:hover .header__row--bottom,
-  [data-transparent-background='bottom']:focus-within .header__row--bottom,
-  [data-transparent-background='both']:hover .header__row--bottom,
-  [data-transparent-background='both']:focus-within .header__row--bottom {
-    --color-foreground: inherit;
-    --color-foreground-rgb: inherit;
-    --color-border: inherit;
-    --color-border-rgb: inherit;
-    --color-primary-button-background: inherit;
-    --color-primary-button-text: inherit;
+  /* Navigation */
+  .header-menu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    column-gap: 6px;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .header-section {
-    position: relative;
-    z-index: var(--layer-menu-drawer);
-  }
-
-  /* need default values for non-flash transitions on first overflow menu open */
-  #header-component {
-    --submenu-height: 0px;
-    --full-open-header-height: 0px;
-  }
-
-  #header-group:has(#header-component[sticky]) {
-    display: contents;
-  }
-
-  .header-section:has(> #header-component[sticky='always']),
-  .header-section:has(> #header-component[sticky='scroll-up'][data-sticky-state='active']) {
-    position: sticky;
-
-    /* Use -1 instead of 0 so intersection observer can track sticky state */
-    top: -1px;
-    z-index: var(--layer-menu-drawer);
-  }
-
-  .header[data-sticky-state] {
-    transition: opacity var(--animation-speed) var(--animation-easing);
-    opacity: 1;
-  }
-
-  .header[data-sticky-state='active'] {
-    view-transition-name: sticky-header;
-  }
-
-  :active-view-transition-type(empty-cart-drawer) {
-    .header[data-sticky-state='active'] {
-      view-transition-name: none;
-    }
-  }
-
-  .header[data-sticky-state='idle'] {
-    opacity: 0;
-  }
-
-  /* ================================
-     * Underlays
-     * ================================ */
-  .header__underlay {
-    position: absolute;
-    inset: 0;
-  }
-
-  .header__underlay-closed {
-    height: var(--closed-underlay-height, 100%);
-    z-index: var(--layer-lowest);
-    background: linear-gradient(
-      var(--color-background-top-row) 0 var(--top-row-height),
-      var(--color-background-bottom-row) var(--top-row-height) var(--header-height)
-    );
-    transition: height var(--animation-speed-slow) var(--ease-out-cubic);
-  }
-
-  .header__underlay-open {
-    height: var(--full-open-header-height);
-    background: linear-gradient(
-      var(--color-background-top-row) 0 var(--top-row-height),
-      var(--color-background-bottom-row) var(--top-row-height) var(--header-height),
-      var(--color-submenu) var(--header-height) 100%
-    );
-    /* header-height is updated via js, the transition works automagically */
-    transition: height var(--submenu-animation-speed) var(--ease-out-cubic);
-  }
-
-  .header__underlay-open::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    box-shadow: var(--shadow-popover);
-    clip-path: inset(var(--header-height) 0 -100px 0); /* stylelint-disable-line */
-    transition: height var(--submenu-animation-speed) var(--ease-out-cubic);
-  }
-
-  /* When top row has transparent background, swap underlay to merchant's chosen color at full opacity */
-  [data-transparent-background='top']:hover,
-  [data-transparent-background='top']:focus-within,
-  [data-transparent-background='both']:hover,
-  [data-transparent-background='both']:focus-within {
-    :is(.header__underlay-open, .header__underlay-closed) {
-      --color-background-top-row: var(--color-background);
-    }
-  }
-
-  /* When bottom row has transparent background, swap underlay to merchant's chosen color at full opacity */
-  [data-transparent-background='bottom']:hover,
-  [data-transparent-background='bottom']:focus-within,
-  [data-transparent-background='both']:hover,
-  [data-transparent-background='both']:focus-within {
-    :is(.header__underlay-open, .header__underlay-closed) {
-      --color-background-bottom-row: var(--color-background);
-    }
-  }
-
-  [data-submenu-overlap-bottom-row] {
-    .header__underlay-open {
-      background: linear-gradient(
-        var(--color-background-top-row) 0 var(--top-row-height),
-        var(--color-submenu) var(--top-row-height) 100%
-      );
-    }
-
-    .header__row--bottom {
-      z-index: var(--layer-lowest);
-    }
-  }
-
-  /* End Underlays ================ */
-
-  .header__row {
-    /* The account component uses a different background color, but we need to override it to inherit the color of the header row */
-    --color-account-icon: var(--color-foreground);
-
-    position: relative;
-
-    /* Overwrite color from section settings, background is controlled by the underlays */
-    /* stylelint-disable-next-line declaration-no-important */
-    background-color: transparent !important;
-
-    &:has(.mega-menu__list:hover),
-    &:has(.menu-list__link[aria-haspopup]:is(:hover, [aria-expanded='true'])),
-    &:has(.menu-list__list-item[slot='overflow'] .menu-list__link:is(:hover, [aria-expanded='true'])) {
-      /* Only elevate the row when the submenu is open to avoid overlapping other elevated content */
-      z-index: var(--layer-heightened);
-    }
-  }
-
-  .header__row--top:not(.divider--page-width),
-  .header__row--top.divider--page-width .header__columns,
-  .header__row--bottom {
-    border-bottom: var(--border-bottom-width) solid var(--border-bottom-color, var(--color-border));
-  }
-
-  @media screen and (max-width: 749px) {
-    .header__row--top:not(.divider--page-width),
-    .header__row--top.divider--page-width .header__columns {
-      border-bottom-width: var(--border-bottom-width-mobile);
-      border-bottom-color: var(--border-bottom-color-mobile);
-    }
-  }
-
-  #header-component[data-menu-style='drawer'] .header__row--top:not(.divider--page-width),
-  #header-component[data-menu-style='drawer'] .header__row--top.divider--page-width .header__columns {
-    border-bottom-width: var(--border-bottom-width-mobile);
-    border-bottom-color: var(--border-bottom-color-mobile);
-  }
-
-  .header__row.divider--page-width:not(.section--page-width) .header__columns {
-    @media screen and (min-width: 750px) {
-      padding-inline-start: 0;
-      padding-inline-end: 0;
-      margin-inline-start: var(--page-margin);
-      margin-inline-end: var(--page-margin);
-    }
-  }
-
-  .header__column {
+  .header-menu__item {
     display: flex;
     align-items: center;
-
-    /* on mobile, header__column nodes are ignored to create a new grid-template-area based on all visible content */
-    @media screen and (max-width: 749px) {
-      display: contents;
-    }
+    min-height: 44px;
   }
 
-  .header__column--left,
-  .header__column--center {
-    gap: var(--gap-xl);
-    grid-area: left;
+  .header-menu__item--dropdown {
+    position: relative;
   }
 
-  .header__column--center {
-    justify-content: center;
-    grid-area: center;
-
-    header-menu:only-child .overflow-menu::part(list) {
-      justify-content: center;
-    }
-  }
-
-  .header__column--right {
-    gap: var(--gap-xl);
-    justify-content: flex-end;
-    grid-area: right;
-
-    .overflow-menu::part(list) {
-      justify-content: flex-end;
-    }
-  }
-
-  .header__columns {
-    /* Three column layout */
-    --header-left: 1fr;
-    --header-center: auto;
-    --header-right: 1fr;
-    --header-template-columns: var(--header-left) var(--header-center) var(--header-right);
-
-    /* Mobile layout */
-    --header-mobile-bookend: 44px;
-
-    display: grid;
-    grid-template-areas: 'left center right';
-    grid-gap: var(--gap-xl);
-    grid-template-columns: var(--header-template-columns);
-
-    /* If menu is in center column */
-    &:has(.header__column--center header-menu) {
-      --header-center: auto;
-      --header-left: minmax(max-content, 1fr);
-      --header-right: minmax(max-content, 1fr);
-    }
-
-    /* If there is no center column, make the column the menu is in grow eagerly */
-    &:where(:not(:has(.header__column--center))) {
-      @media screen and (min-width: 750px) {
-        --header-template-columns: var(--header-left) var(--header-right);
-
-        grid-template-areas: 'left right';
-      }
-
-      /* If the header-menu is in the right column */
-      &:has(.header__column--right header-menu) {
-        --header-right: auto;
-        --header-left: minmax(max-content, 1fr);
-      }
-
-      /* If the header-menu is in the left column */
-      &:has(.header__column--left header-menu) {
-        --header-left: auto;
-        --header-right: minmax(max-content, 1fr);
-      }
-    }
-
-    @media screen and (max-width: 749px) {
-      --header-template-columns: var(--header-mobile-bookend) var(--header-mobile-bookend) 1fr
-        var(--header-mobile-bookend) var(--header-mobile-bookend);
-
-      grid-template-areas: 'leftA leftB center rightA rightB';
-      grid-column: span 3;
-      column-gap: 0;
-      align-items: center;
-      padding-block: 0;
-      padding-inline: 0 var(--padding-3xs);
-
-      .header-logo {
-        grid-area: center;
-      }
-
-      &:not(:has(header-actions)) .search-action {
-        grid-area: leftB;
-      }
-
-      &:not(:has(shopify-account)) .search-action {
-        grid-area: rightA;
-      }
-
-      .search-action {
-        grid-area: leftB;
-      }
-
-      header-actions {
-        grid-area: rightB;
-      }
-    }
-  }
-
-  /* not ideal but we need to duplicate these styles for when touch comes into play
-    We could avoid the duplication using js to set the data-menu-style attribute on small screens instead of using @media queries */
-  #header-component[data-menu-style='drawer'] .header__columns {
-    --header-template-columns: var(--header-mobile-bookend) var(--header-mobile-bookend) 1fr
-      var(--header-mobile-bookend) var(--header-mobile-bookend);
-
-    grid-template-areas: 'leftA leftB center rightA rightB';
-    grid-column: span 3;
-    column-gap: 0;
+  .header-menu__link {
+    display: inline-flex;
     align-items: center;
-    padding-block: 0;
-    padding-inline: 0 var(--padding-3xs);
-
-    .header-logo {
-      grid-area: center;
-    }
-
-    &:not(:has(header-actions)) .search-action {
-      grid-area: leftB;
-    }
-
-    &:not(:has(shopify-account)) .search-action {
-      grid-area: rightA;
-    }
-
-    .search-action {
-      grid-area: leftB;
-    }
-
-    header-actions {
-      grid-area: rightB;
-    }
+    padding: 8px 10px;
+    color: inherit;
+    font-size: var(--header-menu-size, 14px);
+    line-height: 1.3;
+    text-decoration: none;
+    text-transform: var(--header-menu-case, none);
   }
 
-  /* Single column layout if there are no columns within */
-  .header__columns:not(:has(.header__column)) {
-    grid-template-columns: 1fr;
+  .header-menu__link:hover,
+  .header-menu__link.is-active,
+  .header-menu__item.is-open > .header-menu__link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
   }
 
-  /* Check for hover support to avoid unnecessary expensive recalculations when tapping on mobile */
-  @media (hover: hover) {
-    /* Column-specific dimming effect when any interactive element is hovered
-        Multiple selectors for performance: each simple :has() check is faster than one complex selector with multiple conditions */
-    .header__column:has(header-menu:hover),
-    .header__column:has(.header-actions__action:hover),
-    .header__column:has(.header__icon--menu:hover) {
-      header-menu:not(:hover),
-      .header-actions__action:not(:hover),
-      .header__icon--menu:not(:hover) {
-        opacity: var(--opacity-subdued-text);
-        transition: opacity var(--animation-speed) var(--animation-easing);
-      }
-    }
-  }
-
-  /* Ensure smooth transitions for all interactive elements */
-  header-menu,
-  .header-actions__action,
-  .header__icon--menu {
-    transition: opacity var(--animation-speed) var(--animation-easing);
-  }
-
-  /* Header action button styles */
-  .header-actions__action {
-    --button-color: var(--color-foreground);
-    color: var(--button-color);
+  .header-menu__toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 44px;
+    margin-inline-start: -10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
     cursor: pointer;
-    display: flex;
-    justify-content: center;
-
-    &:hover {
-      --button-color: var(--color-foreground);
-    }
   }
 
-  .header-actions__action:not(.account-button) .svg-wrapper {
-    height: var(--button-size);
-    width: var(--button-size);
+  .header-menu__toggle .icon {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.2s ease;
   }
 
-  .header-actions__action:not(.account-button) svg {
-    width: var(--icon-size-md);
-    height: var(--icon-size-md);
-  }
-
-  .header:has(#Details-menu-drawer-container[open]) {
-    contain: style;
-  }
-
-  .header.header--compact {
-    --header-padding: var(--padding-2xs);
-  }
-
-  .header__columns {
-    --padding-block-start: var(--header-padding);
-    --padding-block-end: var(--header-padding);
-  }
-
-  .header:not(.header--compact) .header__row--bottom {
-    --header-padding: var(--padding-xs);
-  }
-
-  .header--collapse-row-paddings {
-    .header__row--top .header__columns {
-      --padding-block-end: 0px;
-    }
-
-    .header__row--bottom .header__columns {
-      --padding-block-start: 0px;
-    }
-  }
-
-  /* When the header is transparent, add a margin to a potential header-section below it */
-  .header-section:has(.header[transparent]) + .shopify-section {
-    margin-top: var(--header-height);
-  }
-
-  /* Optimize layout performance for hidden menus */
-  .header-menu .menu-list__submenu {
-    content-visibility: auto;
-    contain-intrinsic-size: 0px 500px;
-  }
-
-  /* Force visibility when open/animating and in overflow submenu to prevent layout issues */
-  .header-menu details[open] .menu-list__submenu,
-  .header-menu .menu-list__submenu[data-active],
-  .header-menu .menu-list__list-item[slot='overflow'] .menu-list__submenu {
-    content-visibility: visible;
-  }
-
-  /* Dropdown Localization Styles */
-  .dropdown-localization__button {
-    display: flex;
-    position: relative;
-    align-items: center;
-    gap: 4px;
-    font-family: var(--menu-localization-font);
-    font-size: var(--menu-localization-font-size);
-    font-weight: var(--menu-top-level-font-weight);
-    padding-inline: var(--padding-2xs);
-    margin-inline: calc(-1 * var(--padding-2xs));
-  }
-
-  .dropdown-localization__button .svg-wrapper.icon-caret {
-    height: var(--icon-size-xs);
-    width: var(--icon-size-xs);
-    right: var(--margin-xs);
-    top: calc(50% - var(--padding-2xs));
-    flex-shrink: 0;
-    transition: transform var(--animation-speed) var(--animation-easing);
-  }
-
-  .dropdown-localization__button .icon-flag {
-    width: var(--menu-localization-font-size, var(--icon-size-sm));
-    height: var(--menu-localization-font-size, var(--icon-size-sm));
-    clip-path: circle(50%); /* stylelint-disable-line */
-    background-position: center;
-    background-size: cover;
-    margin-inline-end: 4px;
-    position: relative;
-  }
-
-  .dropdown-localization__button .icon-flag::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    box-shadow: inset 0 0 var(--size-shadow) var(--color-shadow);
-    border-radius: 50%;
-  }
-
-  .dropdown-localization__button[aria-expanded='true'] .icon-caret svg {
+  .header-menu__item.is-open > .header-menu__toggle .icon {
     transform: rotate(180deg);
   }
 
-  .dropdown-localization__button,
-  .dropdown-localization__button:hover {
-    box-shadow: none;
-    background-color: transparent;
-    border-color: transparent;
-  }
-
-  dropdown-localization-component .localization-form__list {
-    max-height: 20.5rem;
-  }
-
-  .localization-wrapper {
-    position: fixed;
-    z-index: var(--layer-raised);
-    border-radius: var(--style-border-radius-popover);
-    transition-property: display, opacity, translate;
-    transition-duration: 0.3s;
-    transition-timing-function: var(--ease-out-quad);
-    transition-behavior: allow-discrete;
-    translate: 0 20px;
-    opacity: 0;
-  }
-
-  .localization-wrapper:not([hidden]) {
-    translate: 0 0;
-    opacity: 1;
-  }
-
-  @starting-style {
-    .localization-wrapper:not([hidden]) {
-      translate: 0 20px;
-      opacity: 0;
-    }
-  }
-
-  dropdown-localization-component {
-    position: relative;
-    background-color: transparent;
-  }
-
-  dropdown-localization-component .country-filter {
-    position: relative;
-    padding: 8px;
-  }
-
-  dropdown-localization-component .country-filter__input {
-    border: none;
-  }
-
-  dropdown-localization-component .localization-form__list-item {
-    margin-inline: 8px;
-  }
-
-  dropdown-localization-component .localization-wrapper {
-    box-shadow: var(--shadow-popover);
-    border: var(--style-border-popover);
-    background-color: var(--color-background);
-    max-height: 27.5rem;
+  .header-menu__panel {
     position: absolute;
-    top: calc(100% + 10px);
-    z-index: calc(var(--layer-header-menu) + 1);
-  }
-
-  dropdown-localization-component .localization-wrapper.right-bound {
-    right: 0;
-    left: unset;
-  }
-
-  dropdown-localization-component .localization-wrapper.left-bound {
-    left: -8px;
-    right: unset;
-  }
-
-  /* Additional specificity due to dropdown-localization-component getting a low score */
-  dropdown-localization-component .language-selector.language-selector {
-    padding: 10px 8px 10px 16px;
-  }
-
-  dropdown-localization-component .localization-form__currency {
-    width: max-content;
+    top: 100%;
+    inset-inline-start: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    min-width: 220px;
+    max-width: min(360px, 90vw);
+    max-height: calc(100vh - var(--header-height, 0px) - 24px);
+    padding: 10px 0;
+    overflow-y: auto;
+    border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+    background-color: var(--header-overlay-panel-bg, var(--header-panel-bg, var(--header-bg, var(--color-background))));
+    color: inherit;
     opacity: 0;
     visibility: hidden;
-    transition: none;
+    transition: opacity 0.15s ease, visibility 0.15s ease, background-color 0.25s ease;
   }
 
-  dropdown-localization-component .localization-form__select:hover {
-    background-color: rgb(var(--color-foreground-rgb) / var(--opacity-8));
+  .header-menu__panel.is-flipped {
+    inset-inline: auto 0;
   }
 
-  dropdown-localization-component
-    :is(
-      .localization-form__list-item:hover,
-      .localization-form__list-item[aria-selected='true'],
-      .localization-form__list-item[aria-current='true']
-    )
-    .localization-form__currency {
+  .header-menu__panel--mega {
+    inset-inline: 0;
+    min-width: 0;
+    max-width: none;
+    padding: 28px 0 36px;
+  }
+
+  .header-menu__item.is-open > .header-menu__panel,
+  .no-js .header-menu__item:hover > .header-menu__panel,
+  .no-js .header-menu__item:focus-within > .header-menu__panel {
     opacity: 1;
-    color: var(--color-foreground-muted);
-    transition: opacity var(--animation-speed-slow) var(--animation-easing);
     visibility: visible;
   }
 
-  .dropdown-localization .language-selector:where(:not(.language-selector--top-shadow)) {
-    font-weight: var(--menu-top-level-font-weight);
+  .header-menu__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .dropdown-localization:not(dropdown-localization-component) .language-selector {
-    font-family: var(--menu-localization-font);
-    font-size: var(--menu-localization-font-size);
+  .header-menu__list--nested {
+    padding-inline-start: 14px;
+  }
+
+  .header-menu__sublink {
+    display: block;
+    padding: 8px 20px;
+    color: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    text-decoration: none;
+  }
+
+  .header-menu__list--nested .header-menu__sublink {
+    padding-block: 6px;
+    font-size: 0.875rem;
+    opacity: 0.85;
+  }
+
+  .header-menu__sublink:hover,
+  .header-menu__sublink[aria-current],
+  .header-menu__heading:hover,
+  .header-menu__heading[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .header-menu__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 28px 32px;
+  }
+
+  .header-menu__heading {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: inherit;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .header-menu__column .header-menu__sublink {
+    padding: 6px 0;
+  }
+
+  /* Featured products at the side of the wide menu panel */
+  .header-menu__mega {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px 48px;
+  }
+
+  .header-menu__mega > .header-menu__columns {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .header-menu__featured {
+    flex: 0 1 calc(var(--featured-count, 3) * 164px);
+    min-width: 0;
+    max-width: 55%;
+  }
+
+  .header-menu__featured-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin-bottom: 12px;
+  }
+
+  .header-menu__featured-heading {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .header-menu__featured-all {
+    color: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .header-menu__featured-list {
+    display: grid;
+    grid-template-columns: repeat(var(--featured-count, 3), minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .header-menu__featured-item {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+
+  .header-menu__featured-link {
+    display: grid;
+    gap: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .header-menu__featured-media {
+    display: block;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border-radius: var(--radius-media, var(--radius-card, 8px));
+    background-color: rgb(127 127 127 / 0.12);
+  }
+
+  .header-menu__featured-media img,
+  .header-menu__featured-media svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .header-menu__featured-title {
+    overflow-wrap: anywhere;
+  }
+
+  .header-menu__featured-link:hover .header-menu__featured-title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .header-menu__featured-price {
+    font-size: 0.875rem;
+  }
+
+  /* Search panel: keeps the page colours, also under the overlay header. */
+  .header__search {
+    --header-overlay-fg: initial;
+    --header-overlay-bg: initial;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    max-height: calc(100vh - var(--header-height, 0px) - var(--announcement-height, 0px));
+    padding: 16px 0 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    box-shadow: 0 16px 32px rgb(0 0 0 / 0.12);
+  }
+
+  .header__search-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background-color: rgb(0 0 0 / 0.4);
+  }
+
+  .search {
+    display: block;
+  }
+
+  .search__form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--color-border, rgb(0 0 0 / 0.14));
+  }
+
+  .search__icon {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .search__icon .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .search__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline-offset: -2px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .search__input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+
+  .search__spinner {
+    flex: none;
+    visibility: hidden;
+  }
+
+  .search.is-loading .search__spinner {
+    visibility: visible;
+  }
+
+  .search__submit {
+    flex: none;
+  }
+
+  .search-results {
+    padding-top: 16px;
+  }
+
+  .search-results__layout {
+    display: grid;
+    gap: 20px 32px;
+  }
+
+  .search-results__heading {
+    margin: 0 0 6px;
+    color: var(--color-muted, inherit);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .search-results__option {
+    border-radius: var(--radius-input, 8px);
+  }
+
+  .search-results__option.is-active,
+  .search-results__option:hover {
+    background-color: var(--color-surface, rgb(0 0 0 / 0.04));
+  }
+
+  .search-results__option.is-active {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  .search-results__link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .search-results__media {
+    display: block;
+    flex: none;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border-radius: var(--radius-media, 4px);
+    background-color: var(--color-surface, rgb(0 0 0 / 0.04));
+  }
+
+  .search-results__media img,
+  .search-results__media svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .search-results__text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .search-results__title {
+    overflow-wrap: anywhere;
+  }
+
+  .search-results__vendor {
+    color: var(--color-muted, inherit);
+    font-size: 0.8125rem;
+  }
+
+  .search-results__text .price {
+    font-size: 0.875rem;
+  }
+
+  .search-results__empty {
+    margin: 0 0 12px;
+    padding-inline: 8px;
+  }
+
+  .search-results__all {
+    margin-top: 12px;
+    border-top: 1px solid var(--color-border, rgb(0 0 0 / 0.14));
+  }
+
+  .search-results__all .search-results__link {
+    justify-content: space-between;
+    font-weight: 700;
+  }
+
+  .search-results__all .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Menu drawer: keeps the page colours, also under the overlay header. */
+  .header-drawer__panel {
+    --header-overlay-fg: initial;
+    --header-overlay-bg: initial;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  .header-drawer__title {
+    margin: 0;
+  }
+
+  .header-drawer__list,
+  .header-drawer__sublist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .header-drawer__item {
+    border-bottom: 1px solid var(--color-border, rgb(0 0 0 / 0.14));
+  }
+
+  .header-drawer__link,
+  .header-drawer__sublink {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 10px 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .header-drawer__link {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .header-drawer__sublink {
+    min-height: 44px;
+    padding: 8px 0;
+  }
+
+  .header-drawer__link[aria-current],
+  .header-drawer__sublink[aria-current] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .header-drawer__summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .header-drawer__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .header-drawer__summary .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    transition: transform 0.2s ease;
+  }
+
+  .header-drawer__details[open] > .header-drawer__summary .icon {
+    transform: rotate(180deg);
+  }
+
+  .header-drawer__sublist {
+    padding: 0 0 10px 14px;
+  }
+
+  .header-drawer__sublist--nested {
+    padding-bottom: 4px;
+  }
+
+  .header-drawer__footer {
+    display: grid;
+    gap: 12px;
+  }
+
+  .header-drawer__account {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .header-drawer__account .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Without JavaScript the drawer cannot open: show the navigation in the header instead. */
+  .no-js .header__menu-toggle {
+    display: none;
+  }
+
+  .no-js .header__inner {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'logo actions' 'nav nav';
+  }
+
+  .no-js .header__logo {
+    justify-self: start;
+  }
+
+  .no-js .header__nav {
+    display: block;
+  }
+
+  @media (min-width: 750px) {
+    .header__account {
+      display: inline-flex;
+    }
+  }
+
+  @media (min-width: 990px) {
+    .header__inner {
+      column-gap: 28px;
+    }
+
+    .header__menu-toggle {
+      display: none;
+    }
+
+    .header__nav {
+      display: block;
+    }
+
+    .header__localization {
+      display: flex;
+    }
+
+    .header--logo-left .header__inner,
+    .no-js .header--logo-left .header__inner {
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas: 'logo nav actions';
+    }
+
+    .header--logo-left.header--menu-center .header__inner {
+      grid-template-columns: 1fr auto 1fr;
+    }
+
+    .header--logo-left .header__logo {
+      justify-self: start;
+    }
+
+    .header--menu-center .header__nav {
+      justify-self: center;
+    }
+
+    .header--menu-right .header__nav {
+      justify-self: end;
+    }
+
+    .header--menu-right .header-menu {
+      justify-content: flex-end;
+    }
+
+    .header--logo-center .header__inner,
+    .no-js .header--logo-center .header__inner {
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas: 'nav logo actions';
+    }
+
+    .header--logo-center .header__logo {
+      justify-self: center;
+    }
+
+    .header--logo-left.header--menu-below .header__inner,
+    .no-js .header--logo-left.header--menu-below .header__inner {
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas: 'logo . actions' 'nav nav nav';
+    }
+
+    .header--logo-center.header--menu-below .header__inner,
+    .no-js .header--logo-center.header--menu-below .header__inner {
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas: '. logo actions' 'nav nav nav';
+    }
+
+    .header--menu-below .header__nav {
+      justify-self: center;
+    }
+
+    .header--menu-below .header-menu {
+      justify-content: center;
+    }
+
+    .search-results__layout--columns {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #header-group[data-header-sticky],
+    .header,
+    .header-menu__panel,
+    .header-menu__toggle .icon,
+    .header-drawer__summary .icon {
+      transition: none;
+    }
   }
 {% endstylesheet %}
 
-{% unless request.design_mode %}
-  <script type="module">
-    import { hydrate } from '@theme/section-hydration';
-    const url = new URL(window.location.href);
-    url.searchParams.delete('page');
-    hydrate('{{ section.id }}', url);
-  </script>
-{% endunless %}
-
 {% schema %}
 {
-  "name": "t:names.header",
-  "tag": "header",
-  "class": "header-section",
+  "name": "Header",
+  "class": "gaia-header-section",
+  "enabled_on": {
+    "groups": ["header"]
+  },
   "settings": [
     {
-      "type": "paragraph",
-      "content": "While the overlay header is on (Theme settings > CRO: Header, fonts & SEO), the sticky header, colors and transparent background settings below are not used on the pages chosen there. Turn the overlay header off to control them here."
+      "type": "header",
+      "content": "Logo"
     },
     {
-      "type": "header",
-      "content": "t:content.logo"
+      "type": "paragraph",
+      "content": "Upload your logo and set its width in Theme settings > Logo. Without a logo, your store name is shown as text."
     },
     {
       "type": "select",
       "id": "logo_position",
-      "label": "t:settings.position",
+      "label": "Logo position on desktop",
       "options": [
-        {
-          "value": "left",
-          "label": "t:options.left"
-        },
-        {
-          "value": "center",
-          "label": "t:options.center"
-        },
-        {
-          "value": "right",
-          "label": "t:options.right"
-        }
-      ],
-      "default": "center"
-    },
-    {
-      "type": "header",
-      "content": "t:content.menu"
-    },
-    {
-      "type": "select",
-      "id": "menu_position",
-      "label": "t:settings.position",
-      "options": [
-        {
-          "value": "left",
-          "label": "t:options.left"
-        },
-        {
-          "value": "center",
-          "label": "t:options.center"
-        },
-        {
-          "value": "right",
-          "label": "t:options.right"
-        }
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
       ],
       "default": "left"
     },
     {
       "type": "select",
-      "id": "menu_row",
-      "label": "t:settings.row",
+      "id": "mobile_logo_position",
+      "label": "Logo position on mobile",
       "options": [
-        {
-          "value": "top",
-          "label": "t:options.top"
-        },
-        {
-          "value": "bottom",
-          "label": "t:options.bottom"
-        }
+        { "value": "left", "label": "Left, next to the menu button" },
+        { "value": "center", "label": "Center" }
       ],
-      "default": "top"
+      "default": "center"
     },
     {
       "type": "header",
-      "content": "t:content.customer_account"
-    },
-    {
-      "type": "paragraph",
-      "content": "t:content.manage_customer_accounts"
+      "content": "Menu"
     },
     {
       "type": "link_list",
-      "id": "customer_account_menu",
-      "label": "t:settings.menu",
-      "default": "customer-account-main-menu"
+      "id": "menu",
+      "label": "Menu",
+      "default": "main-menu",
+      "info": "Create and edit menus in your Shopify admin under Content > Menus."
+    },
+    {
+      "type": "select",
+      "id": "menu_position",
+      "label": "Menu position on desktop",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" },
+        { "value": "right", "label": "Right, before the icons" },
+        { "value": "below", "label": "On its own row below the logo" }
+      ],
+      "default": "left",
+      "info": "With a centered logo the menu sits on the left, or on its own row."
+    },
+    {
+      "type": "checkbox",
+      "id": "mega_menu",
+      "label": "Wide menu panel for three-level menus",
+      "default": true,
+      "info": "Menu items that contain sub-items with their own sub-items open as a full-width panel with columns. Other items open as a small dropdown."
+    },
+    {
+      "type": "collection",
+      "id": "mega_featured_collection",
+      "label": "Products to show in the wide menu panel",
+      "info": "The first products of this collection are shown as small cards at the side of the wide menu panel on desktop. Leave empty to show no products. The mobile menu is not affected."
+    },
+    {
+      "type": "range",
+      "id": "mega_featured_count",
+      "label": "Number of products in the menu panel",
+      "min": 2,
+      "max": 4,
+      "step": 1,
+      "default": 3
+    },
+    {
+      "type": "text",
+      "id": "mega_featured_menu_item",
+      "label": "Menu item that shows the products",
+      "info": "Type the name of a top-level menu item exactly as it appears in your menu, for example Shop. Leave empty to show the products in every wide menu panel."
+    },
+    {
+      "type": "text",
+      "id": "mega_featured_heading",
+      "label": "Heading above the products",
+      "info": "Leave empty to use the name of the collection."
+    },
+    {
+      "type": "range",
+      "id": "menu_font_size",
+      "label": "Menu text size",
+      "min": 12,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "default": 14
+    },
+    {
+      "type": "checkbox",
+      "id": "menu_uppercase",
+      "label": "Menu in capital letters",
+      "default": false
     },
     {
       "type": "header",
-      "content": "t:content.search"
+      "content": "Icons and selectors"
     },
     {
       "type": "checkbox",
       "id": "show_search",
-      "label": "t:settings.search_icon",
-      "default": true
+      "label": "Show search",
+      "default": true,
+      "info": "Live search suggestions can be turned on or off in Theme settings > Search."
     },
     {
-      "type": "select",
-      "id": "search_position",
-      "label": "t:settings.search_position",
-      "options": [
-        {
-          "value": "left",
-          "label": "t:options.left"
-        },
-        {
-          "value": "right",
-          "label": "t:options.right"
-        }
-      ],
-      "default": "right",
-      "visible_if": "{{ section.settings.show_search }}"
-    },
-    {
-      "type": "select",
-      "id": "search_row",
-      "label": "t:settings.search_row",
-      "options": [
-        {
-          "value": "top",
-          "label": "t:options.top"
-        },
-        {
-          "value": "bottom",
-          "label": "t:options.bottom"
-        }
-      ],
-      "default": "top",
-      "visible_if": "{{ section.settings.show_search }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.localization"
+      "type": "checkbox",
+      "id": "show_account",
+      "label": "Show customer account link",
+      "default": true,
+      "info": "Only shown when customer accounts are turned on in your Shopify admin."
     },
     {
       "type": "checkbox",
       "id": "show_country",
-      "label": "t:settings.country_region",
-      "info": "t:info.manage_countries_regions",
-      "default": true
-    },
-    {
-      "type": "checkbox",
-      "id": "country_selector_style",
-      "label": "t:settings.flag",
+      "label": "Show country/region selector",
       "default": true,
-      "visible_if": "{{ section.settings.show_country }}"
+      "info": "Only shown when your store sells to more than one country or region."
     },
     {
       "type": "checkbox",
       "id": "show_language",
-      "label": "t:settings.language_selector",
-      "info": "t:info.manage_languages",
-      "default": true
-    },
-    {
-      "type": "select",
-      "id": "localization_font",
-      "label": "t:settings.font",
-      "options": [
-        {
-          "value": "heading",
-          "label": "t:options.heading"
-        },
-        {
-          "value": "subheading",
-          "label": "t:options.subheading"
-        },
-        {
-          "value": "body",
-          "label": "t:options.body"
-        },
-        {
-          "value": "accent",
-          "label": "t:options.accent"
-        }
-      ],
-      "default": "heading",
-      "visible_if": "{{ section.settings.show_country or section.settings.show_language }}"
-    },
-    {
-      "type": "select",
-      "id": "localization_font_size",
-      "label": "t:settings.size",
-      "options": [
-        {
-          "value": "0.625rem",
-          "label": "10px"
-        },
-        {
-          "value": "0.75rem",
-          "label": "12px"
-        },
-        {
-          "value": "0.875rem",
-          "label": "14px"
-        },
-        {
-          "value": "1rem",
-          "label": "16px"
-        },
-        {
-          "value": "1.125rem",
-          "label": "18px"
-        }
-      ],
-      "default": "1rem"
-    },
-    {
-      "type": "select",
-      "id": "localization_position",
-      "label": "t:settings.position",
-      "options": [
-        {
-          "value": "left",
-          "label": "t:options.left"
-        },
-        {
-          "value": "right",
-          "label": "t:options.right"
-        }
-      ],
-      "default": "right",
-      "visible_if": "{{ section.settings.show_country or section.settings.show_language }}"
-    },
-    {
-      "type": "select",
-      "id": "localization_row",
-      "label": "t:settings.row",
-      "options": [
-        {
-          "value": "top",
-          "label": "t:options.top"
-        },
-        {
-          "value": "bottom",
-          "label": "t:options.bottom"
-        }
-      ],
-      "default": "top",
-      "visible_if": "{{ section.settings.show_country or section.settings.show_language }}"
+      "label": "Show language selector",
+      "default": true,
+      "info": "Only shown when your store is published in more than one language."
     },
     {
       "type": "header",
-      "content": "t:content.appearance"
+      "content": "Sticky header"
     },
     {
       "type": "select",
-      "id": "section_width",
-      "label": "t:settings.width",
+      "id": "sticky",
+      "label": "Keep the header visible when scrolling",
       "options": [
-        {
-          "value": "page-width",
-          "label": "t:options.page"
-        },
-        {
-          "value": "full-width",
-          "label": "t:options.full"
-        }
-      ]
-    },
-    {
-      "type": "select",
-      "id": "section_height",
-      "label": "t:settings.height",
-      "options": [
-        {
-          "value": "compact",
-          "label": "t:options.compact"
-        },
-        {
-          "value": "standard",
-          "label": "t:options.standard"
-        }
-      ],
-      "default": "standard"
-    },
-    {
-      "type": "select",
-      "id": "enable_sticky_header",
-      "label": "t:settings.sticky_header",
-      "options": [
-        {
-          "value": "always",
-          "label": "t:options.always"
-        },
-        {
-          "value": "scroll-up",
-          "label": "t:options.on_scroll_up"
-        },
-        {
-          "value": "never",
-          "label": "t:options.never"
-        }
+        { "value": "none", "label": "No" },
+        { "value": "always", "label": "Always" },
+        { "value": "scroll-up", "label": "Only when scrolling up" }
       ],
       "default": "always"
     },
     {
+      "type": "paragraph",
+      "content": "On pages that use the overlay header (Theme settings > CRO: Header, fonts & SEO), the sticky setting above and the colors below are replaced by the overlay header settings."
+    },
+    {
+      "type": "header",
+      "content": "Appearance"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color",
+      "info": "Leave empty to use the background color of your store."
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text and icon color",
+      "info": "Leave empty to use the text color of your store."
+    },
+    {
+      "type": "color",
+      "id": "color_menu_background",
+      "label": "Dropdown menu background color",
+      "info": "Leave empty to use the header background color."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_border",
+      "label": "Show a line below the header",
+      "default": false
+    },
+    {
       "type": "range",
-      "id": "divider_width",
-      "label": "t:settings.divider_thickness",
+      "id": "padding_top",
+      "label": "Space above",
       "min": 0,
-      "max": 5,
-      "step": 0.5,
+      "max": 40,
+      "step": 2,
       "unit": "px",
-      "default": 0,
-      "visible_if": "{{ section.settings.menu_row == 'bottom' or section.settings.localization_row == 'bottom' or section.settings.search_row == 'bottom' }}"
-    },
-    {
-      "type": "select",
-      "id": "divider_size",
-      "label": "t:settings.divider_width",
-      "options": [
-        {
-          "value": "page-width",
-          "label": "t:options.page"
-        },
-        {
-          "value": "full-width",
-          "label": "t:options.full"
-        }
-      ],
-      "visible_if": "{{ section.settings.divider_width > 0 and section.settings.menu_row == 'bottom' or section.settings.localization_row == 'bottom' or section.settings.search_row == 'bottom' }}"
-    },
-    {
-      "type": "color",
-      "id": "divider_color",
-      "label": "t:settings.divider_color",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.divider_width > 0 and section.settings.menu_row == 'bottom' or section.settings.localization_row == 'bottom' or section.settings.search_row == 'bottom' }}"
+      "default": 12
     },
     {
       "type": "range",
-      "id": "border_width",
-      "label": "t:settings.border_width",
+      "id": "padding_bottom",
+      "label": "Space below",
       "min": 0,
-      "max": 5,
-      "step": 0.5,
+      "max": 40,
+      "step": 2,
       "unit": "px",
-      "default": 0
-    },
-    {
-      "type": "color",
-      "id": "bottom_border_color",
-      "label": "t:settings.bottom_border_color",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.border_width > 0 }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.utilities"
-    },
-    {
-      "type": "select",
-      "id": "actions_display_style",
-      "label": "t:settings.actions_display_style",
-      "info": "t:info.actions_display_style",
-      "options": [
-        {
-          "value": "icon",
-          "label": "t:options.icons"
-        },
-        {
-          "value": "text",
-          "label": "t:options.text"
-        }
-      ],
-      "default": "icon"
-    },
-    {
-      "type": "select",
-      "id": "actions_font_size",
-      "label": "t:settings.size",
-      "options": [
-        {
-          "value": "0.75rem",
-          "label": "12px"
-        },
-        {
-          "value": "0.875rem",
-          "label": "14px"
-        },
-        {
-          "value": "1rem",
-          "label": "16px"
-        },
-        {
-          "value": "1.125rem",
-          "label": "18px"
-        }
-      ],
-      "default": "0.875rem",
-      "visible_if": "{{ section.settings.actions_display_style == 'text' }}"
-    },
-    {
-      "type": "select",
-      "id": "actions_font",
-      "label": "t:settings.font",
-      "options": [
-        {
-          "value": "heading",
-          "label": "t:options.heading"
-        },
-        {
-          "value": "subheading",
-          "label": "t:options.subheading"
-        },
-        {
-          "value": "body",
-          "label": "t:options.body"
-        },
-        {
-          "value": "accent",
-          "label": "t:options.accent"
-        }
-      ],
-      "default": "body",
-      "visible_if": "{{ section.settings.actions_display_style == 'text' }}"
-    },
-    {
-      "type": "select",
-      "id": "actions_text_case",
-      "label": "t:settings.case",
-      "options": [
-        {
-          "value": "none",
-          "label": "t:options.default"
-        },
-        {
-          "value": "uppercase",
-          "label": "t:options.uppercase"
-        }
-      ],
-      "default": "none",
-      "visible_if": "{{ section.settings.actions_display_style == 'text' }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.colors"
-    },
-    {
-      "type": "color",
-      "id": "background_color_top",
-      "label": "t:settings.top_row_background",
-      "placeholder": "t:settings.default"
-    },
-    {
-      "type": "color",
-      "id": "text_color_top",
-      "label": "t:settings.top_row_text",
-      "placeholder": "t:settings.default"
-    },
-    {
-      "type": "color",
-      "id": "background_color_bottom",
-      "label": "t:settings.bottom_row_background",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.menu_row == 'bottom' or section.settings.localization_row == 'bottom' or section.settings.search_row == 'bottom' }}"
-    },
-    {
-      "type": "color",
-      "id": "text_color_bottom",
-      "label": "t:settings.bottom_row_text",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.menu_row == 'bottom' or section.settings.localization_row == 'bottom' or section.settings.search_row == 'bottom' }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.cart_bubble"
-    },
-    {
-      "type": "select",
-      "id": "bubble_style",
-      "label": "t:settings.bubble_style",
-      "options": [
-        {
-          "value": "default",
-          "label": "t:options.default"
-        },
-        {
-          "value": "custom",
-          "label": "t:options.custom"
-        }
-      ],
-      "default": "default"
-    },
-    {
-      "type": "color",
-      "id": "bubble_background_color",
-      "label": "t:settings.background",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.bubble_style == 'custom' }}"
-    },
-    {
-      "type": "color",
-      "id": "bubble_text_color",
-      "label": "t:settings.text",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.bubble_style == 'custom' }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.home_page"
-    },
-    {
-      "type": "checkbox",
-      "id": "enable_transparent_header_home",
-      "label": "t:settings.transparent_background",
-      "default": false
-    },
-    {
-      "type": "checkbox",
-      "id": "home_inverse_logo",
-      "label": "t:settings.inverse_logo",
-      "default": false,
-      "visible_if": "{{ section.settings.enable_transparent_header_home }}"
-    },
-    {
-      "type": "color",
-      "id": "text_color_transparent_home",
-      "label": "t:settings.text_color_transparent",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.enable_transparent_header_home }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.product_page"
-    },
-    {
-      "type": "checkbox",
-      "id": "enable_transparent_header_product",
-      "label": "t:settings.transparent_background",
-      "default": false
-    },
-    {
-      "type": "checkbox",
-      "id": "product_inverse_logo",
-      "label": "t:settings.inverse_logo",
-      "default": false,
-      "visible_if": "{{ section.settings.enable_transparent_header_product }}"
-    },
-    {
-      "type": "color",
-      "id": "text_color_transparent_product",
-      "label": "t:settings.text_color_transparent",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.enable_transparent_header_product }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.collection_page"
-    },
-    {
-      "type": "checkbox",
-      "id": "enable_transparent_header_collection",
-      "label": "t:settings.transparent_background",
-      "default": false
-    },
-    {
-      "type": "checkbox",
-      "id": "collection_inverse_logo",
-      "label": "t:settings.inverse_logo",
-      "default": false,
-      "visible_if": "{{ section.settings.enable_transparent_header_collection }}"
-    },
-    {
-      "type": "color",
-      "id": "text_color_transparent_collection",
-      "label": "t:settings.text_color_transparent",
-      "placeholder": "t:settings.default",
-      "visible_if": "{{ section.settings.enable_transparent_header_collection }}"
+      "default": 12
     }
-  ],
-  "presets": []
+  ]
 }
 {% endschema %}

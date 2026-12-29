@@ -1,0 +1,248 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'narrow'
+      assign container_class = 'container container--narrow'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container'
+  endcase
+-%}
+
+<div class="section rich-text rich-text--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    <div class="rich-text__content" style="--rich-text-width: {{ s.content_width }}px;">
+      {%- for block in section.blocks -%}
+        {%- case block.type -%}
+          {%- when 'heading' -%}
+            {%- if block.settings.heading != blank -%}
+              <{{ block.settings.heading_tag }} class="rich-text__heading {{ block.settings.size }}" {{ block.shopify_attributes }}>
+                {{- block.settings.heading | escape | newline_to_br -}}
+              </{{ block.settings.heading_tag }}>
+            {%- endif -%}
+          {%- when 'text' -%}
+            {%- if block.settings.text != blank -%}
+              <div class="rich-text__text rte" {{ block.shopify_attributes }}>{{ block.settings.text }}</div>
+            {%- endif -%}
+          {%- when 'button' -%}
+            {%- if block.settings.label != blank -%}
+              <div class="rich-text__button" {{ block.shopify_attributes }}>
+                <a
+                  class="button{% if block.settings.style == 'secondary' %} button--secondary{% elsif block.settings.style == 'link' %} button--link{% endif %}"
+                  {% if block.settings.link != blank %}
+                    href="{{ block.settings.link }}"
+                  {% else %}
+                    role="link" aria-disabled="true"
+                  {% endif %}
+                >
+                  {{- block.settings.label | escape -}}
+                </a>
+              </div>
+            {%- endif -%}
+        {%- endcase -%}
+      {%- endfor -%}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .rich-text__content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: var(--rich-text-width, 720px);
+  }
+
+  .rich-text__content > * {
+    margin: 0;
+  }
+
+  .rich-text--left .rich-text__content {
+    align-items: flex-start;
+    text-align: start;
+  }
+
+  .rich-text--center .rich-text__content {
+    align-items: center;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .rich-text--right .rich-text__content {
+    align-items: flex-end;
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  .rich-text__text {
+    width: 100%;
+  }
+
+  .rich-text__button {
+    margin-top: 8px;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Text",
+  "tag": "section",
+  "max_blocks": 8,
+  "settings": [
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Text alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" },
+        { "value": "right", "label": "Right" }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "range",
+      "id": "content_width",
+      "label": "Maximum text width",
+      "min": 400,
+      "max": 1200,
+      "step": 40,
+      "unit": "px",
+      "default": 720
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    }
+  ],
+  "blocks": [
+    {
+      "type": "heading",
+      "name": "Heading",
+      "settings": [
+        {
+          "type": "textarea",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Tell your story"
+        },
+        {
+          "type": "select",
+          "id": "heading_tag",
+          "label": "Heading level",
+          "options": [
+            { "value": "h1", "label": "H1 (main page heading)" },
+            { "value": "h2", "label": "H2 (section heading)" },
+            { "value": "h3", "label": "H3 (smaller heading)" }
+          ],
+          "default": "h2"
+        },
+        {
+          "type": "select",
+          "id": "size",
+          "label": "Heading size",
+          "options": [
+            { "value": "h4", "label": "Small" },
+            { "value": "h3", "label": "Medium" },
+            { "value": "h2", "label": "Large" },
+            { "value": "h1", "label": "Extra large" }
+          ],
+          "default": "h2"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "name": "Text",
+      "settings": [
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Share what makes your store different, how your products are made, or anything else your customers should know.</p>"
+        }
+      ]
+    },
+    {
+      "type": "button",
+      "name": "Button",
+      "settings": [
+        {
+          "type": "text",
+          "id": "label",
+          "label": "Button label",
+          "default": "Learn more"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Button link"
+        },
+        {
+          "type": "select",
+          "id": "style",
+          "label": "Button style",
+          "options": [
+            { "value": "primary", "label": "Filled" },
+            { "value": "secondary", "label": "Outline" },
+            { "value": "link", "label": "Text link" }
+          ],
+          "default": "primary"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Text",
+      "blocks": [
+        { "type": "heading" },
+        { "type": "text" },
+        { "type": "button" }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -20,14 +20,14 @@
 -%}
 
 {%- capture icon_check -%}
-  <svg class="ct-icon-check" viewBox="0 0 24 24" width="{{ icon_size }}" height="{{ icon_size }}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><polyline points="20 6 9 17 4 12"></polyline></svg><span class="visually-hidden">{{ yes_label | escape }}</span>
+  <svg class="ct-icon-check" viewBox="0 0 24 24" width="{{ icon_size }}" height="{{ icon_size }}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><polyline points="20 6 9 17 4 12"></polyline></svg><span class="ct-sr-only visually-hidden">{{ yes_label | escape }}</span>
 {%- endcapture -%}
 {%- capture icon_cross -%}
-  <svg class="ct-icon-cross" viewBox="0 0 24 24" width="{{ icon_size }}" height="{{ icon_size }}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg><span class="visually-hidden">{{ no_label | escape }}</span>
+  <svg class="ct-icon-cross" viewBox="0 0 24 24" width="{{ icon_size }}" height="{{ icon_size }}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg><span class="ct-sr-only visually-hidden">{{ no_label | escape }}</span>
 {%- endcapture -%}
 
 <div
-  class="comparison-table-section page-width color-custom-{{ section.id }}"
+  class="comparison-table-section"
   style="
     {%- if s.padding_top != nil %} --ct-padding-top: {{ s.padding_top }}px;{% endif -%}
     {%- if s.padding_bottom != nil %} --ct-padding-bottom: {{ s.padding_bottom }}px;{% endif -%}
@@ -58,7 +58,7 @@
   "
 >
   {%- if s.subheading != blank or s.heading != blank -%}
-    <div class="ct-header{% if text_alignment == 'center' %} text-center{% else %} ct-header--{{ text_alignment }}{% endif %}">
+    <div class="ct-header{% unless text_alignment == 'center' %} ct-header--{{ text_alignment }}{% endunless %}">
       {%- if s.subheading != blank -%}
         <span class="ct-tagline">{{ s.subheading | escape }}</span>
       {%- endif -%}
@@ -223,6 +223,7 @@
     font-size: calc(clamp(1.8rem, 4vw, 2.5rem) * var(--ct-heading-scale, 1));
     font-weight: 700;
     color: var(--ct-heading-color, var(--color-foreground));
+    margin-top: 0;
   }
 
   .ct-wrapper {
@@ -330,6 +331,19 @@
   .ct-icon-check,
   .ct-icon-cross {
     margin-inline: auto;
+  }
+
+  /* Text alternative for the icons: read by screen readers, not shown. */
+  .ct-sr-only {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .ct-icon-check {

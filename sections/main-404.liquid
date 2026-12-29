@@ -1,195 +1,196 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'page'
+      assign container_class = 'container'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container container--narrow'
+  endcase
 
-
-{% liquid
-  if section.settings.background_color != blank
-    render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
+  assign heading = s.heading
+  if heading == blank
+    assign heading = 'not_found.title' | t
   endif
-%}
+  assign button_label = s.button_label
+  if button_label == blank
+    assign button_label = 'not_found.continue' | t
+  endif
+  assign button_link = s.button_link | default: routes.all_products_collection_url
+-%}
 
-<div
-  class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
-></div>
-<div
-  class="
-    section section--{{ section.settings.section_width }}{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}
-    {% if section.settings.section_height != "" %} {{ section.settings.section_height | prepend: "section--height-" }}{% endif %}
-  "
->
-  <div>
-    <div
-      class="
-        spacing-style
-        layout-panel-flex
-        layout-panel-flex--column
-        section-content-wrapper
-        mobile-column
-      "
-      style="
-        {% render 'layout-panel-style', settings: section.settings %}
-        {% render 'spacing-style', settings: section.settings %}
-      "
-    >
-      {% content_for 'blocks' %}
+<div class="section main-404" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    <div class="main-404__inner">
+      <h1 class="main-404__title h2">{{ heading | escape }}</h1>
+
+      {%- if s.text != blank -%}
+        <div class="main-404__text rte">{{ s.text }}</div>
+      {%- else -%}
+        <p class="main-404__text">{{ 'not_found.text' | t }}</p>
+      {%- endif -%}
+
+      {%- if s.show_search -%}
+        <form class="main-404__search" action="{{ routes.search_url }}" method="get" role="search">
+          <label class="visually-hidden" for="NotFoundSearch-{{ section.id }}">{{ 'not_found.search_label' | t }}</label>
+          <input
+            class="input main-404__search-input"
+            type="search"
+            id="NotFoundSearch-{{ section.id }}"
+            name="q"
+            placeholder="{{ 'not_found.search_placeholder' | t | escape }}"
+            autocomplete="off"
+            autocapitalize="off"
+          >
+          <button type="submit" class="button button--secondary main-404__search-button">
+            {%- render 'icon', name: 'search' -%}
+            <span>{{ 'not_found.search_submit' | t }}</span>
+          </button>
+        </form>
+      {%- endif -%}
+
+      <a class="button main-404__button" href="{{ button_link }}">{{ button_label | escape }}</a>
     </div>
   </div>
 </div>
 
+{% stylesheet %}
+  .main-404__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .main-404__inner > * {
+    margin: 0;
+  }
+
+  .main-404__text {
+    color: var(--color-muted);
+  }
+
+  .main-404__search {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .main-404__search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .main-404__search-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .main-404__search-button .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  @media (max-width: 479px) {
+    .main-404__search-button span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+{% endstylesheet %}
+
 {% schema %}
 {
-  "name": "t:names.404",
-  "class": "section-wrapper",
-  "blocks": [
-    {
-      "type": "@theme"
-    },
-    {
-      "type": "@app"
-    },
-    {
-      "type": "_divider"
-    }
-  ],
+  "name": "Page not found",
+  "tag": "section",
   "settings": [
     {
-      "type": "select",
-      "id": "content_direction",
-      "label": "t:settings.direction",
-      "options": [
-        {
-          "value": "column",
-          "label": "t:options.vertical"
-        }
-      ],
-      "default": "column",
-      "visible_if": "{{ section.settings.horizontal_alignment_flex_direction_column == 'fake-value' }}"
+      "type": "paragraph",
+      "content": "Visitors see this when they open a link that does not exist on your store."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Page not found"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Text",
+      "default": "<p>The link may be incorrect, or the page may have been removed.</p>"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_search",
+      "label": "Show a search field",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "default": "Continue shopping"
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Button link",
+      "info": "Leave empty to link to all products."
     },
     {
       "type": "header",
-      "content": "t:content.layout"
+      "content": "Layout and colors"
     },
     {
       "type": "select",
-      "id": "section_width",
-      "label": "t:settings.width",
+      "id": "width",
+      "label": "Section width",
       "options": [
-        {
-          "value": "page-width",
-          "label": "t:options.page"
-        },
-        {
-          "value": "full-width",
-          "label": "t:options.full"
-        }
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
       ],
-      "default": "page-width"
-    },
-    {
-      "type": "select",
-      "id": "section_height",
-      "label": "t:settings.height",
-      "options": [
-        {
-          "value": "",
-          "label": "t:options.auto"
-        },
-        {
-          "value": "small",
-          "label": "t:options.small"
-        },
-        {
-          "value": "medium",
-          "label": "t:options.medium"
-        },
-        {
-          "value": "large",
-          "label": "t:options.large"
-        },
-        {
-          "value": "full-screen",
-          "label": "t:options.full_screen"
-        }
-      ],
-      "default": ""
-    },
-    {
-      "type": "select",
-      "id": "horizontal_alignment_flex_direction_column",
-      "label": "t:settings.alignment",
-      "options": [
-        {
-          "value": "flex-start",
-          "label": "t:options.left"
-        },
-        {
-          "value": "center",
-          "label": "t:options.center"
-        },
-        {
-          "value": "flex-end",
-          "label": "t:options.right"
-        }
-      ],
-      "default": "center"
-    },
-    {
-      "type": "select",
-      "id": "vertical_alignment_flex_direction_column",
-      "label": "t:settings.position",
-      "options": [
-        {
-          "value": "flex-start",
-          "label": "t:options.top"
-        },
-        {
-          "value": "center",
-          "label": "t:options.center"
-        },
-        {
-          "value": "flex-end",
-          "label": "t:options.bottom"
-        }
-      ],
-      "default": "center"
-    },
-    {
-      "type": "range",
-      "id": "gap",
-      "label": "t:settings.gap",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 12
+      "default": "narrow"
     },
     {
       "type": "color",
-      "id": "background_color",
-      "label": "t:settings.background_color",
-      "placeholder": "t:settings.default"
+      "id": "color_background",
+      "label": "Background color"
     },
     {
-      "type": "header",
-      "content": "t:content.padding"
-    },
-    {
-      "type": "range",
-      "id": "padding-block-start",
-      "label": "t:settings.top",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 0
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
     },
     {
       "type": "range",
-      "id": "padding-block-end",
-      "label": "t:settings.bottom",
+      "id": "padding_top",
+      "label": "Space above",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 0
+      "default": 96
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 96
     }
   ]
 }

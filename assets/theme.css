@@ -1,0 +1,1231 @@
+/* ==========================================================================
+   Gaia theme: global stylesheet
+   --------------------------------------------------------------------------
+   1. Reset                 6. Forms and quantity stepper
+   2. Base typography       7. Components (badge, price, rte, accordion ...)
+   3. Layout                8. Drawer and modal
+   4. Type helpers          9. Utilities
+   5. Buttons              10. Motion, product card images, print
+
+   Tokens (--color-*, --font-*, --radius-* ...) come from snippets/css-variables.liquid.
+   Breakpoints: mobile < 750px, tablet 750-989px, desktop >= 990px. Mobile first.
+   Note: the class .page-width is intentionally left without any rule.
+   ========================================================================== */
+
+/* 1. Reset
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-block-start: calc(var(--header-height, 0px) + 16px);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-body--family);
+  font-style: var(--font-body--style);
+  font-weight: var(--font-body--weight);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Keeps the footer at the bottom of short pages without stretching any section. */
+main {
+  flex: 1 0 auto;
+  display: block;
+}
+
+main:focus {
+  outline: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+dl,
+dd,
+pre {
+  margin: 0;
+}
+
+ul[class],
+ol[class] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+img,
+picture,
+video,
+canvas,
+svg,
+iframe {
+  display: block;
+  max-width: 100%;
+}
+
+img,
+video {
+  height: auto;
+}
+
+iframe {
+  border: 0;
+}
+
+a {
+  color: currentcolor;
+  text-decoration: none;
+}
+
+b,
+strong {
+  font-weight: var(--font-body--weight-bold, 700);
+}
+
+/* Form elements inherit the page typography. Buttons carry no skin unless they get a class. */
+button,
+input,
+select,
+textarea {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+:where(button) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+:where(button:disabled) {
+  cursor: not-allowed;
+}
+
+:where(fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+:where(legend) {
+  padding: 0;
+}
+
+summary {
+  cursor: pointer;
+}
+
+hr {
+  margin-block: 24px;
+  border: 0;
+  border-block-start: 1px solid var(--color-border);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Focus: visible for keyboard users only */
+:focus-visible {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+::selection {
+  background: var(--color-foreground);
+  color: var(--color-background);
+}
+
+/* 2. Base typography
+   ========================================================================== */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h0,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6 {
+  font-family: var(--font-heading--family);
+  font-style: var(--font-heading--style);
+  font-weight: var(--font-heading--weight);
+  line-height: 1.15;
+  letter-spacing: var(--heading-spacing, normal);
+  text-transform: var(--heading-case, none);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+/* Fluid sizes: the clamp grows with the viewport, the merchant's heading scale multiplies it. */
+.h0 {
+  font-size: calc(var(--heading-scale, 1) * clamp(2.5rem, 1.6rem + 4.2vw, 4.5rem));
+  line-height: 1.05;
+}
+
+h1,
+.h1 {
+  font-size: calc(var(--heading-scale, 1) * clamp(2rem, 1.5rem + 2.4vw, 3.25rem));
+  line-height: 1.1;
+}
+
+h2,
+.h2 {
+  font-size: calc(var(--heading-scale, 1) * clamp(1.625rem, 1.3rem + 1.5vw, 2.5rem));
+}
+
+h3,
+.h3 {
+  font-size: calc(var(--heading-scale, 1) * clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem));
+  line-height: 1.2;
+}
+
+h4,
+.h4 {
+  font-size: calc(var(--heading-scale, 1) * clamp(1.125rem, 1.05rem + 0.4vw, 1.3125rem));
+  line-height: 1.25;
+}
+
+h5,
+.h5 {
+  font-size: calc(var(--heading-scale, 1) * 1rem);
+  line-height: 1.3;
+}
+
+h6,
+.h6 {
+  font-size: calc(var(--heading-scale, 1) * 0.875rem);
+  line-height: 1.3;
+}
+
+/* 3. Layout
+   ========================================================================== */
+
+.container {
+  width: 100%;
+  max-width: calc(var(--normal-page-width) + var(--page-gutter) * 2);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+
+.container--narrow {
+  max-width: calc(var(--narrow-page-width) + var(--page-gutter) * 2);
+}
+
+.container--full {
+  max-width: none;
+}
+
+/* Section root. A section that sets its own --color-background / --color-foreground
+   (snippets/section-vars.liquid) repaints itself; derived colours follow automatically. */
+.section {
+  --color-muted: rgb(var(--color-foreground-rgb) / 0.65);
+  --color-border: rgb(var(--color-foreground-rgb) / 0.14);
+  --color-surface: color-mix(in srgb, var(--color-foreground) 4%, var(--color-background));
+  padding-block: var(--section-pt, 48px) var(--section-pb, 48px);
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Optional space between sections (theme setting "Space between sections") */
+.shopify-section + .shopify-section > .section {
+  margin-block-start: var(--section-gap, 0px);
+}
+
+.section__header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-end: clamp(24px, 4vw, 40px);
+}
+
+.section__header.text-center {
+  align-items: center;
+}
+
+.section__header.text-right {
+  align-items: flex-end;
+}
+
+.section__subheading {
+  max-width: 60ch;
+  color: var(--color-muted);
+  font-size: 1.0625em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols-mobile, 1), minmax(0, 1fr));
+  gap: var(--grid-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 750px) {
+  .grid {
+    grid-template-columns: repeat(var(--cols-tablet, var(--cols, 2)), minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 990px) {
+  .grid {
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  }
+}
+
+.media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--ratio, auto);
+  background: var(--color-surface);
+}
+
+.media > img,
+.media > video,
+.media > iframe,
+.media > svg,
+.media > picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.placeholder-svg {
+  width: 100%;
+  height: 100%;
+  background: var(--color-surface);
+  fill: rgb(var(--color-foreground-rgb) / 0.35);
+}
+
+/* 4. Type helpers
+   ========================================================================== */
+
+.text-small {
+  font-size: 0.875em;
+  line-height: 1.5;
+}
+
+.text-muted {
+  color: var(--color-muted);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-left {
+  text-align: start;
+}
+
+.text-right {
+  text-align: end;
+}
+
+/* 5. Buttons
+   ========================================================================== */
+
+.button,
+.button-secondary {
+  --button-bg: var(--color-button-bg);
+  --button-text: var(--color-button-text);
+  --button-border: var(--color-button-border);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 28px;
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-button);
+  background: var(--button-bg);
+  color: var(--button-text);
+  font-family: var(--font-body--family);
+  font-size: 1rem;
+  font-weight: var(--font-body--weight-bold, 700);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  appearance: none;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+    transform 0.1s ease;
+}
+
+.button--secondary,
+.button-secondary {
+  --button-bg: transparent;
+  --button-text: var(--color-foreground);
+  --button-border: var(--color-foreground);
+}
+
+@media (hover: hover) {
+  .button:hover,
+  .button-secondary:hover {
+    opacity: 0.86;
+  }
+
+  .button--secondary:hover,
+  .button-secondary:hover {
+    --button-bg: var(--color-foreground);
+    --button-text: var(--color-background);
+    opacity: 1;
+  }
+}
+
+.button:active,
+.button-secondary:active {
+  transform: scale(0.985);
+}
+
+.button:focus-visible,
+.button-secondary:focus-visible {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: 3px;
+}
+
+.button--full {
+  display: flex;
+  width: 100%;
+}
+
+.button--small {
+  min-height: 38px;
+  padding: 8px 18px;
+  font-size: 0.875rem;
+}
+
+/* Text link style */
+.button--link,
+.button--link:hover {
+  --button-bg: transparent;
+  --button-text: var(--color-foreground);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  opacity: 1;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.button--link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.button--link:active {
+  transform: none;
+}
+
+/* States */
+.button[disabled],
+.button[aria-disabled='true'],
+.button-secondary[disabled],
+.button-secondary[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.button.is-loading,
+.button-secondary.is-loading {
+  color: transparent;
+  pointer-events: none;
+}
+
+.button.is-loading > * {
+  visibility: hidden;
+}
+
+.button.is-loading::after,
+.button-secondary.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  border: 2px solid var(--button-text);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: gaia-spin 0.7s linear infinite;
+}
+
+.button--secondary.is-loading::after,
+.button-secondary.is-loading::after {
+  border-color: var(--color-foreground);
+  border-inline-end-color: transparent;
+}
+
+/* 6. Forms and quantity stepper
+   ========================================================================== */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field__label {
+  font-size: 0.875rem;
+  font-weight: var(--font-body--weight-bold, 700);
+  line-height: 1.4;
+}
+
+.input,
+.select,
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid rgb(var(--color-foreground-rgb) / 0.3);
+  border-radius: var(--radius-input);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  /* 16px minimum stops iOS from zooming into focused fields */
+  font-size: max(16px, 1rem);
+  line-height: 1.4;
+  appearance: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.input:hover,
+.select:hover,
+.textarea:hover {
+  border-color: rgb(var(--color-foreground-rgb) / 0.55);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-foreground);
+  box-shadow: 0 0 0 1px var(--color-foreground);
+}
+
+.input[aria-invalid='true'],
+.select[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* Native select with a drawn chevron that follows the text colour */
+.select {
+  padding-inline-end: 40px;
+  background-image: linear-gradient(45deg, transparent 50%, currentcolor 50%),
+    linear-gradient(135deg, currentcolor 50%, transparent 50%);
+  background-position: right 19px center, right 14px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+[dir='rtl'] .select {
+  background-position: left 14px center, left 19px center;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.checkbox input[type='checkbox'],
+input[type='checkbox'].checkbox {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--color-foreground);
+  cursor: pointer;
+}
+
+.field__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-error);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* Quantity stepper: [-] [input] [+] */
+.quantity {
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 48px;
+  border: 1px solid rgb(var(--color-foreground-rgb) / 0.3);
+  border-radius: var(--radius-input);
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+.quantity > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  font-size: 1.125rem;
+  line-height: 1;
+  border-radius: var(--radius-input);
+  transition: opacity 0.15s ease;
+}
+
+.quantity > button:disabled {
+  opacity: 0.35;
+}
+
+@media (hover: hover) {
+  .quantity > button:hover {
+    opacity: 0.6;
+  }
+}
+
+.quantity__input {
+  width: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: max(16px, 1rem);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.quantity__input::-webkit-outer-spin-button,
+.quantity__input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.quantity__input:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 7. Components
+   ========================================================================== */
+
+/* Icons: 1em square line drawings that follow the text colour */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: 0.75rem;
+  font-weight: var(--font-body--weight-bold, 700);
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.badge--sale {
+  background: var(--color-sale);
+  color: #fff;
+}
+
+.badge--soldout {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+/* Prices */
+.price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.price__current {
+  font-weight: var(--font-body--weight-bold, 700);
+}
+
+.price__compare {
+  color: var(--color-muted);
+  font-size: 0.9em;
+  text-decoration: line-through;
+}
+
+.price--on-sale .price__current {
+  color: var(--color-sale);
+}
+
+.price__unit {
+  flex-basis: 100%;
+  color: var(--color-muted);
+  font-size: 0.8125em;
+}
+
+/* Rich text: content written by the merchant in the editor */
+.rte {
+  overflow-wrap: break-word;
+}
+
+.rte > * + * {
+  margin-block-start: 1em;
+}
+
+.rte :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.6em 0.6em;
+}
+
+.rte > :first-child {
+  margin-block-start: 0;
+}
+
+.rte > :last-child {
+  margin-block-end: 0;
+}
+
+.rte a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.rte a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.rte :is(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+
+.rte li + li {
+  margin-block-start: 0.4em;
+}
+
+.rte blockquote {
+  padding-inline-start: 1.2em;
+  border-inline-start: 3px solid var(--color-foreground);
+  font-size: 1.125em;
+}
+
+.rte img,
+.rte iframe,
+.rte video {
+  border-radius: var(--radius-media);
+}
+
+.rte iframe[src*='youtube'],
+.rte iframe[src*='vimeo'] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.rte table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.rte :is(th, td) {
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+}
+
+/* Accordion: <details class="accordion"><summary>Title</summary>content</details> */
+.accordion {
+  border-block-end: 1px solid var(--color-border);
+}
+
+.accordion:first-of-type {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.accordion > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 16px;
+  font-weight: var(--font-body--weight-bold, 700);
+  line-height: 1.4;
+  list-style: none;
+}
+
+.accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Plus sign that turns into a minus when open (unless the summary brings its own icon) */
+.accordion > summary:not(:has(.icon))::after {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(currentcolor, currentcolor) center / 100% 1.5px no-repeat,
+    linear-gradient(currentcolor, currentcolor) center / 1.5px 100% no-repeat;
+  transition: transform 0.25s ease;
+}
+
+.accordion[open] > summary:not(:has(.icon))::after {
+  background: linear-gradient(currentcolor, currentcolor) center / 100% 1.5px no-repeat;
+  transform: rotate(180deg);
+}
+
+.accordion > summary .icon {
+  transition: transform 0.25s ease;
+}
+
+.accordion[open] > summary .icon-chevron-down {
+  transform: rotate(180deg);
+}
+
+.accordion > :not(summary) {
+  padding-block-end: 16px;
+}
+
+/* Pagination */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination :is(a, span, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-button);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition: background-color 0.15s ease;
+}
+
+.pagination li {
+  display: flex;
+}
+
+@media (hover: hover) {
+  .pagination a:hover {
+    background: var(--color-surface);
+  }
+}
+
+.pagination [aria-current='page'] {
+  background: var(--color-foreground);
+  color: var(--color-background);
+}
+
+.pagination [aria-disabled='true'] {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Loading indicator */
+.spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: gaia-spin 0.7s linear infinite;
+}
+
+@keyframes gaia-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 8. Drawer and modal
+   --------------------------------------------------------------------------
+   <gaia-drawer class="drawer" data-side="right|left"> and <gaia-modal class="modal">.
+   Closed = invisible and inert; the [open] attribute (set by theme.js) shows them.
+   Layering: page header up to 999, drawer 1100, modal 1200, promo popup 99999.
+   ========================================================================== */
+
+.scroll-locked {
+  overflow: hidden;
+  padding-inline-end: var(--scrollbar-gap, 0px);
+}
+
+.drawer,
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.35s;
+}
+
+.modal {
+  z-index: 1200;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.drawer[open],
+.modal[open] {
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.drawer[data-side='left'] {
+  justify-content: flex-start;
+}
+
+.drawer,
+.drawer[data-side='right'] {
+  justify-content: flex-end;
+}
+
+.drawer__overlay,
+.modal__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.45);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.drawer[open] > .drawer__overlay,
+.modal[open] > .modal__overlay {
+  opacity: 1;
+}
+
+.drawer__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100vw - 40px);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  box-shadow: 0 0 40px rgb(0 0 0 / 0.18);
+  transform: translateX(100%);
+  transition: transform 0.35s cubic-bezier(0.22, 0.8, 0.3, 1);
+  overscroll-behavior: contain;
+}
+
+.drawer[data-side='left'] > .drawer__panel {
+  transform: translateX(-100%);
+}
+
+.drawer[open] > .drawer__panel {
+  transform: none;
+}
+
+.drawer__panel:focus,
+.modal__panel:focus {
+  outline: none;
+}
+
+.drawer__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.drawer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.drawer__footer {
+  flex: none;
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-block-start: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.drawer__close,
+.modal__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -10px;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  transition: background-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .drawer__close:hover,
+  .modal__close:hover {
+    background: var(--color-surface);
+  }
+}
+
+.modal__panel {
+  position: relative;
+  width: min(720px, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+  transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.modal[open] > .modal__panel {
+  opacity: 1;
+  transform: none;
+}
+
+.modal__close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 1;
+  margin: 0;
+}
+
+@media (min-width: 750px) {
+  .modal__panel {
+    padding: 32px;
+  }
+}
+
+/* 9. Utilities
+   ========================================================================== */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 100000;
+  padding: 12px 20px;
+  border-radius: var(--radius-button);
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-weight: var(--font-body--weight-bold, 700);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.hidden {
+  display: none;
+}
+
+/* Shown only when JavaScript is unavailable */
+.js .no-js-only {
+  display: none;
+}
+
+/* 10. Motion, product card images, print
+   ========================================================================== */
+
+/* Reveal on scroll. Only active when the merchant enabled animations, JavaScript runs and the
+   visitor has not asked for reduced motion. theme.js adds .is-visible when the element scrolls in. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .animations-enabled .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 0.8, 0.3, 1);
+    transition-delay: var(--reveal-delay, 0s);
+  }
+
+  .js .animations-enabled .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Visitors who prefer reduced motion get instant state changes */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .button,
+  .button-secondary,
+  .drawer,
+  .modal,
+  .drawer__overlay,
+  .modal__overlay,
+  .drawer > .drawer__panel,
+  .modal > .modal__panel,
+  .accordion > summary:not(:has(.icon))::after,
+  .accordion > summary .icon {
+    transition: none;
+  }
+
+  .spinner,
+  .button.is-loading::after,
+  .button-secondary.is-loading::after {
+    animation-duration: 1.6s;
+  }
+}
+
+/* Store-wide product card image shape (owner settings "CRO: Product cards & grid").
+   Covers the owner's product grid cards; the theme product card reads the same variables. */
+.gaia-product-card__media img {
+  width: 100%;
+  border-radius: var(--cro-card-image-radius, 8px);
+}
+
+body:not(.cro-card-image-native) .gaia-product-card__media {
+  aspect-ratio: var(--cro-card-image-ratio, 3 / 4);
+}
+
+body:not(.cro-card-image-native) .gaia-product-card__media img {
+  height: 100%;
+  aspect-ratio: var(--cro-card-image-ratio, 3 / 4);
+  object-fit: var(--cro-card-image-fit, cover);
+  object-position: var(--cro-card-image-position, center top);
+}
+
+@media print {
+  .skip-link,
+  .drawer,
+  .modal,
+  #header-group,
+  .shopify-section-group-footer-group,
+  .cro-scroll-top,
+  #cro-promo-popup {
+    display: none;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  a {
+    text-decoration: underline;
+  }
+}

@@ -114,6 +114,7 @@
   data-delivery-days="{{ ub_delivery_days }}"
   data-timer-format="{{ ub_timer_format | escape }}"
   data-locale="{{ request.locale.iso_code }}"
+  data-product-id="{{ product.id }}"
   style="--ub-bg: {{ ub_bg }}; --ub-text: {{ ub_text }}; --ub-live: {{ ub_live }}; --ub-live-glow: {{ ub_live_glow }}; --ub-live-glow-end: {{ ub_live_glow_end }}; --ub-stock-icon: {{ ub_stock_icon }}; --ub-stock-highlight: {{ ub_stock_highlight }}; --ub-bar-start: {{ ub_bar_start }}; --ub-bar-end: {{ ub_bar_end }}; --ub-delivery-icon: {{ ub_delivery_icon }}; --ub-radius: {{ ub_radius }}px; --ub-track: {{ ub_track }}; --ub-border: {{ ub_border }}; --ub-border-hover: {{ ub_border_hover }};"
 >
   {%- if ub_show_viewers -%}
@@ -288,46 +289,45 @@
         disconnectedCallback() {
           if (this.viewerInterval) clearInterval(this.viewerInterval);
           if (this.timerInterval) clearInterval(this.timerInterval);
-          if (this.variantScope && this.onProductSelect) {
-            this.variantScope.removeEventListener('shopify:product:select', this.onProductSelect);
+          if (this.onVariantChange) {
+            document.removeEventListener('variant:change', this.onVariantChange);
+            this.onVariantChange = null;
           }
         }
 
-        // Variant change: the variant picker fetches the section again; copy that variant's stock message from it.
+        // Variant change: the theme announces "variant:change" on document with the re-rendered section
+        // (detail: sectionId, productId, variant, html); copy that variant's stock message from it.
         initVariantSync() {
-          this.variantScope = this.closest('.shopify-section, dialog');
-          if (!this.variantScope) return;
+          if (this.onVariantChange) return;
 
-          this.onProductSelect = (event) => {
-            const target = event.target instanceof Element ? event.target : null;
-            if (!target || target.closest('product-card') || !event.promise || typeof event.promise.then !== 'function') return;
+          this.onVariantChange = (event) => {
+            const detail = event.detail || {};
+            // Only this product: quick add and product cards announce another product (or another section)
+            const productId = this.dataset.productId;
+            if (productId && detail.productId != null && String(detail.productId) !== productId) return;
+            const host = this.closest('product-info');
+            const sectionId = host ? host.getAttribute('data-section-id') : '';
+            if (sectionId && detail.sectionId && String(detail.sectionId) !== sectionId) return;
 
-            event.promise
-              .then((result) => {
-                const html = result && result.detail ? result.detail.html : null;
-                if (!html || typeof html.querySelector !== 'function') return;
-                // Same section in the fetched page first, so another product section never supplies the message
-                const scopeId = this.variantScope instanceof Element ? this.variantScope.id : '';
-                const freshScope = scopeId ? html.getElementById(scopeId) : null;
-                const fresh = (freshScope || html).querySelector('.cro-urgency-badges .cro-urgency-badge--stock');
-                const current = this.querySelector('.cro-urgency-badge--stock');
+            const html = detail.html;
+            if (!html || typeof html.querySelector !== 'function') return;
+            const fresh = html.querySelector('.cro-urgency-badges .cro-urgency-badge--stock');
+            const current = this.querySelector('.cro-urgency-badge--stock');
 
-                if (!current) {
-                  // The first variant had no stock message: add the new variant's one before the delivery badge
-                  if (fresh) {
-                    this.insertBefore(document.importNode(fresh, true), this.querySelector('.cro-urgency-badge--delivery'));
-                  }
-                } else if (fresh) {
-                  current.innerHTML = fresh.innerHTML;
-                } else {
-                  current.remove();
-                }
-                // No badge left: hide the wrapper too, so it leaves no gap
-                this.hidden = !this.querySelector('.cro-urgency-badge');
-              })
-              .catch(() => {});
+            if (!current) {
+              // The first variant had no stock message: add the new variant's one before the delivery badge
+              if (fresh) {
+                this.insertBefore(document.importNode(fresh, true), this.querySelector('.cro-urgency-badge--delivery'));
+              }
+            } else if (fresh) {
+              current.innerHTML = fresh.innerHTML;
+            } else {
+              current.remove();
+            }
+            // No badge left: hide the wrapper too, so it leaves no gap
+            this.hidden = !this.querySelector('.cro-urgency-badge');
           };
-          this.variantScope.addEventListener('shopify:product:select', this.onProductSelect);
+          document.addEventListener('variant:change', this.onVariantChange);
         }
 
         initViewerCount() {
@@ -357,7 +357,8 @@
           if (!timerEl && !dateEl) return;
 
           const cutoffHour = parseInt(this.dataset.cutoffHour || '18', 10);
-          const deliveryDays = parseInt(this.dataset.deliveryDays || '2', 10);
+          const parsedDays = parseInt(this.dataset.deliveryDays, 10);
+          const deliveryDays = Number.isNaN(parsedDays) ? 3 : parsedDays;
           const timerFormat = this.dataset.timerFormat || '[hours] hrs [minutes] mins';
           const locale = this.dataset.locale || 'en-US';
 

@@ -276,6 +276,11 @@ Large | 36 | 61 | 86
       margin-left: auto;
     }
 
+    /* The trigger next to the size option replaces the separate one in the product information column */
+    product-info:has(.cro-size-chart-trigger--inline) .cro-size-chart-trigger:not(.cro-size-chart-trigger--inline) {
+      display: none;
+    }
+
     .cro-sc__btn {
       display: inline-flex;
       align-items: center;
@@ -500,7 +505,23 @@ Large | 36 | 61 | 86
       window.__croSizeChartInit = true;
 
       const MODAL = '[data-cro-size-modal]';
+      const LOCK_CLASS = 'scroll-locked';
       let lastTrigger = null;
+      // True while this pop-up is the one that locked page scrolling (a quick add modal may already hold the lock)
+      let ownsLock = false;
+
+      const lockScroll = () => {
+        const root = document.documentElement;
+        if (ownsLock || root.classList.contains(LOCK_CLASS)) return;
+        root.classList.add(LOCK_CLASS);
+        ownsLock = true;
+      };
+
+      const unlockScroll = () => {
+        if (!ownsLock) return;
+        ownsLock = false;
+        document.documentElement.classList.remove(LOCK_CLASS);
+      };
 
       const openModal = (trigger) => {
         const wrap = trigger ? trigger.closest('[data-cro-size-trigger]') : null;
@@ -509,7 +530,7 @@ Large | 36 | 61 | 86
         if (!modal) return;
         lastTrigger = trigger || null;
         modal.hidden = false;
-        document.body.style.overflow = 'hidden';
+        lockScroll();
         const content = modal.querySelector('[data-cro-size-content]');
         if (content) content.focus({ preventScroll: true });
       };
@@ -517,7 +538,7 @@ Large | 36 | 61 | 86
       const closeModal = (modal) => {
         if (!modal || modal.hidden) return;
         modal.hidden = true;
-        document.body.style.overflow = '';
+        if (!document.querySelector(MODAL + ':not([hidden])')) unlockScroll();
         if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus({ preventScroll: true });
         lastTrigger = null;
       };
@@ -550,10 +571,26 @@ Large | 36 | 61 | 86
         if (unitBtn) switchUnit(modal, unitBtn.dataset.unit);
       });
 
-      // Keyboard accessibility: ESC key closes modal
-      window.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        document.querySelectorAll(MODAL + ':not([hidden])').forEach(closeModal);
+      // Keyboard accessibility: ESC key closes the pop-up (and only the pop-up when it sits on top of a
+      // quick add modal: capture phase, so the theme's own Escape handling does not close that one too)
+      window.addEventListener(
+        'keydown',
+        (e) => {
+          if (e.key !== 'Escape') return;
+          const open = document.querySelectorAll(MODAL + ':not([hidden])');
+          if (!open.length) return;
+          e.stopPropagation();
+          open.forEach(closeModal);
+        },
+        true
+      );
+
+      // The inline pop-up sits inside the variant picker, which the theme re-renders on variant change.
+      // If an open pop-up was removed with it, release the page scroll again.
+      document.addEventListener('variant:change', () => {
+        requestAnimationFrame(() => {
+          if (!document.querySelector(MODAL + ':not([hidden])')) unlockScroll();
+        });
       });
 
       // Backwards compatible global helpers

@@ -25,7 +25,7 @@
 -%}
 
 <div
-  class="before-after-section page-width color-custom-{{ section.id }}"
+  class="before-after-section"
   style="
     --ba-pos: {{ start_position }}%;
     {%- if s.padding_top != nil %} --ba-padding-top: {{ s.padding_top }}px;{% endif -%}
@@ -53,7 +53,7 @@
   "
 >
   {%- if s.heading != blank or s.subheading != blank or s.description != blank -%}
-    <div class="ba-header{% if text_alignment == 'center' %} text-center{% else %} ba-header--{{ text_alignment }}{% endif %}">
+    <div class="ba-header{% unless text_alignment == 'center' %} ba-header--{{ text_alignment }}{% endunless %}">
       {%- if s.subheading != blank -%}
         <span class="ba-tagline">{{ s.subheading | escape }}</span>
       {%- endif -%}
@@ -186,10 +186,12 @@
     font-size: calc(clamp(1.8rem, 4vw, 2.75rem) * var(--ba-heading-scale, 1));
     font-weight: 700;
     color: var(--ba-heading-color, var(--color-foreground));
+    margin-top: 0;
     margin-bottom: 0.75rem;
   }
 
   .ba-description {
+    margin: 0;
     font-size: 1rem;
     color: var(--ba-description-color, color-mix(in srgb, var(--ba-heading-color, var(--color-foreground)) 72%, transparent));
   }
@@ -274,14 +276,14 @@
 
   .ba-label--before {
     left: 20px;
-    background: rgb(var(--ba-before-label-rgb, var(--color-foreground-rgb)) / 0.75);
+    background: rgb(var(--ba-before-label-rgb, var(--color-foreground-rgb, 0 0 0)) / 0.75);
     backdrop-filter: blur(4px);
   }
 
   .ba-label--after {
     right: 20px;
-    background: rgb(var(--ba-after-label-rgb, var(--color-foreground-rgb)));
-    box-shadow: 0 4px 12px rgb(var(--ba-after-label-rgb, var(--color-foreground-rgb)) / 0.4);
+    background: rgb(var(--ba-after-label-rgb, var(--color-foreground-rgb, 0 0 0)));
+    box-shadow: 0 4px 12px rgb(var(--ba-after-label-rgb, var(--color-foreground-rgb, 0 0 0)) / 0.4);
   }
 
   .ba-handle {

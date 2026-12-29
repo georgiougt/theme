@@ -1,216 +1,355 @@
 {% layout none %}
-
+{%- liquid
+  assign formatted_balance = gift_card.balance | money
+  assign formatted_initial = gift_card.initial_value | money
+  assign is_usable = true
+  if gift_card.enabled == false or gift_card.expired
+    assign is_usable = false
+  endif
+-%}
 <!doctype html>
 <html lang="{{ request.locale.iso_code }}">
   <head>
-    {%- render 'stylesheets' -%}
-    {{ 'template-giftcard.css' | asset_url | stylesheet_tag }}
-
-    <script type="importmap">
-      {
-        "imports": {
-          "@theme/component": "{{ 'component.js' | asset_url }}",
-          "@theme/utilities": "{{ 'utilities.js' | asset_url }}",
-          "@theme/qr-code-generator": "{{ 'qr-code-generator.js' | asset_url }}"
-        }
-      }
-    </script>
-
-    <script
-      src="{{ 'qr-code-image.js' | asset_url }}"
-      type="module"
-      fetchpriority="low"
-    ></script>
-    <script
-      src="{{ 'copy-to-clipboard.js' | asset_url }}"
-      type="module"
-      fetchpriority="low"
-    ></script>
     <meta charset="utf-8">
-    <meta
-      http-equiv="X-UA-Compatible"
-      content="IE=edge"
-    >
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1"
-    >
-    <meta
-      name="theme-color"
-      content="{{ settings.color_palette.background }}"
-    >
-    <link
-      rel="canonical"
-      href="{{ canonical_url }}"
-    >
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="format-detection" content="telephone=no">
+    <link rel="canonical" href="{{ canonical_url }}">
 
     {%- if settings.favicon != blank -%}
-      <link
-        rel="icon"
-        type="image/png"
-        href="{{ settings.favicon | image_url: width: 32, height: 32 }}"
-      >
+      <link rel="icon" type="image/png" href="{{ settings.favicon | image_url: width: 32, height: 32 }}">
     {%- endif -%}
 
-    {%- assign formatted_balance = gift_card.balance | money_without_trailing_zeros | strip_html -%}
+    <title>{{ 'gift_card.page_title' | t: shop: shop.name | escape }}</title>
+    <meta name="description" content="{{ 'gift_card.subtext' | t | escape }}">
 
-    <title>{{ 'gift_cards.issued.title' | t: value: formatted_balance, shop: shop.name }}</title>
+    {%- render 'css-variables' -%}
+    {%- render 'fonts' -%}
+    {{ 'theme.css' | asset_url | stylesheet_tag }}
 
-    <meta
-      name="description"
-      content="{{ 'gift_cards.issued.subtext' | t }}"
-    >
+    <style>
+      .gift-card-page {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 32px var(--page-gutter, 16px) 48px;
+        background: var(--color-surface, #f6f6f6);
+      }
+
+      .gift-card-page__shop {
+        margin: 0 0 24px;
+        font-family: var(--font-heading--family);
+        font-size: 1.25rem;
+        font-weight: var(--font-heading--weight, 700);
+        text-align: center;
+      }
+
+      .gift-card-page__shop a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .gift-card-page__logo {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin-inline: auto;
+      }
+
+      .gift-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        width: 100%;
+        max-width: 480px;
+        padding: 32px 24px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-card, 0);
+        background: var(--color-background, #fff);
+        text-align: center;
+      }
+
+      .gift-card > * {
+        margin: 0;
+      }
+
+      .gift-card__title {
+        overflow-wrap: anywhere;
+      }
+
+      .gift-card__subtext {
+        color: var(--color-muted);
+      }
+
+      .gift-card__balance {
+        font-family: var(--font-heading--family);
+        font-size: 2.5rem;
+        font-weight: var(--font-heading--weight, 700);
+        line-height: 1.1;
+      }
+
+      .gift-card__initial,
+      .gift-card__expiry {
+        color: var(--color-muted);
+        font-size: 0.875rem;
+      }
+
+      .gift-card__state {
+        display: inline-block;
+        padding: 4px 12px;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        color: var(--color-error);
+        font-size: 0.8125rem;
+        font-weight: 600;
+      }
+
+      .gift-card__code-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 16px;
+        border: 1px dashed var(--color-border);
+        border-radius: var(--radius-input, 0);
+      }
+
+      .gift-card__code-label {
+        margin: 0;
+        color: var(--color-muted);
+        font-size: 0.8125rem;
+      }
+
+      .gift-card__code {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 1.25rem;
+        letter-spacing: 0.08em;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+
+      .gift-card__code--disabled {
+        text-decoration: line-through;
+      }
+
+      .gift-card__copy-status {
+        min-height: 1.25em;
+        margin: 0;
+        color: var(--color-success);
+        font-size: 0.8125rem;
+      }
+
+      .gift-card__qr {
+        display: flex;
+        justify-content: center;
+        padding: 8px;
+        background: #fff;
+      }
+
+      .gift-card__qr:empty {
+        display: none;
+      }
+
+      .gift-card__qr img,
+      .gift-card__qr canvas {
+        display: block;
+        width: 120px;
+        height: 120px;
+      }
+
+      .gift-card__actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+      }
+
+      .gift-card__instructions {
+        color: var(--color-muted);
+        font-size: 0.875rem;
+      }
+
+      .gift-card__wallet {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 20px;
+        border-radius: 8px;
+        background: #000;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .gift-card__wallet:focus-visible {
+        outline: 2px solid #000;
+        outline-offset: 2px;
+      }
+
+      @media print {
+        .gift-card-page {
+          min-height: 0;
+          padding: 0;
+          background: #fff;
+        }
+
+        .gift-card {
+          border: 0;
+        }
+
+        .gift-card__actions,
+        .gift-card__copy,
+        .gift-card__copy-status,
+        .gift-card__wallet {
+          display: none !important;
+        }
+      }
+    </style>
 
     {{ content_for_header }}
-
-    {% # theme-check-disable AssetPreload %}
-    {%- unless settings.type_body_font.system? -%}
-      <link
-        rel="preload"
-        as="font"
-        href="{{ settings.type_body_font | font_url }}"
-        type="font/woff2"
-        crossorigin
-        fetchpriority="low"
-      >
-    {%- endunless -%}
-    {%- unless settings.type_subheading_font.system? -%}
-      <link
-        rel="preload"
-        as="font"
-        href="{{ settings.type_subheading_font | font_url }}"
-        type="font/woff2"
-        crossorigin
-        fetchpriority="low"
-      >
-    {%- endunless -%}
-    {%- unless settings.type_heading_font.system? -%}
-      <link
-        rel="preload"
-        as="font"
-        href="{{ settings.type_heading_font | font_url }}"
-        type="font/woff2"
-        crossorigin
-        fetchpriority="low"
-      >
-    {%- endunless -%}
-    {%- unless settings.type_accent_font.system? -%}
-      <link
-        rel="preload"
-        as="font"
-        href="{{ settings.type_accent_font | font_url }}"
-        type="font/woff2"
-        crossorigin
-        fetchpriority="low"
-      >
-    {%- endunless -%}
-    {% # theme-check-enable AssetPreload %}
-    {%- render 'theme-styles-variables' -%}
-    {%- render 'color-palette' -%}
   </head>
 
-  <body class="gift-card">
+  <body class="gift-card-page template-gift-card">
     <header>
-      <div class="gift-card__text-wrapper">
-        <h1>{{ shop.name }}</h1>
-      </div>
+      <p class="gift-card-page__shop">
+        <a href="{{ shop.url }}">
+          {%- if settings.logo != blank -%}
+            {%- liquid
+              assign logo_width = settings.logo_width | default: 120
+              assign logo_height = logo_width | divided_by: settings.logo.aspect_ratio | round
+              assign logo_width_2x = logo_width | times: 2
+            -%}
+            <img
+              class="gift-card-page__logo"
+              src="{{ settings.logo | image_url: width: logo_width_2x }}"
+              width="{{ logo_width }}"
+              height="{{ logo_height }}"
+              alt="{{ settings.logo.alt | default: shop.name | escape }}"
+            >
+          {%- else -%}
+            {{ shop.name | escape }}
+          {%- endif -%}
+        </a>
+      </p>
     </header>
 
-    <main class="gift-card__main">
-      <div class="gift-card__image-wrapper">
-        {%- if settings.logo != blank -%}
-          {%- assign logo_alt = settings.logo.alt | default: shop.name | escape -%}
-          {{ settings.logo | image_url: width: 324 | image_tag: class: 'gift-card__image', alt: logo_alt }}
-        {%- else %}
-          <img
-            class="gift-card__image gift-card__image-generic"
-            src="{{ 'gift-card/card.svg' | shopify_asset_url }}"
-            alt=""
-            height="200"
-            width="334"
-            loading="eager"
-          >
-        {%- endif %}
-      </div>
-      <div class="gift-card__price">
-        <h2>
-          {{ gift_card.balance | money_with_currency }}
-        </h2>
-        {%- if gift_card.enabled == false or gift_card.expired -%}
-          <p class="gift-card__badge gift-card__badge--expired">{{ 'gift_cards.issued.expired' | t }}</p>
-        {%- endif -%}
-      </div>
-      {% if gift_card.expires_on %}
-        {%- assign gift_card_expiration_date = gift_card.expires_on | date: '%B %e, %Y' -%}
-        <p class="gift-card__text-wrapper">
-          {{ 'gift_cards.issued.expiration_date' | t: expires_on: gift_card_expiration_date }}
+    <main class="gift-card" id="MainContent">
+      <h1 class="gift-card__title h3">{{ 'gift_card.title' | t }}</h1>
+      <p class="gift-card__subtext">{{ 'gift_card.subtext' | t }}</p>
+
+      <p class="gift-card__balance">
+        <span class="visually-hidden">{{ 'gift_card.balance_label' | t }}</span>
+        {{ formatted_balance }}
+      </p>
+
+      {%- if gift_card.balance != gift_card.initial_value -%}
+        <p class="gift-card__initial">{{ 'gift_card.initial_value' | t: amount: formatted_initial }}</p>
+      {%- endif -%}
+
+      {%- if gift_card.enabled == false -%}
+        <p class="gift-card__state">{{ 'gift_card.disabled' | t }}</p>
+      {%- elsif gift_card.expired -%}
+        <p class="gift-card__state">{{ 'gift_card.expired' | t }}</p>
+      {%- elsif gift_card.expires_on -%}
+        {%- assign expiry_date = gift_card.expires_on | date: format: 'date' -%}
+        <p class="gift-card__expiry">{{ 'gift_card.expires_on' | t: date: expiry_date }}</p>
+      {%- endif -%}
+
+      <div class="gift-card__code-box">
+        <p class="gift-card__code-label" id="GiftCardCodeLabel">{{ 'gift_card.code_label' | t }}</p>
+        <p
+          class="gift-card__code{% unless is_usable %} gift-card__code--disabled{% endunless %}"
+          id="GiftCardCode"
+          aria-labelledby="GiftCardCodeLabel"
+        >
+          {{- gift_card.code | format_code -}}
         </p>
-      {% endif %}
-      <div class="gift-card__text-wrapper">
-        <p>{{ 'gift_cards.issued.how_to_use_gift_card' | t }}</p>
-        <h3
-          class="gift-card__code"
-        >
-          {{ gift_card.code | format_code }}
-        </h3>
-      </div>
-      <qr-code-image
-        class="gift-card__qr-code"
-        data-identifier="{{ gift_card.qr_identifier }}"
-        width="72"
-        height="72"
-        alt="{{ 'gift_cards.issued.qr_image_alt' | t }}"
-      ></qr-code-image>
-      <div class="gift-card__buttons buttons-container">
-        {%- if gift_card.pass_url -%}
-          <a
-            href="{{ gift_card.pass_url }}"
-            class="gift-card__buttons-full-width"
-          >
-            <img
-              src="{{ 'gift-card/add-to-apple-wallet.svg' | shopify_asset_url }}"
-              width="120"
-              height="40"
-              alt="{{ 'gift_cards.issued.add_to_apple_wallet' | t }}"
-              loading="lazy"
-            >
-          </a>
-        {%- endif -%}
-        <copy-to-clipboard-component
-          class="gift-card__buttons-full-width gift-card__copy-button"
-          text-to-copy="{{ gift_card.code }}"
-        >
-          <span
-            class="form__message visually-hidden"
-            ref="copySuccessMessage"
-            role="status"
-          >
-            <span class="svg-wrapper icon-success">
-              {{ 'icon-checkmark.svg' | inline_asset_content }}
-            </span>
-            {{ 'gift_cards.issued.copy_code_success' | t }}
-          </span>
-          <button
-            class="button gift-card__buttons-full-width"
-            on:click="/copyToClipboard"
-          >
-            {{ 'gift_cards.issued.copy_code' | t }}
+        {%- if is_usable -%}
+          <button type="button" class="gift-card__copy button button--secondary button--small" data-gift-card-copy hidden>
+            {{- 'gift_card.copy_code' | t -}}
           </button>
-        </copy-to-clipboard-component>
-        <a
-          href="{{ shop.url }}"
-          class="gift-card__buttons-full-width button button-secondary"
-          target="_blank"
-          rel="noopener"
-          aria-describedby="a11y-new-window-message"
-        >
-          {{ 'gift_cards.issued.shop_link' | t }}
-        </a>
+          <p class="gift-card__copy-status" role="status" data-gift-card-copy-status data-message="{{ 'gift_card.copied' | t | escape }}"></p>
+        {%- endif -%}
+      </div>
+
+      {%- if is_usable -%}
+        <div
+          class="gift-card__qr"
+          data-gift-card-qr
+          data-identifier="{{ gift_card.qr_identifier | escape }}"
+          role="img"
+          aria-label="{{ 'gift_card.qr_label' | t | escape }}"
+        ></div>
+
+        {%- if gift_card.pass_url -%}
+          <a class="gift-card__wallet" href="{{ gift_card.pass_url }}">{{ 'gift_card.add_to_apple_wallet' | t }}</a>
+        {%- endif -%}
+
+        <p class="gift-card__instructions">{{ 'gift_card.instructions' | t }}</p>
+      {%- endif -%}
+
+      <div class="gift-card__actions">
+        <a class="button button--full" href="{{ shop.url }}">{{ 'gift_card.shop_link' | t }}</a>
+        <button type="button" class="button button--secondary button--full" data-gift-card-print hidden>
+          {{- 'gift_card.print' | t -}}
+        </button>
       </div>
     </main>
 
-    <div hidden>
-      <span id="a11y-new-window-message">{{ 'accessibility.new_window' | t }}</span>
-    </div>
+    {%- if is_usable -%}
+      <script src="{{ 'vendor/qrcode.js' | shopify_asset_url }}" defer></script>
+    {%- endif -%}
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var printButton = document.querySelector('[data-gift-card-print]');
+        if (printButton) {
+          printButton.hidden = false;
+          printButton.addEventListener('click', function () {
+            window.print();
+          });
+        }
+
+        var copyButton = document.querySelector('[data-gift-card-copy]');
+        var copyStatus = document.querySelector('[data-gift-card-copy-status]');
+        var code = document.getElementById('GiftCardCode');
+        if (copyButton && code && navigator.clipboard) {
+          copyButton.hidden = false;
+          copyButton.addEventListener('click', function () {
+            navigator.clipboard
+              .writeText(code.textContent.trim())
+              .then(function () {
+                if (!copyStatus) return;
+                copyStatus.textContent = copyStatus.dataset.message || '';
+                window.setTimeout(function () {
+                  copyStatus.textContent = '';
+                }, 3000);
+              })
+              .catch(function () {});
+          });
+        }
+
+        var qr = document.querySelector('[data-gift-card-qr]');
+        if (qr && qr.dataset.identifier && typeof window.QRCode === 'function') {
+          new window.QRCode(qr, {
+            text: qr.dataset.identifier,
+            width: 120,
+            height: 120
+          });
+        }
+      });
+    </script>
   </body>
 </html>

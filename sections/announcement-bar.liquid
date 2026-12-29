@@ -1,0 +1,623 @@
+{%- comment -%}
+  Announcement bar (Gaia).
+  Modes: static (first message), rotate (one message at a time), marquee (continuous loop).
+  Publishes --announcement-height on :root.
+{%- endcomment -%}
+
+{%- liquid
+  assign mode = section.settings.mode
+  assign message_count = 0
+  assign char_count = 0
+  for block in section.blocks
+    if block.settings.text != blank
+      assign message_count = message_count | plus: 1
+      assign text_length = block.settings.text | strip_html | size
+      assign char_count = char_count | plus: text_length | plus: 6
+    endif
+  endfor
+
+  if mode == 'rotate' and message_count < 2
+    assign mode = 'static'
+  endif
+
+  assign bar_bg = section.settings.color_background | default: settings.color_palette.foreground | default: '#000000'
+  assign bar_fg = settings.color_palette.background | default: '#ffffff'
+  assign bar_bg_alpha = section.settings.background_opacity | divided_by: 100.0
+  assign bar_bg_css = bar_bg | color_modify: 'alpha', bar_bg_alpha
+
+  assign border_color = section.settings.border_color | default: settings.color_palette.background | default: '#ffffff'
+  assign border_alpha = section.settings.border_opacity | divided_by: 100.0
+  assign border_css = border_color | color_modify: 'alpha', border_alpha
+
+  case section.settings.font
+    when 'body'
+      assign font_css = 'var(--font-body--family)'
+    when 'heading'
+      assign font_css = 'var(--font-heading--family)'
+    else
+      assign font_css = 'var(--cro-brand-font, var(--font-heading--family))'
+  endcase
+
+  assign font_size = section.settings.font_size | default: 13
+  assign letter_spacing = section.settings.letter_spacing | divided_by: 100.0
+
+  comment
+    Marquee: estimate how many copies of the message group are needed to fill wide screens.
+    header.js verifies the estimate in the browser and adds copies when necessary.
+  endcomment
+  assign group_width = char_count | times: font_size | times: 0.6 | plus: section.settings.gap | at_least: 60
+  assign clone_count = 2600 | divided_by: group_width | floor | plus: 1 | at_most: 16 | at_least: 1
+  assign copy_count = clone_count | plus: 1
+
+  assign visibility_class = ''
+  if section.settings.show_on == 'desktop'
+    assign visibility_class = ' announcement--desktop-only'
+  elsif section.settings.show_on == 'mobile'
+    assign visibility_class = ' announcement--mobile-only'
+  endif
+-%}
+
+{%- if message_count > 0 -%}
+  <gaia-announcement
+    class="announcement announcement--{{ mode }}{{ visibility_class }}{% if section.settings.pause_on_hover %} announcement--pause{% endif %}{% if section.settings.blur > 0 %} announcement--blur{% endif %}"
+    data-mode="{{ mode }}"
+    data-interval="{{ section.settings.rotate_interval }}"
+    role="region"
+    aria-label="{{ 'announcement.label' | t | escape }}"
+    style="
+      --announcement-bg: {{ bar_bg_css }};
+      --announcement-fg: {{ bar_fg }};
+      {%- if section.settings.color_text != blank %} --announcement-fg-custom: {{ section.settings.color_text }};{% endif %}
+      --announcement-font: {{ font_css }};
+      --announcement-size: {{ font_size }}px;
+      {%- if section.settings.font_size_mobile != 'same' %} --announcement-size-mobile: {{ section.settings.font_size_mobile }}px;{% endif %}
+      --announcement-weight: {% if section.settings.bold %}700{% else %}400{% endif %};
+      --announcement-case: {% if section.settings.uppercase %}uppercase{% else %}none{% endif %};
+      --announcement-spacing: {{ letter_spacing }}em;
+      --announcement-padding: {{ section.settings.padding }}px;
+      --announcement-border-width: {{ section.settings.border_width }}px;
+      --announcement-border-color: {{ border_css }};
+      --announcement-blur: {{ section.settings.blur }}px;
+      --announcement-gap: {{ section.settings.gap }}px;
+      --announcement-speed: {{ section.settings.speed }}s;
+      --announcement-direction: {% if section.settings.direction == 'right' %}reverse{% else %}normal{% endif %};
+      --announcement-copies: {{ copy_count }};
+    "
+  >
+    {%- if mode == 'marquee' -%}
+      {%- capture clone_items -%}
+        {%- for block in section.blocks -%}
+          {%- if block.settings.text == blank -%}{%- continue -%}{%- endif -%}
+          <span class="announcement__item">
+            {%- if block.settings.prefix != blank -%}
+              <span class="announcement__prefix">{{ block.settings.prefix | escape }}</span>
+            {%- endif -%}
+            {%- if block.settings.link != blank -%}
+              <a class="announcement__link" href="{{ block.settings.link }}" tabindex="-1">{{ block.settings.text | strip_html }}</a>
+            {%- else -%}
+              <span>{{ block.settings.text | replace: '<a ', '<a tabindex="-1" ' }}</span>
+            {%- endif -%}
+          </span>
+          {%- if section.settings.separator != blank -%}
+            <span class="announcement__separator">{{ section.settings.separator | escape }}</span>
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endcapture -%}
+
+      <div class="announcement__viewport">
+        <div class="announcement__track" data-track>
+          <div class="announcement__group" data-group>
+            {%- for block in section.blocks -%}
+              {%- if block.settings.text == blank -%}{%- continue -%}{%- endif -%}
+              <span class="announcement__item" data-announcement-item {{ block.shopify_attributes }}>
+                {%- if block.settings.prefix != blank -%}
+                  <span class="announcement__prefix" aria-hidden="true">{{ block.settings.prefix | escape }}</span>
+                {%- endif -%}
+                {%- if block.settings.link != blank -%}
+                  <a class="announcement__link" href="{{ block.settings.link }}">{{ block.settings.text | strip_html }}</a>
+                {%- else -%}
+                  <span>{{ block.settings.text }}</span>
+                {%- endif -%}
+              </span>
+              {%- if section.settings.separator != blank -%}
+                <span class="announcement__separator" aria-hidden="true">{{ section.settings.separator | escape }}</span>
+              {%- endif -%}
+            {%- endfor -%}
+          </div>
+          {%- for i in (1..clone_count) -%}
+            <div class="announcement__group" data-clone aria-hidden="true">{{ clone_items }}</div>
+          {%- endfor -%}
+        </div>
+      </div>
+    {%- else -%}
+      <div class="announcement__rotator container">
+        {%- if mode == 'rotate' and section.settings.show_arrows -%}
+          <button type="button" class="announcement__arrow" data-announcement-prev aria-label="{{ 'announcement.previous' | t | escape }}" hidden>
+            {%- render 'icon', name: 'chevron-left' -%}
+          </button>
+        {%- endif -%}
+
+        <div class="announcement__slides" data-slides>
+          {%- assign shown = 0 -%}
+          {%- for block in section.blocks -%}
+            {%- if block.settings.text == blank -%}{%- continue -%}{%- endif -%}
+            {%- if mode == 'static' and shown > 0 -%}{%- break -%}{%- endif -%}
+            <p class="announcement__slide{% if shown == 0 %} is-active{% endif %}" data-slide {{ block.shopify_attributes }}>
+              {%- if block.settings.prefix != blank -%}
+                <span class="announcement__prefix" aria-hidden="true">{{ block.settings.prefix | escape }}</span>
+              {%- endif -%}
+              {%- if block.settings.link != blank -%}
+                <a class="announcement__link" href="{{ block.settings.link }}">{{ block.settings.text | strip_html }}</a>
+              {%- else -%}
+                <span>{{ block.settings.text }}</span>
+              {%- endif -%}
+            </p>
+            {%- assign shown = shown | plus: 1 -%}
+          {%- endfor -%}
+        </div>
+
+        {%- if mode == 'rotate' and section.settings.show_arrows -%}
+          <button type="button" class="announcement__arrow" data-announcement-next aria-label="{{ 'announcement.next' | t | escape }}" hidden>
+            {%- render 'icon', name: 'chevron-right' -%}
+          </button>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+  </gaia-announcement>
+  <script>
+    (function () {
+      var bar = document.currentScript && document.currentScript.previousElementSibling;
+      if (bar) document.documentElement.style.setProperty('--announcement-height', bar.offsetHeight + 'px');
+    })();
+  </script>
+  <script src="{{ 'header.js' | asset_url }}" defer></script>
+{%- endif -%}
+
+{% stylesheet %}
+  .announcement {
+    display: block;
+    position: relative;
+    box-sizing: border-box;
+    background: var(--header-overlay-bar-bg, var(--announcement-bg));
+    color: var(--announcement-fg-custom, var(--header-overlay-fg, var(--announcement-fg)));
+    border-bottom: var(--announcement-border-width, 0px) solid var(--announcement-border-color, transparent);
+    padding-block: var(--announcement-padding, 8px);
+    font-family: var(--announcement-font);
+    font-size: var(--announcement-size, 13px);
+    font-weight: var(--announcement-weight, 400);
+    letter-spacing: var(--announcement-spacing, 0);
+    line-height: 1.4;
+    text-transform: var(--announcement-case, none);
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  .announcement--blur {
+    -webkit-backdrop-filter: blur(var(--announcement-blur));
+    backdrop-filter: blur(var(--announcement-blur));
+  }
+
+  .announcement a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .announcement a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .announcement__prefix {
+    margin-inline-end: 0.4em;
+  }
+
+  /* Marquee */
+  .announcement__viewport {
+    overflow: hidden;
+    direction: ltr;
+  }
+
+  .announcement__track {
+    display: flex;
+    width: max-content;
+    animation: announcement-loop var(--announcement-speed, 20s) linear infinite;
+    animation-direction: var(--announcement-direction, normal);
+    will-change: transform;
+  }
+
+  .announcement__group {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--announcement-gap, 40px);
+    padding-inline-end: var(--announcement-gap, 40px);
+    white-space: nowrap;
+  }
+
+  .announcement__item {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .announcement__separator {
+    opacity: 0.7;
+  }
+
+  .announcement--pause .announcement__viewport:hover .announcement__track,
+  .announcement__track:focus-within,
+  .announcement.is-editing .announcement__track {
+    animation-play-state: paused;
+  }
+
+  @keyframes announcement-loop {
+    to {
+      transform: translateX(calc(-100% / var(--announcement-copies, 2)));
+    }
+  }
+
+  /* Static and rotating */
+  .announcement__rotator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .announcement__slides {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+  }
+
+  .announcement__slide {
+    grid-area: 1 / 1;
+    margin: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+  }
+
+  .announcement__slide.is-active {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .announcement__arrow {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .announcement__arrow .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  @media (max-width: 749px) {
+    .announcement {
+      font-size: var(--announcement-size-mobile, var(--announcement-size, 13px));
+    }
+
+    .announcement--desktop-only {
+      display: none;
+    }
+  }
+
+  @media (min-width: 750px) {
+    .announcement--mobile-only {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .announcement__track {
+      animation: none;
+      margin-inline: auto;
+      max-width: none;
+    }
+
+    .announcement__group[aria-hidden='true'] {
+      display: none;
+    }
+
+    .announcement__group {
+      padding-inline: var(--page-gutter, 16px);
+    }
+
+    .announcement__viewport {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .announcement__viewport::-webkit-scrollbar {
+      display: none;
+    }
+
+    .announcement__slide {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Announcement bar",
+  "class": "gaia-announcement-section",
+  "enabled_on": {
+    "groups": ["header"]
+  },
+  "max_blocks": 12,
+  "settings": [
+    {
+      "type": "select",
+      "id": "mode",
+      "label": "How to show the announcements",
+      "options": [
+        { "value": "static", "label": "Show the first announcement only" },
+        { "value": "rotate", "label": "Show one at a time, change automatically" },
+        { "value": "marquee", "label": "Scroll all of them continuously" }
+      ],
+      "default": "marquee"
+    },
+    {
+      "type": "select",
+      "id": "show_on",
+      "label": "Show on",
+      "options": [
+        { "value": "all", "label": "All devices" },
+        { "value": "desktop", "label": "Desktop and tablet only" },
+        { "value": "mobile", "label": "Mobile only" }
+      ],
+      "default": "all"
+    },
+    {
+      "type": "header",
+      "content": "One at a time"
+    },
+    {
+      "type": "range",
+      "id": "rotate_interval",
+      "label": "Change announcement every",
+      "min": 2,
+      "max": 10,
+      "step": 1,
+      "unit": "s",
+      "default": 5,
+      "visible_if": "{{ section.settings.mode == 'rotate' }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_arrows",
+      "label": "Show previous and next arrows",
+      "default": true,
+      "visible_if": "{{ section.settings.mode == 'rotate' }}"
+    },
+    {
+      "type": "header",
+      "content": "Continuous scrolling"
+    },
+    {
+      "type": "text",
+      "id": "separator",
+      "label": "Symbol between announcements",
+      "default": "•",
+      "info": "Leave empty for no symbol.",
+      "visible_if": "{{ section.settings.mode == 'marquee' }}"
+    },
+    {
+      "type": "range",
+      "id": "speed",
+      "label": "Time for one full loop",
+      "min": 5,
+      "max": 40,
+      "step": 1,
+      "unit": "s",
+      "default": 20,
+      "info": "A lower number scrolls faster.",
+      "visible_if": "{{ section.settings.mode == 'marquee' }}"
+    },
+    {
+      "type": "select",
+      "id": "direction",
+      "label": "Scroll direction",
+      "options": [
+        { "value": "left", "label": "Right to left" },
+        { "value": "right", "label": "Left to right" }
+      ],
+      "default": "left",
+      "visible_if": "{{ section.settings.mode == 'marquee' }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "pause_on_hover",
+      "label": "Pause when the mouse is over the bar",
+      "default": true,
+      "info": "Scrolling always stops for visitors who turned off animations on their device.",
+      "visible_if": "{{ section.settings.mode == 'marquee' }}"
+    },
+    {
+      "type": "range",
+      "id": "gap",
+      "label": "Space between announcements",
+      "min": 8,
+      "max": 96,
+      "step": 4,
+      "unit": "px",
+      "default": 40,
+      "visible_if": "{{ section.settings.mode == 'marquee' }}"
+    },
+    {
+      "type": "header",
+      "content": "Text"
+    },
+    {
+      "type": "select",
+      "id": "font",
+      "label": "Font",
+      "options": [
+        { "value": "brand", "label": "Brand font (or heading font)" },
+        { "value": "heading", "label": "Heading font" },
+        { "value": "body", "label": "Body font" }
+      ],
+      "default": "brand"
+    },
+    {
+      "type": "range",
+      "id": "font_size",
+      "label": "Text size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 13
+    },
+    {
+      "type": "select",
+      "id": "font_size_mobile",
+      "label": "Text size on mobile",
+      "options": [
+        { "value": "same", "label": "Same as desktop" },
+        { "value": "10", "label": "10 px" },
+        { "value": "11", "label": "11 px" },
+        { "value": "12", "label": "12 px" },
+        { "value": "13", "label": "13 px" },
+        { "value": "14", "label": "14 px" },
+        { "value": "16", "label": "16 px" },
+        { "value": "18", "label": "18 px" }
+      ],
+      "default": "same"
+    },
+    {
+      "type": "checkbox",
+      "id": "bold",
+      "label": "Bold text",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "uppercase",
+      "label": "Capital letters",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "letter_spacing",
+      "label": "Letter spacing",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "default": 5,
+      "info": "0 is normal spacing. Higher numbers spread the letters further apart."
+    },
+    {
+      "type": "header",
+      "content": "Colors and spacing"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color",
+      "info": "Leave empty to use the main text color of your store."
+    },
+    {
+      "type": "range",
+      "id": "background_opacity",
+      "label": "Background opacity",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "range",
+      "id": "blur",
+      "label": "Blur behind the bar",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "default": 0,
+      "info": "Only visible when the background opacity is below 100%."
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color",
+      "info": "Leave empty to use the background color of your store. On pages with the overlay header, an empty value follows the overlay header text color."
+    },
+    {
+      "type": "range",
+      "id": "border_width",
+      "label": "Bottom line thickness",
+      "min": 0,
+      "max": 5,
+      "step": 0.5,
+      "unit": "px",
+      "default": 1
+    },
+    {
+      "type": "color",
+      "id": "border_color",
+      "label": "Bottom line color",
+      "info": "Leave empty to use the background color of your store.",
+      "visible_if": "{{ section.settings.border_width > 0 }}"
+    },
+    {
+      "type": "range",
+      "id": "border_opacity",
+      "label": "Bottom line opacity",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 15,
+      "visible_if": "{{ section.settings.border_width > 0 }}"
+    },
+    {
+      "type": "range",
+      "id": "padding",
+      "label": "Space above and below the text",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 8
+    }
+  ],
+  "blocks": [
+    {
+      "type": "announcement",
+      "name": "Announcement",
+      "settings": [
+        {
+          "type": "inline_richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "Welcome to our store"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Link",
+          "info": "Optional. The whole announcement becomes a link."
+        },
+        {
+          "type": "text",
+          "id": "prefix",
+          "label": "Symbol before the text",
+          "info": "Optional, for example an emoji."
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

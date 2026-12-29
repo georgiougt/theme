@@ -566,6 +566,10 @@
       const code = data.code || '';
       let triggered = false;
       let lastFocus = null;
+      // Scroll lock of the base: class "scroll-locked" on <html>. Only released here when this popup set it,
+      // so an open drawer or modal keeps its own lock.
+      const root = document.documentElement;
+      let lockedHere = false;
 
       const wasShown = () => {
         if (preview) return false;
@@ -593,7 +597,10 @@
         triggered = true;
         lastFocus = document.activeElement;
         popup.hidden = false;
-        document.body.style.overflow = 'hidden';
+        if (!root.classList.contains('scroll-locked')) {
+          root.classList.add('scroll-locked');
+          lockedHere = true;
+        }
         const card = popup.querySelector('[data-cro-pp-card]');
         if (card) card.focus({ preventScroll: true });
       };
@@ -601,7 +608,8 @@
       const closePopup = () => {
         if (isOpen()) {
           popup.hidden = true;
-          document.body.style.overflow = '';
+          if (lockedHere) root.classList.remove('scroll-locked');
+          lockedHere = false;
           if (lastFocus instanceof HTMLElement && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
           lastFocus = null;
         }

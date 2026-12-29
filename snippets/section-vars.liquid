@@ -1,0 +1,18 @@
+{%- comment -%}
+  Inline style variables for a section root, built from the standard section settings.
+
+  Usage: <div class="section" style="{% render 'section-vars', settings: section.settings %}">
+
+  Outputs --section-pt and --section-pb (px), and only when the merchant picked a colour:
+  --color-background (+ --color-background-rgb) and --color-foreground (+ --color-foreground-rgb).
+  Blank colours output nothing, so the section inherits the page colours.
+{%- endcomment -%}
+{%- liquid
+  assign pad_top = settings.padding_top | default: 48
+  assign pad_bottom = settings.padding_bottom | default: 48
+  assign bg = settings.color_background
+  assign fg = settings.color_text
+-%}
+--section-pt: {{ pad_top }}px; --section-pb: {{ pad_bottom }}px;
+{%- if bg != blank %} --color-background: {{ bg }}; --color-background-rgb: {{ bg | color_extract: 'red' }} {{ bg | color_extract: 'green' }} {{ bg | color_extract: 'blue' }};{% endif -%}
+{%- if fg != blank %} --color-foreground: {{ fg }}; --color-foreground-rgb: {{ fg | color_extract: 'red' }} {{ fg | color_extract: 'green' }} {{ fg | color_extract: 'blue' }};{% endif -%}

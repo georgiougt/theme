@@ -28,7 +28,7 @@
 -%}
 
 <div
-  class="trustpilot-reviews-section page-width color-custom-{{ section.id }}"
+  class="trustpilot-reviews-section"
   style="
     {%- if s.padding_top != nil %} --tr-padding-top: {{ s.padding_top }}px;{% endif -%}
     {%- if s.padding_bottom != nil %} --tr-padding-bottom: {{ s.padding_bottom }}px;{% endif -%}
@@ -74,7 +74,7 @@
     endif
   -%}
   {%- if has_intro or has_summary -%}
-    <div class="tr-header{% if header_alignment == 'center' %} text-center{% else %} tr-header--{{ header_alignment }}{% endif %}">
+    <div class="tr-header{% unless header_alignment == 'center' %} tr-header--{{ header_alignment }}{% endunless %}">
       {%- if has_intro -%}
         <div class="tr-intro">
           {%- if s.subheading != blank -%}
@@ -242,6 +242,7 @@
   }
 
   .tr-header {
+    text-align: center;
     margin-bottom: 2.5rem;
   }
 

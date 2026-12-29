@@ -189,7 +189,7 @@
 
   <script>
     (function () {
-      // The banner lives inside the product details block, which can be
+      // The banner lives inside the product information column, which can be
       // re-rendered, so the listener is delegated and registered only once.
       if (window.__croDiscountInit) return;
       window.__croDiscountInit = true;
@@ -242,6 +242,14 @@
         if (result === 'applied') banner.classList.add('is-applied');
         if (result) setLabel(banner.dataset[result + 'Label']);
         delete banner.dataset.busy;
+
+        // The cart changed outside the theme's cart script: let it re-render the drawer / cart page totals
+        // and announce "cart:updated" (see Gaia.cart.refresh in assets/cart.js).
+        if (result === 'applied' && window.Gaia && window.Gaia.cart && typeof window.Gaia.cart.refresh === 'function') {
+          try {
+            Promise.resolve(window.Gaia.cart.refresh()).catch(() => {});
+          } catch (error) {}
+        }
       };
 
       document.addEventListener('click', (e) => {

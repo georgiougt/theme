@@ -1,6 +1,9 @@
 {% comment %}
   Renders Trust Badges and Secure Payment Icons
   Usage: {% render 'trust-badges', context: 'drawer' %}
+
+  Accepts:
+  - context: 'pdp' (product page), 'drawer' (cart drawer), 'cart' or 'page' (cart page)
 {% endcomment %}
 
 {%- liquid
@@ -19,7 +22,11 @@
   comment
     Cart page (sections/main-cart.liquid): opt-in, so the cart page is unchanged until switched on.
   endcomment
-  if context == 'cart' and settings.cro_trust_show_cart_page != true
+  assign tb_context = context
+  if context == 'page'
+    assign tb_context = 'cart'
+  endif
+  if tb_context == 'cart' and settings.cro_trust_show_cart_page != true
     assign tb_show = false
   endif
 

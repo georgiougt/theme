@@ -1,721 +1,367 @@
-{%- doc -%}
-  Renders the cart summary totals.
+{%- comment -%}
+  Cart summary (shared by the cart drawer and the cart page).
+  Order: savings banner, order note, discount code, totals, terms checkbox,
+  checkout form, trust badges.
 
-  @param {string} [accelerated_checkout_buttons_layout] - { 'vertical' } Forced layout of the additional checkout buttons, instead of relying on platform's layout.
-  @param {string} [section_id] - The section ID for cart discount component.
-{%- enddoc -%}
+  Usage:
+    {% render 'cart-summary', context: 'drawer', section_id: section.id, show_view_cart: true %}
+    {% render 'cart-summary', context: 'page', section_id: section.id, show_dynamic_checkout: true %}
 
-{% render 'text-component-shimmer-styles' %}
-{% render 'cart-typography-styles' %}
+  Parameters:
+    context                'drawer' (default) or 'page'
+    section_id             id of the section that renders the summary
+    show_dynamic_checkout  true to show express checkout buttons (cart page)
+    show_view_cart         true to show a "View cart" link (cart drawer)
 
-<div class="cart-totals">
-  {% # We need to keep this node in place to allow morphing to work properly # %}
-  <div class="cart-totals__original-container cart-primary-typography">
-    {%- if cart.cart_level_discount_applications.size > 0 -%}
-      <span class="cart-totals__item cart-totals__original">
-        <span class="cart-totals__original-label">{{ 'content.cart_subtotal' | t }}</span>
-        <span
-          class="cart-totals__original-value cart-secondary-typography"
-          data-testid="cart-subtotal-value"
+  Hooks used by assets/cart.js (all handled by delegation):
+    [data-cart-note]            order note textarea
+    [data-cart-discount-form]   discount code form, [data-discount-input]
+    [data-discount-remove]      remove button of an applied code (data-code)
+    [data-discount-error]       message when a code is not accepted
+    [data-cart-preserve]        value / state kept when the cart is re-rendered
+    [data-cart-static]          node kept as is when the cart is re-rendered
+{%- endcomment -%}
+
+{%- liquid
+  assign ctx = context | default: 'drawer'
+  assign trust_context = 'drawer'
+  if ctx == 'page'
+    assign trust_context = 'cart'
+  endif
+
+  assign code_list = ''
+  for application in cart.discount_applications
+    if application.type == 'discount_code'
+      assign code_list = code_list | append: application.title | append: '|||'
+    endif
+  endfor
+  for item in cart.items
+    for allocation in item.line_level_discount_allocations
+      if allocation.discount_application.type == 'discount_code'
+        assign code_list = code_list | append: allocation.discount_application.title | append: '|||'
+      endif
+    endfor
+  endfor
+  assign applied_codes = code_list | split: '|||' | uniq
+-%}
+
+<div class="cart-summary cart-summary--{{ ctx }}">
+  {%- render 'cro-cart-savings' -%}
+
+  {%- if settings.cart_show_note -%}
+    <details class="cart-note" id="cart-note-{{ ctx }}" data-cart-preserve{% if cart.note != blank %} open{% endif %}>
+      <summary class="cart-note__toggle">
+        <span>{{ 'cart.note_label' | t }}</span>
+        {%- render 'icon', name: 'chevron-down', class: 'cart-note__chevron' -%}
+      </summary>
+      <textarea
+        class="textarea cart-note__input"
+        id="cart-note-input-{{ ctx }}"
+        name="note"
+        form="cart-form"
+        rows="3"
+        placeholder="{{ 'cart.note_placeholder' | t }}"
+        aria-label="{{ 'cart.note_label' | t }}"
+        data-cart-note
+        data-cart-preserve
+      >{{ cart.note }}</textarea>
+    </details>
+  {%- endif -%}
+
+  {%- if settings.cart_show_discount_field -%}
+    <div class="cart-discount" data-cart-discount>
+      <form class="cart-discount__form" action="{{ routes.cart_update_url }}" method="post" data-cart-discount-form>
+        <label class="visually-hidden" for="cart-discount-{{ ctx }}">{{ 'cart.discount_label' | t }}</label>
+        <input
+          class="input cart-discount__input"
+          type="text"
+          id="cart-discount-{{ ctx }}"
+          name="discount"
+          placeholder="{{ 'cart.discount_placeholder' | t }}"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          data-discount-input
+          data-cart-preserve
         >
-          {{- cart.items_subtotal_price | money -}}
-        </span>
-      </span>
-      <ul
-        class="cart-discounts"
-        role="list"
-        aria-label="{{ 'content.discounts' | t }}"
-      >
+        <button type="submit" class="button button--secondary cart-discount__apply" data-discount-apply>
+          {{- 'cart.discount_apply' | t -}}
+        </button>
+      </form>
+
+      <p class="cart-discount__error field__error" data-discount-error role="alert" hidden></p>
+
+      {%- if applied_codes.size > 0 -%}
+        <ul class="cart-discount__codes" role="list" aria-label="{{ 'cart.discount_applied_list' | t }}">
+          {%- for code in applied_codes -%}
+            <li class="cart-discount__code">
+              <span class="cart-discount__code-text">{{ code | escape }}</span>
+              <button
+                type="button"
+                class="cart-discount__remove"
+                data-discount-remove
+                data-code="{{ code | escape }}"
+                aria-label="{{ 'cart.discount_remove' | t: code: code }}"
+              >
+                {%- render 'icon', name: 'close' -%}
+              </button>
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+
+  <div class="cart-totals-wrap">
+    <dl class="cart-totals">
+      {%- if cart.cart_level_discount_applications.size > 0 -%}
+        <div class="cart-totals__row">
+          <dt>{{ 'cart.subtotal' | t }}</dt>
+          <dd>{{ cart.items_subtotal_price | money }}</dd>
+        </div>
         {%- for discount in cart.cart_level_discount_applications -%}
-          <li class="cart-discounts__item">
-            <span class="cart-discounts__label">
-              {{- 'icon-discount.svg' | inline_asset_content -}}
+          <div class="cart-totals__row cart-totals__row--discount">
+            <dt>
+              <span class="visually-hidden">{{ 'cart.discount' | t }}:</span>
               {{ discount.title | escape }}
-            </span>
-            <span class="cart-discounts__value cart-secondary-typography"
-              >-{{ discount.total_allocated_amount | money -}}
-            </span>
-          </li>
+            </dt>
+            <dd>&minus;{{ discount.total_allocated_amount | money }}</dd>
+          </div>
         {%- endfor -%}
-      </ul>
-    {%- endif -%}
+        <div class="cart-totals__row cart-totals__row--total">
+          <dt>{{ 'cart.total' | t }}</dt>
+          <dd>{{ cart.total_price | money_with_currency }}</dd>
+        </div>
+      {%- else -%}
+        <div class="cart-totals__row cart-totals__row--total">
+          <dt>{{ 'cart.subtotal' | t }}</dt>
+          <dd>{{ cart.total_price | money_with_currency }}</dd>
+        </div>
+      {%- endif -%}
+    </dl>
+
+    <p class="cart-summary__tax-note">
+      {%- if cart.taxes_included and shop.shipping_policy.body != blank -%}
+        {{ 'cart.taxes_included_shipping_policy_html' | t: link: shop.shipping_policy.url }}
+      {%- elsif cart.taxes_included -%}
+        {{ 'cart.taxes_included_shipping_at_checkout' | t }}
+      {%- elsif shop.shipping_policy.body != blank -%}
+        {{ 'cart.taxes_at_checkout_shipping_policy_html' | t: link: shop.shipping_policy.url }}
+      {%- else -%}
+        {{ 'cart.taxes_and_shipping_at_checkout' | t }}
+      {%- endif -%}
+    </p>
   </div>
 
-  {% if settings.show_cart_note or settings.show_add_discount_code %}
-    <div class="cart-actions">
-      {% if settings.show_cart_note %}
-        <script
-          type="module"
-          src="{{ 'cart-note.js' | asset_url }}"
-        ></script>
+  {%- render 'cro-cart-terms', section_id: section_id -%}
 
-        <cart-note style="display: flex;">
-          {% capture cart_note_accordion_children %}
-            <details
-              {% if settings.cart_note_open_by_default %}
-                open
-              {% endif %}
-            >
-              <summary class="cart-note__summary">
-                <span class="cart-note__label cart-primary-typography">
-                  {{ 'content.seller_note' | t }}
-                </span>
-
-                <span class="cart-totals__icon">
-                  {{- 'icon-plus.svg' | inline_asset_content -}}
-                </span>
-              </summary>
-
-              <div class="details-content cart-note__inner">
-                <label
-                  for="cart-note"
-                  class="visually-hidden"
-                >
-                  {{- 'content.seller_note' | t -}}
-                </label>
-                <textarea
-                  form="cart-form"
-                  on:input="/updateCartNote"
-                  id="cart-note"
-                  class="cart-note__instructions"
-                  name="note"
-                  data-skip-node-update
-                >{{ cart.note }}</textarea>
-              </div>
-            </details>
-          {% endcapture %}
-          {% render 'accordion-custom-component',
-            children: cart_note_accordion_children,
-            class: 'cart-note',
-            open_by_default_on_desktop: settings.cart_note_open_by_default,
-            open_by_default_on_mobile: settings.cart_note_open_by_default
-          %}
-        </cart-note>
-      {% endif %}
-      {% if settings.show_cart_note and settings.show_add_discount_code %}
-        <div class="cart-actions__divider"></div>
-      {% endif %}
-      {% if settings.show_add_discount_code %}
-        {% liquid
-          assign discount_codes = cart.cart_level_discount_applications | where: 'type', 'discount_code' | map: 'title'
-          for item in cart.items
-            for allocation in item.line_level_discount_allocations
-              if allocation.discount_application.type == 'discount_code'
-                assign discount_codes = item.line_level_discount_allocations | slice: forloop.index0 | map: 'discount_application' | map: 'title' | concat: discount_codes
-              endif
-            endfor
-          endfor
-
-          assign discount_codes = discount_codes | uniq
-
-          # Evaluate the boolean expression for the disclosure state
-          if discount_codes.size == 0
-            assign disclosure_expanded = false
-          else
-            assign disclosure_expanded = true
-          endif
-        %}
-
-        {% capture cart_discount_accordion_children %}
-          <details
-            {% if disclosure_expanded %}
-              open
-            {% endif %}
-          >
-            <summary class="cart-discount__summary">
-              <span class="cart-discount__label cart-primary-typography">{{ 'content.discount' | t }}</span>
-
-              <span class="cart-totals__icon">
-                {{- 'icon-plus.svg' | inline_asset_content -}}
-              </span>
-            </summary>
-
-            <div class="details-content">
-              <div id="cart-discount-disclosure">
-                <cart-discount-component
-                  {% if section_id != blank %}
-                    data-section-id="{{ section_id }}"
-                  {% endif %}
-                >
-                  <div class="cart-discount__content">
-                    <form
-                      on:submit="/applyDiscount"
-                      onsubmit="return false;"
-                      class="cart-discount__form"
-                    >
-                      <label
-                        for="cart-discount"
-                        class="visually-hidden"
-                      >
-                        {{- 'accessibility.discount' | t -}}
-                      </label>
-                      <input
-                        id="cart-discount"
-                        class="cart-discount__input"
-                        type="text"
-                        name="discount"
-                        size="8"
-                        placeholder="{{ 'content.discount_code' | t }}"
-                        required
-                        data-skip-node-update
-                      >
-                      <button
-                        type="submit"
-                        class="button cart-discount__button"
-                      >
-                        {{ 'actions.apply' | t }}
-                      </button>
-                    </form>
-                  </div>
-                  <div
-                    class="cart-discount__error hidden"
-                    role="alert"
-                    ref="cartDiscountError"
-                  >
-                    <span class="svg-wrapper">
-                      {{- 'icon-error.svg' | inline_asset_content -}}
-                    </span>
-                    <small
-                      class="cart-discount__error-text cart-primary-typography hidden"
-                      ref="cartDiscountErrorDiscountCode"
-                    >
-                      {{ 'content.discount_code_error' | t: code: 'test' }}
-                    </small>
-                    <small
-                      class="cart-discount__error-text cart-primary-typography hidden"
-                      ref="cartDiscountErrorShipping"
-                    >
-                      {{ 'content.shipping_discount_error' | t }}
-                    </small>
-                  </div>
-                  <ul class="cart-discount__codes">
-                    {% for discount_code in discount_codes %}
-                      <li
-                        class="cart-discount__pill"
-                        data-discount-code="{{ discount_code }}"
-                        aria-label="{{ 'accessibility.discount_applied' | t: code: discount_code }}"
-                      >
-                        <p class="cart-discount__pill-code">
-                          {{ discount_code }}
-                        </p>
-                        <button
-                          type="button"
-                          on:click="/removeDiscount"
-                          class="cart-discount__pill-remove svg-wrapper svg-wrapper--smaller button-unstyled"
-                          aria-label="{{ 'actions.remove_discount' | t: code: discount_code }}"
-                        >
-                          {{- 'icon-filters-close.svg' | inline_asset_content -}}
-                        </button>
-                      </li>
-                    {% endfor %}
-                  </ul>
-                </cart-discount-component>
-              </div>
-            </div>
-          </details>
-        {% endcapture %}
-        {% render 'accordion-custom-component', children: cart_discount_accordion_children, class: 'cart-discount' %}
-      {% endif %}
-    </div>
-  {% endif %}
-
-  {%- liquid
-    if settings.currency_code_enabled_cart_total
-      assign total_price = cart.total_price | money_with_currency
-    else
-      assign total_price = cart.total_price | money
-    endif
-  -%}
-
-  <div class="cart-totals__container{% if settings.show_installments %} cart-totals__container--has-installments{% endif %}">
-    <span
-      class="cart-totals__item cart-totals__total"
-      role="status"
-    >
-      <span class="cart-totals__total-label cart-primary-typography">{{ 'content.cart_estimated_total' | t }}</span>
-      <text-component
-        ref="cartTotal"
-        value="{{ total_price | strip_html }}"
-        class="cart-totals__total-value cart-secondary-typography"
-        {% comment %} Used by payment_terms web component {% endcomment %}
-        data-testid="cart-total-value"
-        data-cart-subtotal
-      >
-        {{ total_price }}
-      </text-component>
-    </span>
-    {% if settings.show_installments %}
-      <span class="cart-totals__item cart-totals__installments">
-        {% form 'cart', cart %}
-          {{ form | payment_terms }}
-        {% endform %}
-      </span>
-    {% endif %}
-    <div class="cart-totals__item cart-totals__tax-note cart-primary-typography">
-      {% render 'tax-info', has_discounts_enabled: settings.show_add_discount_code %}
-    </div>
-  </div>
-</div>
-
-{%- comment -%}
-  Total savings banner + terms checkbox.
-  Editable in Theme settings > CRO groups > Cart savings banner / Cart terms checkbox.
-  Savings: on by default, shows the real difference between original and discounted line prices.
-  Terms checkbox: off by default; checkout is only held back when it is switched on AND set to required.
-{%- endcomment -%}
-{%- if settings.cro_cart_savings_enable == nil or settings.cro_cart_savings_enable -%}
-  {%- assign total_savings = 0 -%}
-  {%- for item in cart.items -%}
-    {%- if item.original_line_price > item.final_line_price -%}
-      {%- assign discount = item.original_line_price | minus: item.final_line_price -%}
-      {%- assign total_savings = total_savings | plus: discount -%}
+  <form action="{{ routes.cart_url }}" method="post" id="cart-form" class="cart__ctas">
+    {%- if ctx == 'page' -%}
+      <noscript>
+        <button type="submit" name="update" class="button button--secondary button--full" formnovalidate>
+          {{- 'cart.update' | t -}}
+        </button>
+      </noscript>
     {%- endif -%}
-  {%- endfor -%}
 
-  {%- liquid
-    if settings.cro_cart_savings_text == nil
-      assign cart_savings_text = 'You are saving [amount] on this order'
-    else
-      assign cart_savings_text = settings.cro_cart_savings_text
-    endif
-    assign cart_savings_amount = total_savings | money
-    assign cart_savings_radius = settings.cro_cart_savings_radius | default: 8
-  -%}
+    <button type="submit" name="checkout" class="button button--full cart__checkout"{% if cart.item_count == 0 %} disabled{% endif %}>
+      {%- render 'icon', name: 'lock' -%}
+      <span>{{ 'cart.checkout' | t }}</span>
+    </button>
 
-  {%- if total_savings > 0 and cart_savings_text != blank -%}
-    <div
-      class="cart-savings-banner"
-      style="background: {{ settings.cro_cart_savings_bg_color | default: '#ecfdf5' }}; border: 1px solid {{ settings.cro_cart_savings_border_color | default: '#6ee7b7' }}; border-radius: {{ cart_savings_radius }}px; padding: 0.65rem 1rem; margin-block: 0.5rem; text-align: center; font-size: 0.85rem; font-weight: 700; color: {{ settings.cro_cart_savings_text_color | default: '#065f46' }};"
-    >
-      {{ cart_savings_text | escape | replace: '[amount]', cart_savings_amount }}
-    </div>
+    {%- if show_dynamic_checkout and additional_checkout_buttons -%}
+      <div class="additional-checkout-buttons" id="cart-dynamic-checkout-{{ ctx }}" data-cart-static>
+        {{ content_for_additional_checkout_buttons }}
+      </div>
+    {%- endif -%}
+  </form>
+
+  {%- if show_view_cart -%}
+    <a class="cart-summary__view-cart" href="{{ routes.cart_url }}">{{ 'cart.view_cart' | t }}</a>
   {%- endif -%}
-{%- endif -%}
 
-{%- if settings.cro_cart_terms_enable -%}
-  {%- liquid
-    if settings.cro_cart_terms_text == nil
-      assign cart_terms_text = 'I agree to the [link1] and [link2].'
-    else
-      assign cart_terms_text = settings.cro_cart_terms_text
-    endif
-    if settings.cro_cart_terms_link_1_label == nil
-      assign cart_terms_link_1_label = 'Terms of service'
-    else
-      assign cart_terms_link_1_label = settings.cro_cart_terms_link_1_label
-    endif
-    if settings.cro_cart_terms_link_2_label == nil
-      assign cart_terms_link_2_label = 'Refund policy'
-    else
-      assign cart_terms_link_2_label = settings.cro_cart_terms_link_2_label
-    endif
-    # Fallback links follow the active market/language (routes.root_url), e.g. /en-ca/policies/...
-    assign cart_terms_default_url_1 = routes.root_url | append: '/policies/terms-of-service' | replace: '//', '/'
-    assign cart_terms_default_url_2 = routes.root_url | append: '/policies/refund-policy' | replace: '//', '/'
-    assign cart_terms_link_1_url = settings.cro_cart_terms_link_1_url | default: cart_terms_default_url_1
-    assign cart_terms_link_2_url = settings.cro_cart_terms_link_2_url | default: cart_terms_default_url_2
-    assign cart_terms_text_color = settings.cro_cart_terms_text_color | default: 'color-mix(in srgb, var(--color-foreground) 75%, transparent)'
-    assign cart_terms_accent_color = settings.cro_cart_terms_accent_color | default: 'var(--color-foreground)'
-    assign cart_terms_check_id = 'cart-terms-check'
-    if section_id != blank
-      assign cart_terms_check_id = 'cart-terms-check-' | append: section_id
-    endif
-    assign cart_terms_checked = false
-    if settings.cro_cart_terms_checked
-      assign cart_terms_checked = true
-    endif
-  -%}
-  {%- capture cart_terms_link_1 -%}
-    {%- if cart_terms_link_1_label != blank -%}
-      <a href="{{ cart_terms_link_1_url }}" target="_blank" rel="noopener" style="text-decoration: underline; color: {{ cart_terms_accent_color }};">{{ cart_terms_link_1_label | escape }}</a>
-    {%- endif -%}
-  {%- endcapture -%}
-  {%- capture cart_terms_link_2 -%}
-    {%- if cart_terms_link_2_label != blank -%}
-      <a href="{{ cart_terms_link_2_url }}" target="_blank" rel="noopener" style="text-decoration: underline; color: {{ cart_terms_accent_color }};">{{ cart_terms_link_2_label | escape }}</a>
-    {%- endif -%}
-  {%- endcapture -%}
-
-  {%- if cart_terms_text != blank -%}
-    <div class="cart-terms-checkbox" style="margin-block: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.775rem; color: {{ cart_terms_text_color }};">
-      <input type="checkbox" id="{{ cart_terms_check_id }}" {% if cart_terms_checked %}checked{% endif %} {% if settings.cro_cart_terms_required %}required form="cart-form" data-cart-terms-required{% endif %} style="accent-color: {{ cart_terms_accent_color }}; width: 16px; height: 16px; cursor: pointer;">
-      <label for="{{ cart_terms_check_id }}" style="cursor: pointer;">
-        {{- cart_terms_text | escape | replace: '[link1]', cart_terms_link_1 | replace: '[link2]', cart_terms_link_2 -}}
-      </label>
-    </div>
-  {%- endif -%}
-{%- endif -%}
-
-{%- comment -%}
-  "Customers must tick the terms box" (Theme settings > CRO: Cart > Cart terms checkbox): the box is a required
-  field of the cart form, so the browser blocks checkout and points at it. Express checkout buttons are
-  dimmed and not clickable until it is ticked. No JavaScript needed.
-{%- endcomment -%}
-{%- if settings.cro_cart_terms_enable and settings.cro_cart_terms_required -%}
-  <style>
-    .cart-terms-checkbox:has([data-cart-terms-required]:not(:checked)) ~ .cart__ctas .additional-checkout-buttons {
-      opacity: 0.45;
-      pointer-events: none;
-    }
-  </style>
-{%- endif -%}
-
-<div class="cart__ctas">
-  <button
-    type="submit"
-    id="checkout"
-    class="cart__checkout-button button"
-    name="checkout"
-    {% if cart == empty %}
-      disabled
-    {% endif %}
-    form="cart-form"
-  >
-    <span class="button-text">
-      {{ 'content.checkout' | t }}
-    </span>
-  </button>
-
-  {% if additional_checkout_buttons and settings.show_accelerated_checkout_buttons %}
-    <div
-      class="
-        additional-checkout-buttons
-        {% if accelerated_checkout_buttons_layout == 'vertical' %}additional-checkout-buttons--vertical{% endif %}
-      "
-    >
-      {{ content_for_additional_checkout_buttons }}
-    </div>
-  {% endif %}
+  {%- render 'trust-badges', context: trust_context -%}
 </div>
 
 {% stylesheet %}
-  .cart-actions {
+  .cart-summary {
     display: flex;
     flex-direction: column;
-    gap: 0;
-    border-block: 1px solid rgb(var(--color-foreground-rgb) / var(--opacity-10-25));
-    padding-block: 0;
-    margin-block-start: var(--margin-3xs);
-  }
-
-  .cart-actions__divider {
-    border-block-start: 1px solid rgb(var(--color-foreground-rgb) / var(--opacity-10-25));
-  }
-
-  .cart-totals:not(:has(.cart-actions)) {
-    margin-block-start: var(--margin-3xs);
-    border-block-start: 1px solid rgb(var(--color-foreground-rgb) / var(--opacity-10-25));
-    padding-block-start: var(--margin-xl);
-  }
-
-  .cart-totals__item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .cart-totals__tax-note {
-    color: var(--color-foreground-subdued);
-  }
-
-  .cart-totals__tax-note a {
-    color: var(--color-foreground-subdued);
-    text-decoration-line: underline;
-    text-decoration-color: currentColor;
-
-    &:hover {
-      text-decoration-color: transparent;
-    }
-  }
-
-  .cart-totals__tax-note small {
-    font-size: var(--font-size--2xs);
-  }
-
-  .cart-discounts {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  .cart-discounts__item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .cart-discounts__label {
-    display: flex;
-    align-items: center;
-    gap: var(--gap-2xs);
-  }
-
-  .cart-discounts__label svg {
-    width: var(--icon-size-sm);
-    height: var(--icon-size-sm);
-    display: inline-block;
-  }
-
-  .cart-totals__original-container,
-  .cart-totals__container {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .cart-totals__container {
-    row-gap: var(--gap-2xs);
-
-    &.cart-totals__container--has-installments {
-      row-gap: var(--gap-xs);
-    }
-  }
-
-  .cart-totals__original-container:empty {
-    display: none;
-  }
-
-  .cart-totals {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gap-xl);
-    width: 100%;
-    border-block-start: none;
-
-    &:has(> :first-child:not(.cart-totals__original-container, .cart-totals__container)) {
-      padding-block-start: 0;
-      border-block-start: none;
-    }
-
-    @media screen and (min-width: 750px) {
-      padding-block-start: 0;
-    }
-  }
-
-  .cart-totals__original-container,
-  .cart-totals__original-container * {
-    font-size: var(--cart-font-size--sm);
-  }
-
-  .cart-totals__total {
-    align-items: baseline;
-    font-weight: var(--font-weight-bold);
-  }
-
-  .cart-totals__total-label {
-    font-size: var(--cart-font-size--sm);
-  }
-
-  .cart-totals__total-value {
-    font-size: var(--cart-font-size--xl);
-
-    @media screen and (max-width: 749px) {
-      font-size: var(--font-size--lg);
-    }
-  }
-
-  .cart-totals__installments {
-    color: var(--color-foreground);
-    font-size: var(--font-size--2xs);
+    gap: 14px;
   }
 
   .cart-note {
-    width: 100%;
+    border-bottom: 1px solid var(--color-border);
   }
 
-  @starting-style {
-    .cart-note[open-by-default-on-desktop][open-by-default-on-mobile] .details-content {
-      block-size: auto;
-      opacity: 1;
-      overflow-y: visible;
-    }
-  }
-
-  .cart-note__inner {
-    padding-block: var(--padding-2xs) var(--padding-sm);
-  }
-
-  .cart-note__summary {
+  .cart-note__toggle {
     display: flex;
     align-items: center;
     justify-content: space-between;
-  }
-
-  .cart-note__summary:hover {
-    color: rgb(var(--color-rgb, var(--color-foreground-rgb)) / var(--opacity-subdued-text));
-  }
-
-  .cart-note__label {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--gap-2xs);
-    font-size: var(--font-size--2xs);
-    font-weight: 500;
-  }
-
-  .cart-note__instructions {
-    color: var(--color-input-text);
-    background-color: var(--color-input-background);
-    border-width: var(--style-border-width-inputs);
-    border-color: var(--color-input-border);
-    transition: box-shadow var(--animation-speed) ease;
-    box-shadow: var(--input-box-shadow);
-    min-height: 5.5rem;
-    min-width: 100%;
-    max-width: 100%;
-    font-size: var(--font-size--sm);
-    padding: max(4px, calc(var(--style-border-radius-inputs) * (1 - cos(45deg))));
-  }
-
-  .cart-totals__icon {
-    height: var(--icon-size-xs);
-    width: var(--icon-size-xs);
-    margin: 0;
-  }
-
-  .cart__ctas {
-    width: 100%;
-    display: grid;
-    gap: var(--checkout-button-gap);
-    grid-auto-flow: row;
-    grid-template-columns: 1fr;
-  }
-
-  .cart__ctas .cart__checkout-button {
-    width: 100%;
-    height: clamp(25px, var(--height-buy-buttons), 55px);
-    padding-inline: var(--padding-4xl);
-  }
-
-  .cart-drawer__summary .cart-totals:not(:has(.cart-totals__original-container:empty)) {
-    border-block-start: var(--style-border-width) solid rgb(var(--color-foreground-rgb) / var(--opacity-10-25));
-    padding-block-start: var(--padding-2xl);
-  }
-
-  .cart-drawer__summary .cart-note {
-    @media screen and (min-width: 750px) {
-      margin-block-start: var(--margin-3xs);
-    }
-  }
-
-  .cart-discount__input {
-    background-color: var(--color-input-background);
-    color: var(--color-input-text);
-    border-width: var(--style-border-width-inputs);
-    border-color: var(--color-input-border);
-    border-style: solid;
-    border-radius: var(--style-border-radius-inputs);
-    padding: var(--padding-sm) var(--padding-md);
-    height: 100%;
-    flex-grow: 1;
-    min-width: 0;
-    font-size: var(--font-size--sm);
-  }
-
-  .cart-discount__input::placeholder {
-    color: rgb(var(--color-input-text-rgb) / var(--opacity-subdued-text));
-  }
-
-  .cart-discount__pill-code {
-    overflow: hidden;
-    max-width: 100px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    margin: 0;
-  }
-
-  .cart-discount {
-    width: 100%;
-  }
-
-  .cart-discount__codes {
-    display: none;
-    gap: var(--padding-xs);
-    flex-wrap: wrap;
+    gap: 12px;
+    padding-block: 10px;
+    font-size: 0.9375em;
+    cursor: pointer;
     list-style: none;
-    padding-inline: 0;
-    margin: 0;
   }
 
-  .cart-discount__codes:has(.cart-discount__pill) {
-    display: flex;
+  .cart-note__toggle::-webkit-details-marker {
+    display: none;
   }
 
-  .cart-discount__button {
-    height: 100%;
+  .cart-note__chevron {
+    transition: transform 0.2s ease;
   }
 
-  .cart-discount__content {
-    height: calc(var(--button-size) + var(--padding-2xs) + var(--padding-sm));
+  .cart-note[open] .cart-note__chevron {
+    transform: rotate(180deg);
   }
 
-  .cart-discount__pill {
-    display: flex;
-    color: var(--color-foreground);
-    gap: var(--padding-xs);
-    align-items: center;
-    padding: var(--padding-xs) var(--padding-sm);
-    border-radius: var(--style-border-radius-pills);
-    background-color: var(--color-input-background);
-    text-transform: uppercase;
+  .cart-note__input {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+    resize: vertical;
+  }
+
+  .no-js .cart-discount {
+    display: none;
   }
 
   .cart-discount__form {
     display: flex;
-    gap: var(--padding-md);
-    align-items: center;
-    height: 100%;
-    padding-block: var(--padding-2xs) var(--padding-sm);
+    gap: 8px;
   }
 
-  :is(.cart-discount__pill-remove, .cart-discount__pill-remove:hover) {
-    --close-icon-opacity: 0.4;
+  .cart-discount__input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 
-    color: var(--color-foreground);
-    background-color: transparent;
-    pointer-events: all;
-    cursor: pointer;
-    height: 100%;
+  .cart-discount__apply {
+    flex: none;
   }
 
   .cart-discount__error {
+    margin: 8px 0 0;
+  }
+
+  .cart-discount__codes {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+  }
+
+  .cart-discount__code {
+    display: inline-flex;
     align-items: center;
-    width: 100%;
-    padding-block: var(--padding-2xs) var(--padding-sm);
+    gap: 2px;
+    padding-inline-start: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    font-size: 0.8125em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 
-  .cart-discount__error .svg-wrapper {
-    flex-shrink: 0;
-    width: var(--icon-size-xs);
-    height: var(--icon-size-xs);
-    margin-inline: var(--margin-3xs) var(--margin-xs);
+  .cart-discount__code-text {
+    overflow-wrap: anywhere;
   }
 
-  .cart-discount__error-text {
-    margin-block-start: var(--margin-3xs);
+  .cart-discount__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
   }
 
-  .cart-discount__summary {
+  .cart-discount__remove .icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .cart-totals {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .cart-totals__row {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
+    gap: 16px;
   }
 
-  .cart-discount__summary:hover {
-    color: rgb(var(--color-rgb, var(--color-foreground-rgb)) / var(--opacity-subdued-text));
+  .cart-totals__row dt,
+  .cart-totals__row dd {
+    margin: 0;
   }
 
-  .cart-discount__label {
+  .cart-totals__row dd {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .cart-totals__row--discount {
+    color: var(--color-sale);
+    font-size: 0.9375em;
+  }
+
+  .cart-totals__row--total {
+    font-size: 1.125em;
+    font-weight: 700;
+  }
+
+  .cart-summary__tax-note {
+    margin: 6px 0 0;
+    color: var(--color-muted);
+    font-size: 0.8125em;
+    line-height: 1.45;
+  }
+
+  .cart-summary__tax-note a {
+    color: inherit;
+  }
+
+  .cart__ctas {
     display: flex;
-    align-items: flex-start;
-    gap: var(--gap-2xs);
-    font-size: var(--font-size--2xs);
-    font-weight: 500;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
   }
 
-  @media screen and (min-width: 750px) {
-    .cart-summary--extend {
-      height: 100%;
+  .cart__checkout {
+    gap: 8px;
+  }
+
+  .additional-checkout-buttons {
+    transition: opacity 0.2s ease;
+  }
+
+  .cart-summary__view-cart {
+    align-self: center;
+    color: inherit;
+    font-size: 0.875em;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cart-note__chevron,
+    .additional-checkout-buttons {
+      transition: none;
     }
   }
 {% endstylesheet %}

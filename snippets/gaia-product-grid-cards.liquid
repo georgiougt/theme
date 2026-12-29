@@ -308,6 +308,7 @@
     font-size: calc(2rem * var(--sdc-heading-scale, 1));
     font-weight: 700;
     color: var(--sdc-text, var(--color-foreground));
+    margin-top: 0;
     margin-bottom: 0.5rem;
   }
 
@@ -556,6 +557,30 @@
     height: 100%;
     fill: currentColor;
     color: var(--sdc-text, var(--color-foreground));
+  }
+
+  /*
+    Store-wide card image shape (theme settings > "CRO: Product cards & grid").
+    The theme puts --cro-card-image-ratio / -fit / -position / -radius on :root and adds
+    the class "cro-card-image-native" to <body> when the merchant keeps each image's own ratio.
+  */
+  .gaia-product-cards__grid {
+    align-items: stretch;
+  }
+
+  .gaia-product-card {
+    height: 100%;
+  }
+
+  .gaia-product-card__media img {
+    width: 100% !important;
+    border-radius: var(--cro-card-image-radius, var(--radius-card, 8px));
+  }
+
+  body:not(.cro-card-image-native) .gaia-product-card__media img {
+    aspect-ratio: var(--cro-card-image-ratio, 3 / 4) !important;
+    object-fit: var(--cro-card-image-fit, cover) !important;
+    object-position: var(--cro-card-image-position, center top) !important;
   }
 
   @media (prefers-reduced-motion: reduce) {

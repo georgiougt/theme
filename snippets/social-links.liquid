@@ -1,0 +1,92 @@
+{%- comment -%}
+  Social links
+  Renders a list of icon links to the social profiles entered in
+  Theme settings > Social media. Prints nothing when every link is empty.
+
+  Usage:
+    {% render 'social-links', class: '' %}
+
+  Params:
+    class {String} optional extra class for the list element
+{%- endcomment -%}
+
+{%- liquid
+  assign social_networks = 'facebook,instagram,tiktok,youtube,x,pinterest,snapchat,linkedin' | split: ','
+  assign social_has_links = false
+
+  for social_network in social_networks
+    assign social_setting_id = 'social_' | append: social_network | append: '_link'
+    if settings[social_setting_id] != blank
+      assign social_has_links = true
+      break
+    endif
+  endfor
+-%}
+
+{%- if social_has_links -%}
+  <ul class="social-links{% if class != blank %} {{ class }}{% endif %}" role="list" aria-label="{{ 'social.list_label' | t | escape }}">
+    {%- for social_network in social_networks -%}
+      {%- liquid
+        assign social_setting_id = 'social_' | append: social_network | append: '_link'
+        assign social_url = settings[social_setting_id] | strip
+        assign social_name_key = 'social.' | append: social_network
+      -%}
+      {%- if social_url != blank -%}
+        <li class="social-links__item">
+          <a class="social-links__link" href="{{ social_url | escape }}" target="_blank" rel="noopener">
+            {%- render 'icon', name: social_network, class: 'social-links__icon' -%}
+            <span class="visually-hidden">{{ social_name_key | t }} {{ 'social.opens_new_window' | t }}</span>
+          </a>
+        </li>
+      {%- endif -%}
+    {%- endfor -%}
+  </ul>
+{%- endif -%}
+
+{% stylesheet %}
+  .social-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 0 0 -10px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .social-links__item {
+    margin: 0;
+    padding: 0;
+  }
+
+  .social-links__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: 50%;
+    transition: opacity 0.2s ease;
+  }
+
+  .social-links__link:hover {
+    opacity: 0.65;
+  }
+
+  .social-links__link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .social-links__icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .social-links__link {
+      transition: none;
+    }
+  }
+{% endstylesheet %}

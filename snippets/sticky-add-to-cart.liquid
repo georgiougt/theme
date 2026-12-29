@@ -13,9 +13,14 @@
                cro_sticky_atc_compare_color, cro_sticky_atc_field_bg_color, cro_sticky_atc_border_color,
                cro_sticky_atc_button_bg_color, cro_sticky_atc_button_hover_color, cro_sticky_atc_button_text_color,
                cro_sticky_atc_radius, cro_sticky_atc_max_width
+
+  Behaviour lives in assets/sticky-add-to-cart.js (custom element <gaia-sticky-bar>). It follows the main
+  product form (form[data-type="add-to-cart-form"] inside <product-info>), listens to the theme event
+  "variant:change" and adds to the cart through window.Gaia.cart.add.
+  Nothing is rendered when the whole product is sold out.
 {% endcomment %}
 
-{%- if template.name == 'product' and settings.sticky_atc_enable -%}
+{%- if template.name == 'product' and settings.sticky_atc_enable and product != blank and product.available -%}
   {%- liquid
     assign current_variant = product.selected_or_first_available_variant
 
@@ -66,13 +71,19 @@
     --satc-bg: color-mix(in srgb, {{ satc_bg }} {{ satc_bg_opacity }}%, transparent); --satc-blur: {% if satc_blur %}blur(12px){% else %}none{% endif %}; --satc-text: {{ satc_text }}; --satc-compare: {{ satc_compare }}; --satc-field-bg: {{ satc_field_bg }}; --satc-border: {{ satc_border }}; --satc-btn-bg: {{ satc_btn_bg }}; --satc-btn-hover: {{ satc_btn_hover }}; --satc-btn-text: {{ satc_btn_text }}; --satc-radius: {{ satc_radius }}px; --satc-max-width: {{ satc_max_width }}px;{% if settings.cro_sticky_atc_shadow == false %} --satc-shadow: none;{% endif %}
   {%- endcapture -%}
 
-  {%- comment -%} Same module URL as snippets/scripts.liquid, so the browser fetches and runs it only once {%- endcomment -%}
-  <script src="{{ 'sticky-add-to-cart.js' | asset_url }}" type="module" fetchpriority="low"></script>
+  {%- comment -%} The snippet is rendered once per product page, so the script is requested once {%- endcomment -%}
+  <script src="{{ 'sticky-add-to-cart.js' | asset_url }}" defer></script>
 
-  <sticky-add-to-cart
+  <gaia-sticky-bar
     class="sticky-atc{% unless settings.sticky_atc_enable_mobile %} sticky-atc--desktop-only{% endunless %}{% if settings.cro_sticky_atc_enable_desktop == false %} sticky-atc--mobile-only{% endif %}"
+    role="region"
+    aria-label="{{ product.title | escape }}"
+    inert
     data-trigger="{{ settings.cro_sticky_atc_trigger | default: 'after_buy' | escape }}"
+    data-product-id="{{ product.id }}"
     data-variant-id="{{ current_variant.id }}"
+    data-show-mobile="{% if settings.sticky_atc_enable_mobile %}true{% else %}false{% endif %}"
+    data-show-desktop="{% if settings.cro_sticky_atc_enable_desktop == false %}false{% else %}true{% endif %}"
     data-cart-add-url="{{ routes.cart_add_url }}"
     data-cart-url="{{ routes.cart_url }}"
     data-show-compare="{{ satc_show_compare }}"
@@ -81,19 +92,20 @@
     style="{{ satc_style | strip }}"
   >
     {%- comment -%}
-      Without the variant dropdown the bar still follows the variant picked in the main form:
-      prices per variant for assets/sticky-add-to-cart.js.
+      Per-variant data for assets/sticky-add-to-cart.js, so the bar can follow the variant picked in the
+      main form (price, availability, image) and can drive the main picker from its own dropdown (options).
     {%- endcomment -%}
-    {%- if satc_show_price and product.has_only_default_variant == false and settings.sticky_atc_show_variants != true -%}
+    {%- if product.has_only_default_variant == false -%}
       <script type="application/json" data-sticky-variants>
         {
           {%- for variant in product.variants -%}
-            "{{ variant.id }}": {"price": {{ variant.price | money | json }}, "compare": {% if variant.compare_at_price > variant.price %}{{ variant.compare_at_price | money | json }}{% else %}""{% endif %}}
+            "{{ variant.id }}": {"price": {{ variant.price | money | json }}, "compare": {% if variant.compare_at_price > variant.price %}{{ variant.compare_at_price | money | json }}{% else %}""{% endif %}, "available": {% if variant.available %}true{% else %}false{% endif %}, "image": {% if variant.featured_media.preview_image %}{{ variant.featured_media.preview_image | image_url: width: 100 | json }}{% else %}""{% endif %}, "options": {{ variant.options | json }}}
             {%- unless forloop.last -%},{%- endunless -%}
           {%- endfor -%}
         }
       </script>
     {%- endif -%}
+    <p class="sticky-atc__error" data-sticky-error data-fallback="Could not add to cart. Please try again." role="alert" hidden></p>
     <div class="sticky-atc__container">
       {%- liquid
         assign satc_has_media = false
@@ -104,7 +116,7 @@
       {%- if satc_has_media or satc_show_title or satc_show_price -%}
         <div class="sticky-atc__product-info">
           {%- if satc_has_media -%}
-            <div class="sticky-atc__media">
+            <div class="sticky-atc__media" data-sticky-image>
               {{
                 product.featured_media
                 | image_url: width: 100
@@ -154,8 +166,6 @@
                   {% unless variant.available %}
                     disabled="disabled"
                   {% endunless %}
-                  data-price="{{ variant.price | money | escape }}"
-                  data-compare-price="{% if variant.compare_at_price > variant.price %}{{ variant.compare_at_price | money | escape }}{% endif %}"
                 >
                   {{ variant.title | escape }} - {% if variant.available %}{{ variant.price | money | strip_html }}{% else %}{{ satc_sold_out_label | escape }}{% endif %}
                 </option>
@@ -178,6 +188,8 @@
               data-sticky-quantity-input
               value="1"
               min="1"
+              step="1"
+              inputmode="numeric"
               aria-label="{{ satc_qty_label | escape }}"
             >
             <button
@@ -207,10 +219,12 @@
         </button>
       </div>
     </div>
-  </sticky-add-to-cart>
+  </gaia-sticky-bar>
 
   <style>
-    sticky-add-to-cart {
+    /* Fixed to the viewport, so showing and hiding it never moves the page content */
+    gaia-sticky-bar.sticky-atc {
+      display: block;
       position: fixed;
       bottom: 0;
       left: 0;
@@ -222,24 +236,52 @@
       box-shadow: var(--satc-shadow, 0 -4px 20px rgba(0, 0, 0, 0.08));
       border-top: 1px solid color-mix(in srgb, var(--satc-text) 10%, transparent);
       transform: translateY(100%);
-      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      padding: 0.75rem 1rem;
+      visibility: hidden;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.3s;
+      /* Safe areas: home indicator / rounded corners on phones */
+      padding: 0.75rem max(1rem, env(safe-area-inset-right, 0px)) calc(0.75rem + env(safe-area-inset-bottom, 0px))
+        max(1rem, env(safe-area-inset-left, 0px));
     }
 
-    sticky-add-to-cart.is-visible {
+    gaia-sticky-bar.sticky-atc.is-visible {
       transform: translateY(0);
+      visibility: visible;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
+    }
+
+    /* Room at the end of the page, so the bar never covers the last lines of the footer */
+    body.has-sticky-atc {
+      padding-bottom: var(--sticky-atc-height, 0px);
     }
 
     @media screen and (max-width: 749px) {
-      sticky-add-to-cart.sticky-atc--desktop-only {
+      gaia-sticky-bar.sticky-atc--desktop-only {
         display: none !important;
       }
     }
 
     @media screen and (min-width: 750px) {
-      sticky-add-to-cart.sticky-atc--mobile-only {
+      gaia-sticky-bar.sticky-atc--mobile-only {
         display: none !important;
       }
+    }
+
+    .sticky-atc__error {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 100%;
+      margin: 0;
+      padding: 0.5rem 1rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      text-align: center;
+      color: #ffffff;
+      background: var(--color-error, #b42318);
+    }
+
+    .sticky-atc__error[hidden] {
+      display: none;
     }
 
     .sticky-atc__container {
@@ -375,6 +417,52 @@
       cursor: not-allowed;
     }
 
+    /* Loading: the label keeps its space (no width change) and a spinner is drawn on top */
+    .sticky-atc__button {
+      position: relative;
+    }
+
+    .sticky-atc__button.is-loading {
+      opacity: 1;
+      cursor: progress;
+    }
+
+    .sticky-atc__button.is-loading > span {
+      visibility: hidden;
+    }
+
+    .sticky-atc__button.is-loading::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 1rem;
+      height: 1rem;
+      margin: -0.5rem 0 0 -0.5rem;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: sticky-atc-spin 0.7s linear infinite;
+    }
+
+    @keyframes sticky-atc-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .sticky-atc__variant-select:focus-visible,
+    .sticky-atc__qty-btn:focus-visible,
+    .sticky-atc__qty-input:focus-visible,
+    .sticky-atc__button:focus-visible {
+      outline: 2px solid var(--satc-text);
+      outline-offset: 2px;
+    }
+
+    .sticky-atc__variant-select {
+      max-width: 14rem;
+    }
+
     @media screen and (max-width: 640px) {
       .sticky-atc__product-info {
         display: none;
@@ -389,9 +477,14 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      sticky-add-to-cart,
+      gaia-sticky-bar.sticky-atc,
+      gaia-sticky-bar.sticky-atc.is-visible,
       .sticky-atc__button {
         transition: none;
+      }
+
+      .sticky-atc__button.is-loading::after {
+        animation-duration: 2s;
       }
 
       .sticky-atc__button:hover:not(:disabled) {

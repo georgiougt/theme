@@ -1,247 +1,313 @@
+{%- comment -%}
+  Cart page.
+  Everything inside [data-cart-page] is re-rendered by assets/cart.js after
+  each cart change (Section Rendering API, this section's id).
+{%- endcomment -%}
 
-
-{% liquid
-  assign custom_color = false
-  if section.settings.background_color != blank or section.settings.text_color != blank
-    assign custom_color = true
-    render 'contrast-override', background_color: section.settings.background_color, text_color: section.settings.text_color, section_id: section.id
+{%- liquid
+  assign cart_is_empty = true
+  if cart.item_count > 0
+    assign cart_is_empty = false
   endif
-%}
 
-{% capture cart_page_more_blocks_content %}
-  <div class="cart-page__more-blocks">
-    {%- content_for 'blocks' -%}
-  </div>
-{% endcapture %}
+  assign container_class = 'container'
+  if section.settings.width == 'narrow'
+    assign container_class = 'container container--narrow'
+  elsif section.settings.width == 'full'
+    assign container_class = 'container container--full'
+  endif
 
-{% capture cart_items_children %}
-  <template id="empty-cart-template">
-    <div class="section-background{% if custom_color %} color-custom-{{ section.id }}{% endif %}"></div>
+  assign heading_tag = section.settings.heading_tag | default: 'h1'
+  assign empty_link = section.settings.empty_button_link | default: routes.all_products_collection_url
+-%}
+
+{%- comment -%} Styles and scripts of the cart add-ons: once, outside the re-rendered area. {%- endcomment -%}
+{%- if settings.cro_free_shipping_show_cart_page -%}
+  {%- render 'free-shipping-bar', only: 'assets' -%}
+{%- endif -%}
+{%- if settings.cro_cart_timer_show_cart_page -%}
+  {%- render 'cart-timer', only: 'assets' -%}
+{%- endif -%}
+{%- if settings.cro_cart_upsells_show_cart_page -%}
+  {%- render 'cart-upsells', only: 'assets', context: 'page' -%}
+{%- endif -%}
+
+<div class="section main-cart" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
     <div
-      class="section{% if custom_color %} color-custom-{{ section.id }}{% endif %} section--{{ section.settings.section_width }}"
+      class="main-cart__inner main-cart--{{ section.settings.layout }}{% if cart_is_empty %} main-cart--empty{% endif %}"
+      data-cart-page
+      data-section-id="{{ section.id }}"
+      data-cart-empty="{{ cart_is_empty }}"
     >
-      <div
-        class="cart-page spacing-style{% if cart.empty? %} cart-page--empty{% endif %}"
-        style="{% render 'spacing-style', settings: section.settings %}"
-      >
-        <div class="cart-page__title">
-          {%- content_for 'block', id: 'cart-page-title', type: '_cart-title', force_empty: true %}
-        </div>
-        <div class="cart-page__items">
-          {%- content_for 'block', id: 'cart-page-items', type: '_cart-products', force_empty: true %}
-        </div>
-        {{ cart_page_more_blocks_content }}
-      </div>
-    </div>
-  </template>
-
-  <div class="section-background{% if custom_color %} color-custom-{{ section.id }}{% endif %}"></div>
-  <div
-    class="section{% if custom_color %} color-custom-{{ section.id }}{% endif %} section--{{ section.settings.section_width }}"
-  >
-    <div
-      class="cart-page spacing-style{% if cart.empty? %} cart-page--empty{% endif %}"
-      style="{% render 'spacing-style', settings: section.settings %}"
-    >
-      <div class="cart-page__title">
-        {%- content_for 'block', id: 'cart-page-title', type: '_cart-title' %}
-      </div>
-
-      <div class="cart-page__items">
-        {%- comment -%}
-          CRO modules on the cart page (the same ones the cart drawer shows). Each is opt-in:
-          Theme settings > CRO: Cart > "Also show on the cart page" under each module.
-        {%- endcomment -%}
-        {%- unless cart.empty? -%}
-          {%- if settings.cro_free_shipping_show_cart_page -%}
-            {% render 'free-shipping-bar' %}
+      {%- if cart_is_empty -%}
+        <div class="main-cart__empty">
+          <{{ heading_tag }} class="main-cart__heading" tabindex="-1" data-cart-focus-fallback>
+            {{- 'cart.empty_title' | t -}}
+          </{{ heading_tag }}>
+          <p class="main-cart__empty-text text-muted">{{ 'cart.empty_text' | t }}</p>
+          <a class="button" href="{{ empty_link }}">{{ 'cart.continue_shopping' | t }}</a>
+          {%- if shop.customer_accounts_enabled and customer == blank -%}
+            <p class="main-cart__login text-small text-muted">
+              {{ 'cart.login_prompt_html' | t: link: routes.account_login_url }}
+            </p>
           {%- endif -%}
-          {%- if settings.cro_cart_timer_show_cart_page -%}
-            {% render 'cart-timer' %}
-          {%- endif -%}
-        {%- endunless -%}
-        {%- content_for 'block', id: 'cart-page-items', type: '_cart-products' %}
-        {%- unless cart.empty? -%}
-          {%- if settings.cro_cart_upsells_show_cart_page -%}
-            {% render 'cart-upsells', context: 'page' %}
-          {%- endif -%}
-          {% render 'trust-badges', context: 'cart' %}
-        {%- endunless -%}
-      </div>
-
-      {%- unless cart.empty? -%}
-        <div class="cart-page__summary">
-          {%- content_for 'block', id: 'cart-page-summary', type: '_cart-summary' -%}
         </div>
-      {%- endunless -%}
+      {%- else -%}
+        <div class="main-cart__header">
+          <{{ heading_tag }} class="main-cart__heading" tabindex="-1" data-cart-focus-fallback>
+            {%- if section.settings.heading != blank -%}
+              <span>{{ section.settings.heading | escape }}</span>
+            {%- else -%}
+              <span class="visually-hidden">{{ 'cart.title' | t }}</span>
+            {%- endif -%}
+            <span class="main-cart__count" data-cart-count>{{ cart.item_count }}</span>
+          </{{ heading_tag }}>
+          <a class="main-cart__continue" href="{{ empty_link }}">{{ 'cart.continue_shopping' | t }}</a>
+        </div>
 
-      {{ cart_page_more_blocks_content }}
+        <div class="main-cart__grid">
+          <div class="main-cart__items">
+            {%- if settings.cro_free_shipping_show_cart_page -%}
+              {%- render 'free-shipping-bar', only: 'markup' -%}
+            {%- endif -%}
+            {%- if settings.cro_cart_timer_show_cart_page -%}
+              {%- render 'cart-timer', only: 'markup' -%}
+            {%- endif -%}
+
+            {%- render 'cart-items', context: 'page' -%}
+
+            {%- if settings.cro_cart_upsells_show_cart_page -%}
+              {%- render 'cart-upsells', only: 'markup', context: 'page' -%}
+            {%- endif -%}
+          </div>
+
+          <div class="main-cart__summary">
+            {%- render 'cart-summary',
+              context: 'page',
+              section_id: section.id,
+              show_dynamic_checkout: section.settings.show_dynamic_checkout,
+              show_view_cart: false
+            -%}
+          </div>
+        </div>
+      {%- endif -%}
     </div>
   </div>
-{% endcapture %}
-{% render 'cart-items-component', children: cart_items_children, section_id: section.id %}
+</div>
+
+<script type="application/json" data-cart-strings>
+  {
+    "itemAdded": {{ 'cart.js.item_added' | t | json }},
+    "itemRemoved": {{ 'cart.js.item_removed' | t | json }},
+    "cartUpdated": {{ 'cart.js.cart_updated' | t | json }},
+    "error": {{ 'cart.js.error' | t | json }},
+    "discountApplied": {{ 'cart.js.discount_applied' | t | json }},
+    "discountRemoved": {{ 'cart.js.discount_removed' | t | json }},
+    "discountNotApplicable": {{ 'cart.js.discount_not_applicable' | t | json }}
+  }
+</script>
 
 {% stylesheet %}
-  .cart-page {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0 var(--padding-5xl);
+  .main-cart__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-bottom: 16px;
   }
 
-  .cart-page--empty {
+  .main-cart__heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .main-cart__heading:focus {
+    outline: none;
+  }
+
+  .main-cart__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    font-family: var(--font-body--family);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .main-cart__continue {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .main-cart__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .main-cart__items {
+    min-width: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .main-cart__summary {
+    padding: 20px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  .main-cart--stacked .main-cart__summary {
+    width: 100%;
+    max-width: 520px;
+    margin-inline-start: auto;
+  }
+
+  .main-cart__empty {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-  }
-
-  .cart-page--empty .cart-page__title,
-  .cart-page--empty .cart-page__more-blocks {
-    margin-top: var(--margin-6xl);
-  }
-
-  .cart-page__more-blocks {
-    width: 100%;
-  }
-
-  .cart-page--empty .cart-title {
+    gap: 14px;
+    padding-block: 48px;
     text-align: center;
   }
 
-  .cart-page__main {
-    grid-column: 1;
+  .main-cart__empty .main-cart__heading {
+    justify-content: center;
   }
 
-  .cart-page__summary {
-    padding-top: var(--padding-xl);
+  .main-cart__empty-text,
+  .main-cart__login {
+    margin: 0;
   }
 
-  .cart-page__title + .cart-page__items {
-    margin-block-start: var(--margin-lg);
+  .main-cart__login a {
+    color: inherit;
   }
 
-  @media screen and (min-width: 750px) {
-    .cart-page {
-      grid-template-columns: 1fr min(50vw, var(--sidebar-width));
-      grid-template-rows: min-content min-content 1fr;
-    }
-
-    .cart-page__summary {
-      display: grid;
-      height: 100%;
-      grid-column: 2;
-      grid-row: 1 / -1;
-      align-self: stretch;
-      grid-template-rows: subgrid;
-      padding-top: 0;
-
-      /* needed to support blurred effect from hero section */
-      position: relative;
-    }
-
-    .section--page-width .cart-page:has(.cart-summary--extend) {
-      grid-column: 2 / 4;
-      grid-template-columns: 1fr minmax(
-          var(--sidebar-width),
-          calc((100vw - var(--page-width)) / 2 + var(--sidebar-width))
-        );
+  @media (min-width: 750px) {
+    .main-cart__summary {
+      padding: 28px;
     }
   }
 
-  @media screen and (min-width: 1400px) {
-    .cart-page {
-      grid-template-columns: 1fr var(--sidebar-width);
+  @media (min-width: 990px) {
+    .main-cart--columns .main-cart__grid {
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+      gap: 56px;
+      align-items: start;
+    }
+
+    .main-cart--columns .main-cart__summary {
+      position: sticky;
+      top: calc(var(--header-height, 0px) + 24px);
     }
   }
 {% endstylesheet %}
 
 {% schema %}
 {
-  "name": "t:names.cart",
-  "disabled_on": {
-    "groups": ["header", "footer"]
-  },
-  "blocks": [
-    {
-      "type": "@theme"
-    },
-    {
-      "type": "@app"
-    },
-    {
-      "type": "text"
-    },
-    {
-      "type": "icon"
-    },
-    {
-      "type": "image"
-    },
-    {
-      "type": "button"
-    },
-    {
-      "type": "video"
-    },
-    {
-      "type": "group"
-    },
-    {
-      "type": "spacer"
-    }
-  ],
+  "name": "Cart",
+  "tag": "section",
   "settings": [
     {
+      "type": "paragraph",
+      "content": "The order note and discount code field are turned on or off in Theme settings > Cart. The free shipping bar, timer, upsells, savings banner, terms checkbox and trust badges are set up in Theme settings > CRO: Cart."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Your cart"
+    },
+    {
       "type": "select",
-      "id": "section_width",
-      "label": "t:settings.width",
+      "id": "heading_tag",
+      "label": "Heading level",
       "options": [
-        {
-          "value": "page-width",
-          "label": "t:options.page"
-        },
-        {
-          "value": "full-width",
-          "label": "t:options.full"
-        }
+        { "value": "h1", "label": "H1 (main page heading)" },
+        { "value": "h2", "label": "H2" },
+        { "value": "h3", "label": "H3" }
       ],
-      "default": "page-width"
+      "default": "h1"
+    },
+    {
+      "type": "select",
+      "id": "layout",
+      "label": "Layout on large screens",
+      "options": [
+        { "value": "columns", "label": "Items left, order summary right" },
+        { "value": "stacked", "label": "Order summary below the items" }
+      ],
+      "default": "columns"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_dynamic_checkout",
+      "label": "Show express checkout buttons",
+      "info": "Adds buttons such as Shop Pay, Apple Pay or PayPal below the checkout button, when your store's payment settings offer them.",
+      "default": true
+    },
+    {
+      "type": "url",
+      "id": "empty_button_link",
+      "label": "Continue shopping link",
+      "info": "Leave empty to link to all products."
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
     },
     {
       "type": "color",
-      "id": "background_color",
-      "label": "t:settings.background_color",
-      "placeholder": "t:settings.default"
+      "id": "color_background",
+      "label": "Background color",
+      "info": "Leave empty to use the theme colors."
     },
     {
       "type": "color",
-      "id": "text_color",
-      "label": "t:settings.text_color",
-      "placeholder": "t:settings.default"
-    },
-    {
-      "type": "header",
-      "content": "t:content.padding"
+      "id": "color_text",
+      "label": "Text color",
+      "info": "Leave empty to use the theme colors."
     },
     {
       "type": "range",
-      "id": "padding-block-start",
-      "label": "t:settings.top",
+      "id": "padding_top",
+      "label": "Space above",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 0
+      "default": 48
     },
     {
       "type": "range",
-      "id": "padding-block-end",
-      "label": "t:settings.bottom",
+      "id": "padding_bottom",
+      "label": "Space below",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 0
+      "default": 48
     }
   ]
 }

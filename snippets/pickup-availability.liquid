@@ -1,0 +1,193 @@
+{%- comment -%}
+  Store pickup availability for one variant.
+
+  Usage:
+    {% render 'pickup-availability', variant: current_variant, section_id: section.id, part: 'summary' %}
+    {% render 'pickup-availability', variant: current_variant, section_id: section.id, part: 'drawer', product: product %}
+
+  part  'summary'  one line about the first pickup location plus a link that opens the drawer
+        'drawer'   <gaia-drawer> listing every location that offers pickup
+
+  Prints nothing when no location offers pickup for the variant. Both parts sit in regions that
+  assets/product.js re-renders on variant change (data-product-region="pickup" / "pickup_drawer").
+  The drawer is rendered outside the product details column so it always covers the whole page.
+{%- endcomment -%}
+
+{%- liquid
+  assign pickup_locations = variant.store_availabilities | where: 'pick_up_enabled', true
+  assign pickup_drawer_id = 'pickup-drawer-' | append: section_id
+-%}
+
+{%- if variant and pickup_locations.size > 0 -%}
+  {%- if part == 'drawer' -%}
+    <gaia-drawer id="{{ pickup_drawer_id }}" class="drawer pickup-drawer" data-side="right">
+      <div class="drawer__overlay" data-drawer-close></div>
+      <div
+        class="drawer__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="{{ 'product.pickup.drawer_title' | t | escape }}"
+        tabindex="-1"
+      >
+        <div class="drawer__header">
+          <div class="pickup-drawer__heading">
+            <h2 class="h4">{{ 'product.pickup.drawer_title' | t }}</h2>
+            {%- if product -%}
+              <p class="text-small text-muted">
+                {{- product.title | escape -}}
+                {%- unless product.has_only_default_variant %} - {{ variant.title | escape }}{% endunless -%}
+              </p>
+            {%- endif -%}
+          </div>
+          <button type="button" class="drawer__close" data-drawer-close aria-label="{{ 'accessibility.close' | t | escape }}">
+            {%- render 'icon', name: 'close' -%}
+          </button>
+        </div>
+        <div class="drawer__body">
+          <ul class="pickup-drawer__list" role="list">
+            {%- for availability in pickup_locations -%}
+              <li class="pickup-drawer__item">
+                <h3 class="pickup-drawer__name">{{ availability.location.name | escape }}</h3>
+                <p class="pickup-status pickup-status--{% if availability.available %}yes{% else %}no{% endif %} text-small">
+                  <span class="pickup-status__dot" aria-hidden="true"></span>
+                  <span>
+                    {%- if availability.available -%}
+                      {{ 'product.pickup.available' | t }}
+                      {%- if availability.pick_up_time != blank %}, {{ availability.pick_up_time | downcase }}{% endif -%}
+                    {%- else -%}
+                      {{ 'product.pickup.unavailable' | t }}
+                    {%- endif -%}
+                  </span>
+                </p>
+                <address class="pickup-drawer__address text-small text-muted">
+                  {{ availability.location.address | format_address }}
+                  {%- if availability.location.address.phone != blank -%}
+                    <p>
+                      <a href="tel:{{ availability.location.address.phone | remove: ' ' | escape }}">
+                        {{- availability.location.address.phone | escape -}}
+                      </a>
+                    </p>
+                  {%- endif -%}
+                </address>
+              </li>
+            {%- endfor -%}
+          </ul>
+        </div>
+      </div>
+    </gaia-drawer>
+  {%- else -%}
+    {%- assign pickup_first = pickup_locations | first -%}
+    <div class="pickup-availability">
+      <p class="pickup-status pickup-status--{% if pickup_first.available %}yes{% else %}no{% endif %}">
+        <span class="pickup-status__dot" aria-hidden="true"></span>
+        <span>
+          {%- capture pickup_location_name -%}{{ pickup_first.location.name | escape }}{%- endcapture -%}
+          {%- if pickup_first.available -%}
+            {{ 'product.pickup.available_at_html' | t: location: pickup_location_name }}
+          {%- else -%}
+            {{ 'product.pickup.unavailable_at_html' | t: location: pickup_location_name }}
+          {%- endif -%}
+        </span>
+      </p>
+      {%- if pickup_first.available and pickup_first.pick_up_time != blank -%}
+        <p class="pickup-availability__time text-small text-muted">{{ pickup_first.pick_up_time | escape }}</p>
+      {%- endif -%}
+      <button
+        type="button"
+        class="button button--link pickup-availability__link text-small"
+        data-drawer-open="{{ pickup_drawer_id }}"
+        aria-haspopup="dialog"
+      >
+        {%- if pickup_locations.size > 1 -%}
+          {{ 'product.pickup.check_other_stores' | t }}
+        {%- else -%}
+          {{ 'product.pickup.view_store' | t }}
+        {%- endif -%}
+      </button>
+    </div>
+  {%- endif -%}
+{%- endif -%}
+
+{% stylesheet %}
+  .pickup-availability {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 0.875rem;
+  }
+
+  .pickup-availability p,
+  .pickup-drawer p,
+  .pickup-drawer h2,
+  .pickup-drawer h3 {
+    margin: 0;
+  }
+
+  .pickup-availability__time {
+    padding-inline-start: 16px;
+  }
+
+  .pickup-availability__link {
+    margin-inline-start: 16px;
+  }
+
+  .pickup-status {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .pickup-status__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-success);
+    transform: translateY(-1px);
+  }
+
+  .pickup-status--no .pickup-status__dot {
+    background: var(--color-error);
+  }
+
+  .pickup-drawer__heading {
+    min-width: 0;
+  }
+
+  .pickup-drawer__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pickup-drawer__item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-block: 16px;
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .pickup-drawer__item:first-child {
+    padding-block-start: 0;
+  }
+
+  .pickup-drawer__item:last-child {
+    border-block-end: 0;
+  }
+
+  .pickup-drawer__name {
+    font-size: 1rem;
+  }
+
+  .pickup-drawer__address {
+    font-style: normal;
+  }
+
+  .pickup-drawer__address a {
+    color: inherit;
+  }
+{% endstylesheet %}

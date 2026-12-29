@@ -1,977 +1,489 @@
-import { sectionRenderer } from '@theme/section-renderer';
-import { Component } from '@theme/component';
-import { debounce, mediaQueryLarge, startViewTransition } from '@theme/utilities';
-import { convertMoneyToMinorUnits, formatMoney } from '@theme/money-formatting';
-import { CollectionUpdateEvent, SearchUpdateEvent, StandardEvents } from '@shopify/events';
-
-/**
- * Search query parameter.
- * @type {string}
- */
-const SEARCH_QUERY = 'q';
-
-/**
- * Handles the main facets form functionality
+/*
+ * Gaia theme: filtering, sorting and paging of collection and search results.
  *
- * @typedef {Object} FacetsFormRefs
- * @property {HTMLFormElement} facetsForm - The main facets form element
- * @property {HTMLElement | undefined} facetStatus - The facet status element
+ * <gaia-facets data-section-id="…" data-pagination-mode="numbered|load_more|infinite">
  *
- * @extends {Component<FacetsFormRefs>}
+ * Everything inside the element already works as plain links and a GET form.
+ * This script fetches the same URL with `section_id`, swaps every
+ * [data-facets-region] with its fresh copy and keeps the address bar,
+ * the browser history and the keyboard focus in step.
+ *
+ * Grid density (optional, when a [data-grid-toggle] group is present): the
+ * shopper's choice is kept in localStorage per viewport class and written to
+ * this element as data-grid-mobile / data-grid-desktop ("roomy" | "dense").
+ * The grid is styled from those attributes, so a re-rendered grid keeps it.
  */
-class FacetsFormComponent extends Component {
-  requiredRefs = ['facetsForm'];
+(function () {
+  'use strict';
 
-  connectedCallback() {
-    super.connectedCallback();
-    // In vertical filter mode the in-page filters take over at ≥750px, so a
-    // drawer left open across a mobile→desktop resize would render duplicate
-    // filter UI. `data-filter-style` is only set on the drawer variant (see
-    // blocks/filters.liquid), so matching "vertical" here uniquely targets it.
-    if (this.dataset.filterStyle === 'vertical') {
-      mediaQueryLarge.addEventListener('change', this.#onBreakpointChange);
-    }
+  if (!('customElements' in window) || customElements.get('gaia-facets')) return;
+
+  var PRICE_DELAY = 650;
+  var DENSITY_KEY = 'gaia:grid-density:';
+  var wideViewport = window.matchMedia('(min-width: 750px)');
+
+  function validDensity(value) {
+    return value === 'roomy' || value === 'dense';
   }
 
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    mediaQueryLarge.removeEventListener('change', this.#onBreakpointChange);
+  function pathOf(url) {
+    return url.pathname + url.search;
   }
 
-  #onBreakpointChange = (/** @type {MediaQueryListEvent} */ event) => {
-    if (!event.matches) return;
-    const drawer = document.getElementById('filters-drawer');
-    if (drawer && 'close' in drawer && typeof drawer.close === 'function') {
-      drawer.close();
-    }
-  };
-
-  /**
-   * Creates URL parameters from form data
-   * @param {FormData} [formData] - Optional form data to use instead of the main form
-   * @returns {URLSearchParams} The processed URL parameters
-   */
-  createURLParameters(formData = new FormData(this.refs.facetsForm)) {
-    let newParameters = new URLSearchParams(/** @type any */ (formData));
-
-    if (newParameters.get('filter.v.price.gte') === '') newParameters.delete('filter.v.price.gte');
-    if (newParameters.get('filter.v.price.lte') === '') newParameters.delete('filter.v.price.lte');
-
-    newParameters.delete('page');
-
-    const searchQuery = this.#getSearchQuery();
-    if (searchQuery) newParameters.set(SEARCH_QUERY, searchQuery);
-
-    return newParameters;
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  /**
-   * Gets the search query parameter from the current URL
-   * @returns {string} The search query
-   */
-  #getSearchQuery() {
-    const url = new URL(window.location.href);
-    return url.searchParams.get(SEARCH_QUERY) ?? '';
-  }
+  class GaiaFacets extends HTMLElement {
+    connectedCallback() {
+      this.sectionId = this.dataset.sectionId;
+      this.currentPath = pathOf(window.location);
+      this.request = null;
+      this.priceTimer = null;
+      this.loadingMore = false;
+      this.observer = null;
 
-  get sectionId() {
-    const id = this.getAttribute('section-id');
-    if (!id) throw new Error('Section ID is required');
-    return id;
-  }
+      this.onChange = this.onChange.bind(this);
+      this.onInput = this.onInput.bind(this);
+      this.onSubmit = this.onSubmit.bind(this);
+      this.onClick = this.onClick.bind(this);
+      this.onKeydown = this.onKeydown.bind(this);
+      this.onDocumentClick = this.onDocumentClick.bind(this);
+      this.onPopState = this.onPopState.bind(this);
+      this.syncDensity = this.syncDensity.bind(this);
 
-  /**
-   * Updates the URL hash with current filter parameters
-   */
-  #updateURLHash() {
-    const url = new URL(window.location.href);
-    const urlParameters = this.createURLParameters();
+      this.addEventListener('change', this.onChange);
+      this.addEventListener('input', this.onInput);
+      this.addEventListener('submit', this.onSubmit);
+      this.addEventListener('click', this.onClick);
+      this.addEventListener('keydown', this.onKeydown);
+      document.addEventListener('click', this.onDocumentClick);
+      window.addEventListener('popstate', this.onPopState);
 
-    url.search = '';
-    for (const [param, value] of urlParameters.entries()) {
-      url.searchParams.append(param, value);
+      this.watchInfinite();
+      this.setupDensity();
     }
 
-    history.pushState({ urlParameters: urlParameters.toString() }, '', url.toString());
-  }
-
-  /**
-   * Updates filters and renders the section
-   */
-  updateFilters = () => {
-    this.#updateURLHash();
-    const renderPromise = this.#updateSection();
-    if (this.dataset.pageType === 'search') {
-      this.#dispatchSearchUpdateEvent(renderPromise);
-    } else {
-      this.#dispatchCollectionUpdateEvent(renderPromise);
+    disconnectedCallback() {
+      if (wideViewport.removeEventListener) wideViewport.removeEventListener('change', this.syncDensity);
+      else if (wideViewport.removeListener) wideViewport.removeListener(this.syncDensity);
+      this.removeEventListener('change', this.onChange);
+      this.removeEventListener('input', this.onInput);
+      this.removeEventListener('submit', this.onSubmit);
+      this.removeEventListener('click', this.onClick);
+      this.removeEventListener('keydown', this.onKeydown);
+      document.removeEventListener('click', this.onDocumentClick);
+      window.removeEventListener('popstate', this.onPopState);
+      window.clearTimeout(this.priceTimer);
+      if (this.request) this.request.abort();
+      if (this.observer) this.observer.disconnect();
     }
-  };
 
-  /**
-   * Updates the section
-   * @returns {Promise<void>}
-   */
-  #updateSection() {
-    const viewTransition = !this.closest('dialog');
+    /* ---------- events ---------- */
 
-    if (viewTransition) {
-      return startViewTransition(() => sectionRenderer.renderSection(this.sectionId), ['product-grid']);
-    } else {
-      return sectionRenderer.renderSection(this.sectionId).then(() => {});
+    formOf(control) {
+      // `control.form` also resolves selects linked with the form="" attribute.
+      var form = control.form || control.closest('form');
+      return form && form.hasAttribute('data-facets-form') ? form : null;
     }
-  }
 
-  /**
-   * Dispatches search:update event if on the search page.
-   * @param {Promise<void>} renderPromise - The promise from section rendering
-   */
-  #dispatchSearchUpdateEvent(renderPromise) {
-    const query = this.#getSearchQuery();
-
-    const deferredPromise = SearchUpdateEvent.createPromise();
-    const productFilters = SearchUpdateEvent.parseProductFilters();
-
-    this.dispatchEvent(
-      new SearchUpdateEvent({
-        search: {
-          query,
-          ...(productFilters && { productFilters }),
-          sortKey: SearchUpdateEvent.getSortKey(),
-        },
-        promise: deferredPromise.promise,
-      })
-    );
-
-    // Resolve promise after section renders with result count
-    renderPromise
-      .then(() => deferredPromise.resolve({ totalCount: this.#getResultsCount() }))
-      .catch((error) => deferredPromise.reject(error));
-  }
-
-  /**
-   * Gets the count of product results from the server-rendered data attribute.
-   * @returns {number}
-   */
-  #getResultsCount() {
-    return Number(this.dataset.resultsCount) || 0;
-  }
-
-  /**
-   * Updates filters based on a provided URL
-   * @param {string} url - The URL to update filters with
-   */
-  updateFiltersByURL(url) {
-    history.pushState('', '', url);
-    const renderPromise = this.#updateSection();
-    if (this.dataset.pageType === 'search') {
-      this.#dispatchSearchUpdateEvent(renderPromise);
-    } else {
-      this.#dispatchCollectionUpdateEvent(renderPromise);
+    onChange(event) {
+      var control = event.target;
+      if (!control || !control.name) return;
+      var form = this.formOf(control);
+      if (!form) return;
+      window.clearTimeout(this.priceTimer);
+      this.load(this.urlFromForm(form));
     }
-  }
 
-  /**
-   * Dispatches collection:update event if on a collection page.
-   * @param {Promise<void>} renderPromise - The promise from section rendering
-   */
-  #dispatchCollectionUpdateEvent(renderPromise) {
-    // Build collection object with available identifiers
-    // Only use numeric IDs — non-numeric values like "all" fail GID validation
-    /** @type {any} */
-    const rawId = this.dataset.collectionId;
-    const collectionData = {
-      id: rawId && /^\d+$/.test(rawId) ? rawId : null,
-      handle: /** @type {string} */ (this.dataset.collectionHandle),
-      productsCount: this.#getResultsCount(),
-    };
+    onInput(event) {
+      var control = event.target;
+      if (!control || !control.hasAttribute || !control.hasAttribute('data-facets-price')) return;
+      var form = this.formOf(control);
+      if (!form) return;
+      var self = this;
+      window.clearTimeout(this.priceTimer);
+      this.priceTimer = window.setTimeout(function () {
+        self.load(self.urlFromForm(form));
+      }, PRICE_DELAY);
+    }
 
-    const deferredPromise = CollectionUpdateEvent.createPromise();
-    const productFilters = CollectionUpdateEvent.parseProductFilters();
-
-    this.dispatchEvent(
-      new CollectionUpdateEvent({
-        collection: collectionData,
-        ...(productFilters && { productFilters }),
-        sortKey: CollectionUpdateEvent.getSortKey(),
-        promise: deferredPromise.promise,
-      })
-    );
-
-    // Resolve promise after section renders with product count
-    renderPromise
-      .then(() => deferredPromise.resolve({ productsCount: this.#getResultsCount() }))
-      .catch((error) => deferredPromise.reject(error));
-  }
-}
-
-if (!customElements.get('facets-form-component')) {
-  customElements.define('facets-form-component', FacetsFormComponent);
-}
-
-/**
- * @typedef {Object} FacetInputsRefs
- * @property {HTMLInputElement[]} facetInputs - The facet input elements
- */
-
-/**
- * Handles individual facet input functionality
- * @extends {Component<FacetInputsRefs>}
- */
-class FacetInputsComponent extends Component {
-  get sectionId() {
-    const id = this.closest('.shopify-section')?.id;
-    if (!id) throw new Error('FacetInputs component must be a child of a section');
-    return id;
-  }
-
-  /**
-   * Updates filters and the selected facet summary
-   */
-  updateFilters() {
-    const facetsForm = this.closest('facets-form-component');
-
-    if (!(facetsForm instanceof FacetsFormComponent)) return;
-
-    facetsForm.updateFilters();
-    this.#updateSelectedFacetSummary();
-  }
-
-  /**
-   * Handles keydown events for the facets form
-   * @param {KeyboardEvent} event - The keydown event
-   */
-  handleKeyDown(event) {
-    if (!(event.target instanceof HTMLElement)) return;
-    const closestInput = event.target.querySelector('input');
-
-    if (!(closestInput instanceof HTMLInputElement)) return;
-
-    if (event.key === 'Enter' || event.key === ' ') {
+    onSubmit(event) {
+      var form = event.target;
+      if (!form || !form.hasAttribute || !form.hasAttribute('data-facets-form')) return;
       event.preventDefault();
-      closestInput.checked = !closestInput.checked;
-      this.updateFilters();
+      window.clearTimeout(this.priceTimer);
+      this.load(this.urlFromForm(form));
+      var drawer = form.closest('gaia-drawer');
+      if (drawer && typeof drawer.close === 'function') drawer.close();
     }
-  }
 
-  /**
-   * Fires immediately on pointerdown so a quick tap triggers the prefetch.
-   * @param {PointerEvent} event
-   */
-  prefetchPageImmediate(event) {
-    if (!(event.target instanceof HTMLElement)) return;
-    this.#prefetchOption(event.target);
-  }
+    onClick(event) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      var target = event.target;
+      if (!target || !target.closest) return;
 
-  /**
-   * Reads `checked` at call time, so callers must invoke it before the toggle
-   * for the predicted post-toggle URL to be correct.
-   * @param {HTMLElement} optionElement
-   */
-  #prefetchOption(optionElement) {
-    const form = this.closest('form');
-    if (!form) return;
-
-    const inputElement = optionElement.querySelector('input');
-    if (!(inputElement instanceof HTMLInputElement) || inputElement.disabled) return;
-
-    const facetsForm = this.closest('facets-form-component');
-    if (!(facetsForm instanceof FacetsFormComponent)) return;
-
-    const formData = new FormData(form);
-    if (!inputElement.checked) formData.append(inputElement.name, inputElement.value);
-
-    const urlParameters = facetsForm.createURLParameters(formData);
-    const url = new URL(window.location.pathname, window.location.origin);
-
-    for (const [key, value] of urlParameters) url.searchParams.append(key, value);
-
-    if (inputElement.checked) url.searchParams.delete(inputElement.name, inputElement.value);
-
-    sectionRenderer.getSectionHTML(this.sectionId, true, url);
-  }
-
-  /**
-   * @param {PointerEvent} event
-   */
-  prefetchPage = debounce((event) => {
-    if (!(event.target instanceof HTMLElement)) return;
-    this.#prefetchOption(event.target);
-  }, 200);
-
-  cancelPrefetchPage = () => this.prefetchPage.cancel();
-
-  /**
-   * Updates the selected facet summary
-   */
-  #updateSelectedFacetSummary() {
-    if (!this.refs.facetInputs) return;
-
-    const checkedInputElements = this.refs.facetInputs.filter((input) => input.checked);
-    const details = this.closest('details');
-    const statusComponent = details?.querySelector('facet-status-component');
-
-    if (!(statusComponent instanceof FacetStatusComponent)) return;
-
-    statusComponent.updateListSummary(checkedInputElements);
-  }
-}
-
-if (!customElements.get('facet-inputs-component')) {
-  customElements.define('facet-inputs-component', FacetInputsComponent);
-}
-
-/**
- * @typedef {Object} PriceFacetRefs
- * @property {HTMLInputElement} minInput - The minimum price input
- * @property {HTMLInputElement} maxInput - The maximum price input
- */
-
-/**
- * Handles price facet functionality
- * @extends {Component<PriceFacetRefs>}
- */
-class PriceFacetComponent extends Component {
-  /** @type {string} */
-  currency;
-  /** @type {string} */
-  moneyFormat;
-
-  connectedCallback() {
-    super.connectedCallback();
-    this.addEventListener('keydown', this.#onKeyDown);
-    this.currency = this.dataset.currency ?? 'USD';
-    this.moneyFormat = this.#extractMoneyPlaceholder(this.dataset.moneyFormat ?? '{{amount}}');
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this.removeEventListener('keydown', this.#onKeyDown);
-  }
-
-  /**
-   * Extracts the placeholder from a money format string, removing currency symbols.
-   * @param {string} format - The money format (e.g., "${{amount}}", "{{amount}} USD")
-   * @returns {string} Just the placeholder (e.g., "{{amount}}")
-   */
-  #extractMoneyPlaceholder(format) {
-    const match = format.match(/{{\s*\w+\s*}}/);
-    return match ? match[0] : '{{amount}}';
-  }
-
-  /**
-   * Handles keydown events to restrict input to valid characters
-   * @param {KeyboardEvent} event - The keydown event
-   */
-  #onKeyDown = (event) => {
-    if (event.metaKey) return;
-
-    const pattern = /[0-9]|\.|,|'| |Tab|Backspace|Enter|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Delete|Escape/;
-    if (!event.key.match(pattern)) event.preventDefault();
-  };
-
-  /**
-   * Updates price filter and results
-   */
-  updatePriceFilterAndResults() {
-    const { minInput, maxInput } = this.refs;
-
-    this.#adjustToValidValues(minInput);
-    this.#adjustToValidValues(maxInput);
-
-    const facetsForm = this.closest('facets-form-component');
-    if (!(facetsForm instanceof FacetsFormComponent)) return;
-
-    facetsForm.updateFilters();
-    this.#setMinAndMaxValues();
-    this.#updateSummary();
-  }
-
-  /**
-   * Parses a formatted money value into minor units
-   * displayValue can come from user input or API response
-   * @param {string} displayValue - The display value (e.g., "10.50" for USD, "9,50" for EUR, "1000" for JPY)
-   * @param {string} currency - The currency code
-   * @returns {number} The value in minor units
-   */
-  #parseDisplayValue(displayValue, currency) {
-    return convertMoneyToMinorUnits(displayValue, currency) ?? 0;
-  }
-
-  /**
-   * Adjusts input values to be within valid range
-   * @param {HTMLInputElement} input - The input element to adjust
-   */
-  #adjustToValidValues(input) {
-    if (input.value.trim() === '') return;
-
-    const { currency, moneyFormat } = this;
-    // Parse the user's input value using currency-aware parsing
-    const value = this.#parseDisplayValue(input.value, currency);
-
-    // data-min and data-max now contain raw minor unit values (not formatted)
-    const min = this.#parseDisplayValue(input.getAttribute('data-min') ?? '0', currency);
-    const max = this.#parseDisplayValue(input.getAttribute('data-max') ?? '0', currency);
-
-    if (value < min) {
-      input.value = formatMoney(min, moneyFormat, currency);
-    } else if (value > max) {
-      input.value = formatMoney(max, moneyFormat, currency);
-    }
-  }
-
-  /**
-   * Sets min and max values for the inputs
-   */
-  #setMinAndMaxValues() {
-    const { minInput, maxInput } = this.refs;
-
-    if (maxInput.value) minInput.setAttribute('data-max', maxInput.value);
-    if (minInput.value) maxInput.setAttribute('data-min', minInput.value);
-    if (minInput.value === '') maxInput.setAttribute('data-min', '0');
-    if (maxInput.value === '') minInput.setAttribute('data-max', maxInput.getAttribute('data-max') ?? '');
-  }
-
-  /**
-   * Updates the price summary
-   */
-  #updateSummary() {
-    const { minInput, maxInput } = this.refs;
-    const details = this.closest('details');
-    const statusComponent = details?.querySelector('facet-status-component');
-
-    if (!(statusComponent instanceof FacetStatusComponent)) return;
-
-    statusComponent?.updatePriceSummary(minInput, maxInput);
-  }
-}
-
-if (!customElements.get('price-facet-component')) {
-  customElements.define('price-facet-component', PriceFacetComponent);
-}
-
-/**
- * Handles clearing of facet filters
- * @extends {Component}
- */
-class FacetClearComponent extends Component {
-  requiredRefs = ['clearButton'];
-
-  connectedCallback() {
-    super.connectedCallback();
-    this.addEventListener('keyup', this.#handleKeyUp);
-    document.addEventListener(StandardEvents.searchUpdate, this.#handleFilterUpdate);
-    document.addEventListener(StandardEvents.collectionUpdate, this.#handleFilterUpdate);
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    document.removeEventListener(StandardEvents.searchUpdate, this.#handleFilterUpdate);
-    document.removeEventListener(StandardEvents.collectionUpdate, this.#handleFilterUpdate);
-  }
-
-  /**
-   * Clears the filter
-   * @param {Event} event - The click event
-   */
-  clearFilter(event) {
-    if (!(event.target instanceof HTMLElement)) return;
-
-    if (event instanceof KeyboardEvent) {
-      if (event.key !== 'Enter' && event.key !== ' ') {
+      var density = target.closest('[data-grid-density]');
+      if (density && this.contains(density)) {
+        this.setDensity(density.getAttribute('data-grid-density'));
         return;
       }
-      event.preventDefault();
-    }
 
-    const container = event.target.closest('facet-inputs-component, price-facet-component');
-    container?.querySelectorAll('[type="checkbox"]:checked, input').forEach((input) => {
-      if (input instanceof HTMLInputElement) {
-        input.checked = false;
-        input.value = '';
-      }
-    });
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    const details = event.target.closest('details');
-    const statusComponent = details?.querySelector('facet-status-component');
-
-    if (!(statusComponent instanceof FacetStatusComponent)) return;
-
-    statusComponent.clearSummary();
-
-    const facetsForm = this.closest('facets-form-component');
-    if (!(facetsForm instanceof FacetsFormComponent)) return;
-
-    facetsForm.updateFilters();
-  }
-
-  /**
-   * Handles keyup events
-   * @param {KeyboardEvent} event - The keyup event
-   */
-  #handleKeyUp = (event) => {
-    if (event.metaKey) return;
-    if (event.key === 'Enter') this.clearFilter(event);
-  };
-
-  /**
-   * Toggle clear button visibility when filters are applied. Happens before the
-   * Section Rendering Request resolves.
-   *
-   * @param {SearchUpdateEvent | CollectionUpdateEvent} event
-   */
-  #handleFilterUpdate = (/** @type {SearchUpdateEvent | CollectionUpdateEvent} */ event) => {
-    // Ignore events from other sections (e.g. predictive search in header)
-    const eventSection = /** @type {Element | null} */ (event.target)?.closest('.shopify-section');
-    const mySection = this.closest('.shopify-section');
-    if (eventSection && mySection && eventSection !== mySection) return;
-
-    const { clearButton } = this.refs;
-    if (clearButton instanceof Element) {
-      const filters =
-        event instanceof SearchUpdateEvent ? event.search?.productFilters ?? [] : event.productFilters ?? [];
-      clearButton.classList.toggle('facets__clear--active', filters.length > 0);
-    }
-  };
-}
-
-if (!customElements.get('facet-clear-component')) {
-  customElements.define('facet-clear-component', FacetClearComponent);
-}
-
-/**
- * @typedef {Object} FacetRemoveComponentRefs
- * @property {HTMLInputElement | undefined} clearButton - The button to clear filters
- */
-
-/**
- * Handles removal of individual facet filters
- * @extends {Component<FacetRemoveComponentRefs>}
- */
-class FacetRemoveComponent extends Component {
-  connectedCallback() {
-    super.connectedCallback();
-    document.addEventListener(StandardEvents.searchUpdate, this.#handleFilterUpdate);
-    document.addEventListener(StandardEvents.collectionUpdate, this.#handleFilterUpdate);
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    document.removeEventListener(StandardEvents.searchUpdate, this.#handleFilterUpdate);
-    document.removeEventListener(StandardEvents.collectionUpdate, this.#handleFilterUpdate);
-  }
-
-  /**
-   * Removes the filter
-   * @param {Object} data - The data object
-   * @param {string} data.form - The form to remove the filter from
-   * @param {Event} event - The click event
-   */
-  removeFilter({ form }, event) {
-    if (event instanceof KeyboardEvent) {
-      if (event.key !== 'Enter' && event.key !== ' ') {
+      var more = target.closest('[data-load-more-link]');
+      if (more && this.contains(more)) {
+        event.preventDefault();
+        this.loadMore(more, 'next', true);
         return;
       }
-      event.preventDefault();
+
+      var previous = target.closest('[data-load-previous-link]');
+      if (previous && this.contains(previous)) {
+        event.preventDefault();
+        this.loadMore(previous, 'previous', true);
+        return;
+      }
+
+      var link = target.closest('a[data-facets-link], .pagination a[href]');
+      if (link && this.contains(link)) {
+        event.preventDefault();
+        this.load(link.href, { scroll: Boolean(link.closest('.pagination')) });
+      }
     }
 
-    const url = this.dataset.url;
-    if (!url) return;
-
-    const facetsForm = form ? document.getElementById(form) : this.closest('facets-form-component');
-
-    if (!(facetsForm instanceof FacetsFormComponent)) return;
-
-    facetsForm.updateFiltersByURL(url);
-  }
-
-  /**
-   * Toggle clear button visibility when filters are applied. Happens before the
-   * Section Rendering Request resolves.
-   *
-   * @param {SearchUpdateEvent | CollectionUpdateEvent} event
-   */
-  #handleFilterUpdate = (/** @type {SearchUpdateEvent | CollectionUpdateEvent} */ event) => {
-    // Ignore events from other sections (e.g. predictive search in header)
-    const eventSection = /** @type {Element | null} */ (event.target)?.closest('.shopify-section');
-    const mySection = this.closest('.shopify-section');
-    if (eventSection && mySection && eventSection !== mySection) return;
-
-    const { clearButton } = this.refs;
-    if (clearButton instanceof Element) {
-      const activeClass = this.getAttribute('active-class') || 'active';
-      const filters =
-        event instanceof SearchUpdateEvent ? event.search?.productFilters ?? [] : event.productFilters ?? [];
-      clearButton.classList.toggle(activeClass, filters.length > 0);
+    onKeydown(event) {
+      if (event.key !== 'Escape' || !event.target.closest) return;
+      var group = event.target.closest('.facets--bar details[open]');
+      if (!group) return;
+      group.open = false;
+      var summary = group.querySelector('summary');
+      if (summary) summary.focus();
     }
-  };
-}
 
-if (!customElements.get('facet-remove-component')) {
-  customElements.define('facet-remove-component', FacetRemoveComponent);
-}
+    onDocumentClick(event) {
+      var groups = this.querySelectorAll('.facets--bar details[open]');
+      for (var i = 0; i < groups.length; i++) {
+        // A click target that was swapped out while the request ran is not "outside".
+        if (event.target.isConnected && !groups[i].contains(event.target)) groups[i].open = false;
+      }
+    }
 
-/**
- * Handles sorting filter functionality
- *
- * @typedef {Object} SortingFilterRefs
- * @property {HTMLDetailsElement} details - The details element
- * @property {HTMLElement} summary - The summary element
- * @property {HTMLElement} listbox - The listbox element
- *
- * @extends {Component}
- */
-class SortingFilterComponent extends Component {
-  requiredRefs = ['details', 'summary', 'listbox'];
+    onPopState() {
+      var path = pathOf(window.location);
+      if (path === this.currentPath) return;
+      this.load(path, { history: false });
+    }
 
-  /**
-   * Handles keyboard navigation in the sorting dropdown
-   * @param {KeyboardEvent} event - The keyboard event
-   */
-  handleKeyDown = (event) => {
-    const { listbox } = this.refs;
-    if (!(listbox instanceof Element)) return;
+    /* ---------- filtering ---------- */
 
-    const options = Array.from(listbox.querySelectorAll('[role="option"]'));
-    const currentFocused = options.find((option) => option instanceof HTMLElement && option.tabIndex === 0);
-    let newFocusIndex = currentFocused ? options.indexOf(currentFocused) : 0;
+    urlFromForm(form) {
+      var params = new URLSearchParams();
+      new FormData(form).forEach(function (value, key) {
+        if (typeof value !== 'string' || value === '') return;
+        params.append(key, value);
+      });
+      var action = form.getAttribute('action') || window.location.pathname;
+      var query = params.toString();
+      return query ? action + '?' + query : action;
+    }
 
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        newFocusIndex = Math.min(newFocusIndex + 1, options.length - 1);
-        this.#moveFocus(options, newFocusIndex);
-        break;
+    sectionUrl(target) {
+      var url = new URL(target.href);
+      url.searchParams.set('section_id', this.sectionId);
+      return url.toString();
+    }
 
-      case 'ArrowUp':
-        event.preventDefault();
-        newFocusIndex = Math.max(newFocusIndex - 1, 0);
-        this.#moveFocus(options, newFocusIndex);
-        break;
+    load(url, options) {
+      options = options || {};
+      var self = this;
+      var target = new URL(url, window.location.href);
+      var path = pathOf(target);
 
-      case 'Enter':
-      case ' ':
-        if (event.target instanceof Element) {
-          const targetOption = event.target.closest('[role="option"]');
-          if (targetOption) {
-            event.preventDefault();
-            this.#selectOption(targetOption);
+      if (target.origin !== window.location.origin) {
+        window.location.href = target.href;
+        return Promise.resolve();
+      }
+      if (options.history !== false && path === this.currentPath) return Promise.resolve();
+
+      if (this.request) this.request.abort();
+      var request = 'AbortController' in window ? new AbortController() : null;
+      this.request = request;
+      this.setBusy(true);
+
+      return fetch(this.sectionUrl(target), { signal: request ? request.signal : undefined, credentials: 'same-origin' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Request failed: ' + response.status);
+          return response.text();
+        })
+        .then(function (html) {
+          var fresh = new DOMParser().parseFromString(html, 'text/html');
+          if (!fresh.querySelector('[data-facets-region]')) throw new Error('Unexpected response');
+
+          var state = self.captureState();
+          self.swapRegions(fresh);
+          if (options.history !== false) window.history.pushState({ gaiaFacets: true }, '', path);
+          self.currentPath = path;
+          self.restoreState(state);
+          self.syncImageSizes();
+          self.request = null;
+          self.setBusy(false);
+          self.watchInfinite();
+          if (options.scroll) self.scrollToTop();
+          self.announce();
+        })
+        .catch(function (error) {
+          if (error && error.name === 'AbortError') return;
+          // Anything unexpected: fall back to a normal page load.
+          window.location.href = target.href;
+        });
+    }
+
+    swapRegions(fresh) {
+      var regions = this.querySelectorAll('[data-facets-region]');
+      for (var i = 0; i < regions.length; i++) {
+        var name = regions[i].getAttribute('data-facets-region');
+        var replacement = fresh.querySelector('[data-facets-region="' + name + '"]');
+        if (replacement) regions[i].innerHTML = replacement.innerHTML;
+      }
+    }
+
+    captureState() {
+      var open = {};
+      var forms = this.querySelectorAll('form[data-facets-form]');
+      for (var i = 0; i < forms.length; i++) {
+        var groups = forms[i].querySelectorAll('details[data-facet-key]');
+        for (var j = 0; j < groups.length; j++) {
+          open[forms[i].id + '|' + groups[j].getAttribute('data-facet-key')] = groups[j].open;
+        }
+      }
+
+      var scroller = this.querySelector('.facets__scroll');
+      var active = document.activeElement;
+      var inside = Boolean(active && active !== document.body && this.contains(active));
+      return {
+        open: open,
+        scrollTop: scroller ? scroller.scrollTop : 0,
+        hadFocus: inside,
+        focusId: inside ? active.id : '',
+        typedValue: inside && active.hasAttribute('data-facets-price') ? active.value : null
+      };
+    }
+
+    restoreState(state) {
+      var forms = this.querySelectorAll('form[data-facets-form]');
+      for (var i = 0; i < forms.length; i++) {
+        var groups = forms[i].querySelectorAll('details[data-facet-key]');
+        for (var j = 0; j < groups.length; j++) {
+          var key = forms[i].id + '|' + groups[j].getAttribute('data-facet-key');
+          if (Object.prototype.hasOwnProperty.call(state.open, key)) groups[j].open = state.open[key];
+        }
+      }
+
+      // The drawer's scrolling body is re-rendered: put it back where it was.
+      var scroller = this.querySelector('.facets__scroll');
+      if (scroller && state.scrollTop) scroller.scrollTop = state.scrollTop;
+
+      if (!state.hadFocus) return;
+      if (this.contains(document.activeElement) && document.activeElement !== document.body) return;
+
+      var next = state.focusId ? document.getElementById(state.focusId) : null;
+      if (next && this.contains(next) && !next.disabled) {
+        // Keep what the shopper typed while the request was on its way.
+        if (state.typedValue !== null && next.hasAttribute('data-facets-price')) next.value = state.typedValue;
+        next.focus({ preventScroll: true });
+        return;
+      }
+
+      var fallback = this.querySelector('[data-facets-region="count"]');
+      if (fallback) {
+        if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
+        fallback.focus({ preventScroll: true });
+      }
+    }
+
+    setBusy(busy) {
+      this.classList.toggle('is-loading', busy);
+      var results = this.querySelector('[data-facets-region="results"]');
+      if (results) results.setAttribute('aria-busy', busy ? 'true' : 'false');
+    }
+
+    announce() {
+      if (window.Gaia && typeof window.Gaia.emit === 'function') {
+        window.Gaia.emit('facets:updated', { sectionId: this.sectionId, url: this.currentPath });
+      }
+    }
+
+    scrollToTop() {
+      var rect = this.getBoundingClientRect();
+      if (rect.top >= 0) return;
+      var offset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 0;
+      window.scrollTo({
+        top: rect.top + window.scrollY - offset - 16,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+      });
+    }
+
+    /* ---------- grid density ---------- */
+
+    setupDensity() {
+      this.densityToggle = this.querySelector('[data-grid-toggle]');
+      if (!this.densityToggle) return;
+
+      // The inline script next to the toolbar already did this on first paint;
+      // repeating it covers sections that the theme editor inserts later.
+      var scopes = ['mobile', 'desktop'];
+      for (var i = 0; i < scopes.length; i++) {
+        var saved = null;
+        try {
+          saved = window.localStorage.getItem(DENSITY_KEY + scopes[i]);
+        } catch (error) {
+          saved = null;
+        }
+        if (validDensity(saved)) this.setAttribute('data-grid-' + scopes[i], saved);
+      }
+
+      if (wideViewport.addEventListener) wideViewport.addEventListener('change', this.syncDensity);
+      else if (wideViewport.addListener) wideViewport.addListener(this.syncDensity);
+      this.syncDensity();
+    }
+
+    densityScope() {
+      return wideViewport.matches ? 'desktop' : 'mobile';
+    }
+
+    currentDensity() {
+      var scope = this.densityScope();
+      var chosen = this.getAttribute('data-grid-' + scope);
+      if (validDensity(chosen)) return chosen;
+      if (scope === 'desktop') return 'roomy';
+      return this.getAttribute('data-grid-mobile-default') === 'roomy' ? 'roomy' : 'dense';
+    }
+
+    setDensity(value) {
+      if (!this.densityToggle || !validDensity(value)) return;
+      var scope = this.densityScope();
+      this.setAttribute('data-grid-' + scope, value);
+      try {
+        window.localStorage.setItem(DENSITY_KEY + scope, value);
+      } catch (error) {
+        // Private browsing or blocked storage: the choice still holds for this page.
+      }
+      this.syncDensity();
+    }
+
+    syncDensity() {
+      if (!this.densityToggle) return;
+      var current = this.currentDensity();
+      var buttons = this.densityToggle.querySelectorAll('[data-grid-density]');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].setAttribute(
+          'aria-pressed',
+          buttons[i].getAttribute('data-grid-density') === current ? 'true' : 'false'
+        );
+      }
+      this.syncImageSizes();
+    }
+
+    // Cards are rendered for the merchant's own mobile column count. When the
+    // shopper picks one per row instead of two, ask for the wider image.
+    syncImageSizes() {
+      if (!this.densityToggle || this.getAttribute('data-grid-mobile') !== 'roomy') return;
+      var images = this.querySelectorAll('[data-product-grid] img[sizes]');
+      for (var i = 0; i < images.length; i++) {
+        var sizes = images[i].getAttribute('sizes');
+        if (/,\s*50vw\s*$/.test(sizes)) images[i].setAttribute('sizes', sizes.replace(/,\s*50vw\s*$/, ', 100vw'));
+      }
+    }
+
+    /* ---------- load more / infinite scroll ---------- */
+
+    watchInfinite() {
+      if (this.observer) {
+        this.observer.disconnect();
+        this.observer = null;
+      }
+      if (this.dataset.paginationMode !== 'infinite' || !('IntersectionObserver' in window)) return;
+
+      var sentinel = this.querySelector('[data-load-more]');
+      if (!sentinel) return;
+
+      var self = this;
+      this.observer = new IntersectionObserver(
+        function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            if (!entries[i].isIntersecting) continue;
+            var link = sentinel.querySelector('[data-load-more-link]');
+            if (link) self.loadMore(link, 'next', false);
           }
-        }
-        break;
-
-      case 'Escape':
-        event.preventDefault();
-        this.#closeDropdown();
-        break;
+        },
+        { rootMargin: '0px 0px 600px 0px' }
+      );
+      this.observer.observe(sentinel);
     }
-  };
 
-  /**
-   * Handles details toggle event
-   */
-  handleToggle = () => {
-    const { details, summary, listbox } = this.refs;
-    if (!(details instanceof HTMLDetailsElement) || !(summary instanceof HTMLElement)) return;
+    loadMore(link, direction, moveFocus) {
+      if (this.loadingMore) return Promise.resolve();
+      var self = this;
+      var target = new URL(link.href, window.location.href);
 
-    const isOpen = details.open;
-    summary.setAttribute('aria-expanded', isOpen.toString());
+      this.loadingMore = true;
+      link.classList.add('is-loading');
+      link.setAttribute('aria-disabled', 'true');
 
-    if (isOpen && listbox instanceof Element) {
-      // Move focus to selected option when dropdown opens
-      const selectedOption = listbox.querySelector('[aria-selected="true"]');
-      if (selectedOption instanceof HTMLElement) {
-        selectedOption.focus();
-      }
-    }
-  };
+      return fetch(this.sectionUrl(target), { credentials: 'same-origin' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Request failed: ' + response.status);
+          return response.text();
+        })
+        .then(function (html) {
+          var fresh = new DOMParser().parseFromString(html, 'text/html');
+          var grid = self.querySelector('[data-product-grid]');
+          var freshGrid = fresh.querySelector('[data-product-grid]');
+          if (!grid || !freshGrid) throw new Error('Unexpected response');
 
-  /**
-   * Moves focus between options
-   * @param {Element[]} options - The option elements
-   * @param {number} newIndex - The index of the option to focus
-   */
-  #moveFocus(options, newIndex) {
-    // Remove tabindex from all options
-    options.forEach((option) => {
-      if (option instanceof HTMLElement) {
-        option.tabIndex = -1;
-      }
-    });
+          var fragment = document.createDocumentFragment();
+          var items = freshGrid.children;
+          for (var i = 0; i < items.length; i++) fragment.appendChild(document.importNode(items[i], true));
+          var firstNew = fragment.firstElementChild;
 
-    // Set tabindex and focus on new option
-    const targetOption = options[newIndex];
-    if (targetOption instanceof HTMLElement) {
-      targetOption.tabIndex = 0;
-      targetOption.focus();
-    }
-  }
+          if (direction === 'previous') {
+            var heightBefore = document.documentElement.scrollHeight;
+            grid.insertBefore(fragment, grid.firstChild);
+            self.replaceBlock('[data-load-previous]', fresh);
+            // Keep the products the shopper was looking at in the same place.
+            window.scrollBy(0, document.documentElement.scrollHeight - heightBefore);
+          } else {
+            grid.appendChild(fragment);
+            self.replaceBlock('[data-load-more]', fresh);
+            var path = pathOf(target);
+            window.history.replaceState(window.history.state, '', path);
+            self.currentPath = path;
+          }
 
-  /**
-   * Selects an option and triggers form submission
-   * @param {Element} option - The option element to select
-   */
-  #selectOption(option) {
-    const input = option.querySelector('input[type="radio"]');
-    if (input instanceof HTMLInputElement && option instanceof HTMLElement) {
-      // Update aria-selected states
-      this.querySelectorAll('[role="option"]').forEach((opt) => {
-        opt.setAttribute('aria-selected', 'false');
-      });
-      option.setAttribute('aria-selected', 'true');
+          if (moveFocus && firstNew) {
+            var focusable = firstNew.querySelector('a[href], button:not([disabled])');
+            if (focusable) focusable.focus({ preventScroll: true });
+          }
 
-      // Trigger click on the input to ensure normal form behavior
-      input.click();
-
-      // Close dropdown and return focus (handles tabIndex reset)
-      this.#closeDropdown();
-    }
-  }
-
-  /**
-   * Closes the dropdown and returns focus to summary
-   */
-  #closeDropdown() {
-    const { details, summary } = this.refs;
-    if (details instanceof HTMLDetailsElement) {
-      // Reset focus to match the actual selected option
-      const options = this.querySelectorAll('[role="option"]');
-      const selectedOption = this.querySelector('[aria-selected="true"]');
-
-      options.forEach((opt) => {
-        if (opt instanceof HTMLElement) {
-          opt.tabIndex = -1;
-        }
-      });
-
-      if (selectedOption instanceof HTMLElement) {
-        selectedOption.tabIndex = 0;
-      }
-
-      details.open = false;
-      if (summary instanceof HTMLElement) {
-        summary.focus();
-      }
-    }
-  }
-
-  /**
-   * Updates filter and sorting
-   * @param {Event} event - The change event
-   */
-  updateFilterAndSorting(event) {
-    const facetsForm =
-      this.closest('facets-form-component') || this.closest('.shopify-section')?.querySelector('facets-form-component');
-
-    if (!(facetsForm instanceof FacetsFormComponent)) return;
-    const isMobile = window.innerWidth < 750;
-
-    const shouldDisable = this.dataset.shouldUseSelectOnMobile === 'true';
-
-    // Because we have a select element on mobile and a bunch of radio buttons on desktop,
-    // we need to disable the input during "form-submission" to prevent duplicate entries.
-    if (shouldDisable) {
-      if (isMobile) {
-        const inputs = this.querySelectorAll('input[name="sort_by"]');
-        inputs.forEach((input) => {
-          if (!(input instanceof HTMLInputElement)) return;
-          input.disabled = true;
+          self.syncImageSizes();
+          self.loadingMore = false;
+          // Observe again so a still-visible sentinel keeps loading.
+          self.watchInfinite();
+          self.announce();
+        })
+        .catch(function () {
+          self.loadingMore = false;
+          window.location.href = target.href;
         });
-      } else {
-        const selectElement = this.querySelector('select[name="sort_by"]');
-        if (!(selectElement instanceof HTMLSelectElement)) return;
-        selectElement.disabled = true;
-      }
     }
 
-    facetsForm.updateFilters();
-    this.updateFacetStatus(event);
-
-    // Re-enable the input after the form-submission
-    if (shouldDisable) {
-      if (isMobile) {
-        const inputs = this.querySelectorAll('input[name="sort_by"]');
-        inputs.forEach((input) => {
-          if (!(input instanceof HTMLInputElement)) return;
-          input.disabled = false;
-        });
-      } else {
-        const selectElement = this.querySelector('select[name="sort_by"]');
-        if (!(selectElement instanceof HTMLSelectElement)) return;
-        selectElement.disabled = false;
-      }
+    replaceBlock(selector, fresh) {
+      var current = this.querySelector(selector);
+      var replacement = fresh.querySelector(selector);
+      if (current) current.innerHTML = replacement ? replacement.innerHTML : '';
     }
-
-    // Close the details element when a value is selected
-    const { details } = this.refs;
-    if (!(details instanceof HTMLDetailsElement)) return;
-    details.open = false;
   }
 
-  /**
-   * Updates the facet status
-   * @param {Event} event - The change event
-   */
-  updateFacetStatus(event) {
-    if (!(event.target instanceof HTMLSelectElement)) return;
-
-    const details = this.querySelector('details');
-    if (!details) return;
-
-    const facetStatus = details.querySelector('facet-status-component');
-    if (!(facetStatus instanceof FacetStatusComponent)) return;
-
-    facetStatus.textContent =
-      event.target.value !== details.dataset.defaultSortBy ? event.target.dataset.optionName ?? '' : '';
-  }
-}
-
-if (!customElements.get('sorting-filter-component')) {
-  customElements.define('sorting-filter-component', SortingFilterComponent);
-}
-
-/**
- * @typedef {Object} FacetStatusRefs
- * @property {HTMLElement} facetStatus - The facet status element
- */
-
-/**
- * Handles facet status display
- * @extends {Component<FacetStatusRefs>}
- */
-class FacetStatusComponent extends Component {
-  /**
-   * Updates the list summary
-   * @param {HTMLInputElement[]} checkedInputElements - The checked input elements
-   */
-  updateListSummary(checkedInputElements) {
-    const checkedInputElementsCount = checkedInputElements.length;
-
-    this.getAttribute('facet-type') === 'swatches'
-      ? this.#updateSwatchSummary(checkedInputElements, checkedInputElementsCount)
-      : this.#updateBubbleSummary(checkedInputElements, checkedInputElementsCount);
-  }
-
-  /**
-   * Updates the swatch summary
-   * @param {HTMLInputElement[]} checkedInputElements - The checked input elements
-   * @param {number} checkedInputElementsCount - The number of checked inputs
-   */
-  #updateSwatchSummary(checkedInputElements, checkedInputElementsCount) {
-    const { facetStatus } = this.refs;
-    facetStatus.classList.remove('facets__bubble');
-
-    if (checkedInputElementsCount === 0) {
-      facetStatus.innerHTML = '';
-      return;
-    }
-
-    if (checkedInputElementsCount > 3) {
-      facetStatus.innerHTML = checkedInputElementsCount.toString();
-      facetStatus.classList.add('facets__bubble');
-      return;
-    }
-
-    facetStatus.innerHTML = Array.from(checkedInputElements)
-      .map((inputElement) => {
-        const swatch = inputElement.parentElement?.querySelector('span.swatch');
-        const span = document.createElement('span');
-        span.className = 'visually-hidden';
-        span.textContent = inputElement.getAttribute('aria-label') ?? '';
-        return (swatch?.outerHTML ?? '') + span.outerHTML;
-      })
-      .join('');
-  }
-
-  /**
-   * Updates the bubble summary
-   * @param {HTMLInputElement[]} checkedInputElements - The checked input elements
-   * @param {number} checkedInputElementsCount - The number of checked inputs
-   */
-  #updateBubbleSummary(checkedInputElements, checkedInputElementsCount) {
-    const { facetStatus } = this.refs;
-    const filterStyle = this.dataset.filterStyle;
-
-    facetStatus.classList.remove('facets__bubble');
-
-    if (checkedInputElementsCount === 0) {
-      facetStatus.innerHTML = '';
-      return;
-    }
-
-    if (filterStyle === 'horizontal' && checkedInputElementsCount === 1) {
-      facetStatus.textContent = checkedInputElements[0]?.dataset.label ?? '';
-      return;
-    }
-
-    facetStatus.innerHTML = checkedInputElementsCount.toString();
-    facetStatus.classList.add('facets__bubble');
-  }
-
-  /**
-   * Updates the price summary
-   * @param {HTMLInputElement} minInput - The minimum price input
-   * @param {HTMLInputElement} maxInput - The maximum price input
-   */
-  updatePriceSummary(minInput, maxInput) {
-    const minInputValue = minInput.value;
-    const maxInputValue = maxInput.value;
-    const { facetStatus } = this.refs;
-
-    if (!minInputValue && !maxInputValue) {
-      facetStatus.innerHTML = '';
-      return;
-    }
-
-    const currency = facetStatus.dataset.currency || '';
-    const minInputNum = this.#parseCents(minInputValue, '0', currency);
-    const maxInputNum = this.#parseCents(maxInputValue, facetStatus.dataset.rangeMax, currency);
-    facetStatus.innerHTML = `${this.#formatMoney(minInputNum)}–${this.#formatMoney(maxInputNum)}`;
-  }
-
-  /**
-   * Parses a decimal number as minor units (cents for most currencies, but adjusted for zero-decimal currencies)
-   * @param {string} value - The stringified decimal number to parse
-   * @param {string} fallback - The fallback value in case `value` is invalid (formatted string like "11,400")
-   * @param {string} currency - The currency code (e.g., 'USD', 'JPY', 'KRW')
-   * @returns {number} The money value in minor units
-   */
-  #parseCents(value, fallback = '0', currency = '') {
-    // Try to parse the value
-    const result = convertMoneyToMinorUnits(value, currency);
-    if (result !== null) return result;
-
-    // Fall back to parsing the fallback string (which may have formatting like "11,400")
-    const fallbackResult = convertMoneyToMinorUnits(fallback, currency);
-    if (fallbackResult !== null) return fallbackResult;
-
-    // Last resort: clean and parse as integer
-    const cleanFallback = fallback.replace(/[^\d]/g, '');
-    return parseInt(cleanFallback, 10) || 0;
-  }
-
-  /**
-   * Formats money, replicated the implementation of the `money` liquid filters
-   * @param {number} moneyValue - The money value
-   * @returns {string} The formatted money value
-   */
-  #formatMoney(moneyValue) {
-    if (!(this.refs.moneyFormat instanceof HTMLTemplateElement)) return '';
-
-    const format = this.refs.moneyFormat.content.textContent || '{{amount}}';
-    const currency = this.refs.facetStatus.dataset.currency || '';
-
-    return formatMoney(moneyValue, format, currency);
-  }
-
-  /**
-   * Clears the summary
-   */
-  clearSummary() {
-    this.refs.facetStatus.innerHTML = '';
-  }
-}
-
-if (!customElements.get('facet-status-component')) {
-  customElements.define('facet-status-component', FacetStatusComponent);
-}
+  customElements.define('gaia-facets', GaiaFacets);
+})();

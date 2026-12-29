@@ -1,0 +1,65 @@
+{%- comment -%}
+  Cart savings banner.
+  Shows how much the customer saves on discounted line items. Reads the
+  "CRO: Cart" theme settings (cro_cart_savings_*). Renders nothing when the
+  feature is off, when nothing is saved, or when the text is empty.
+
+  Usage: {% render 'cro-cart-savings' %}
+{%- endcomment -%}
+
+{%- liquid
+  assign savings_enabled = settings.cro_cart_savings_enable
+  if savings_enabled == nil
+    assign savings_enabled = true
+  endif
+
+  assign savings_total = 0
+  if savings_enabled
+    for item in cart.items
+      assign line_saving = item.original_line_price | minus: item.final_line_price
+      if line_saving > 0
+        assign savings_total = savings_total | plus: line_saving
+      endif
+    endfor
+  endif
+
+  assign savings_text = settings.cro_cart_savings_text
+  if savings_text == nil
+    assign savings_text = 'You are saving [amount] on this order'
+  endif
+-%}
+
+{%- if savings_enabled and savings_total > 0 and savings_text != blank -%}
+  {%- liquid
+    assign savings_bg = settings.cro_cart_savings_bg_color | default: '#ecfdf5'
+    assign savings_border = settings.cro_cart_savings_border_color | default: '#6ee7b7'
+    assign savings_color = settings.cro_cart_savings_text_color | default: '#065f46'
+    assign savings_radius = settings.cro_cart_savings_radius | default: 8
+  -%}
+  {%- capture savings_amount -%}<strong class="cart-savings-banner__amount">{{ savings_total | money }}</strong>{%- endcapture -%}
+
+  <div
+    class="cart-savings-banner"
+    style="--cart-savings-bg: {{ savings_bg }}; --cart-savings-border: {{ savings_border }}; --cart-savings-color: {{ savings_color }}; --cart-savings-radius: {{ savings_radius }}px;"
+  >
+    {{- savings_text | escape | replace: '[amount]', savings_amount -}}
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .cart-savings-banner {
+    padding: 10px 14px;
+    border: 1px solid var(--cart-savings-border, #6ee7b7);
+    border-radius: var(--cart-savings-radius, 8px);
+    background: var(--cart-savings-bg, #ecfdf5);
+    color: var(--cart-savings-color, #065f46);
+    font-size: 0.875em;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .cart-savings-banner__amount {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+{% endstylesheet %}

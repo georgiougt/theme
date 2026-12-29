@@ -1,0 +1,176 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'narrow'
+      assign container_class = 'container container--narrow'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container'
+  endcase
+
+  assign button_label = s.button_label
+  if button_label == blank
+    assign button_label = 'content.newsletter.button' | t
+  endif
+  assign placeholder = s.placeholder
+  if placeholder == blank
+    assign placeholder = 'content.newsletter.placeholder' | t
+  endif
+-%}
+
+<div class="section newsletter-section newsletter-section--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    <div class="newsletter-section__inner">
+      {%- if s.heading != blank -%}
+        <{{ s.heading_tag }} class="newsletter-section__heading section__heading">{{ s.heading | escape }}</{{ s.heading_tag }}>
+      {%- endif -%}
+      {%- if s.text != blank -%}
+        <div class="newsletter-section__text rte">{{ s.text }}</div>
+      {%- endif -%}
+      <div class="newsletter-section__form">
+        {%- render 'newsletter-form', id_prefix: section.id, button_label: button_label, placeholder: placeholder -%}
+      </div>
+      {%- if s.note != blank -%}
+        <div class="newsletter-section__note rte text-small text-muted">{{ s.note }}</div>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .newsletter-section__inner {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 560px;
+  }
+
+  .newsletter-section__inner > * {
+    margin: 0;
+  }
+
+  .newsletter-section--center .newsletter-section__inner {
+    align-items: center;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .newsletter-section__form {
+    width: 100%;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Email signup",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "People who sign up are added to your customer list in Shopify as email subscribers."
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Join our email list"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading level",
+      "options": [
+        { "value": "h1", "label": "H1 (main page heading)" },
+        { "value": "h2", "label": "H2 (section heading)" },
+        { "value": "h3", "label": "H3 (smaller heading)" }
+      ],
+      "default": "h2"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Text",
+      "default": "<p>Sign up to hear about new products and updates.</p>"
+    },
+    {
+      "type": "text",
+      "id": "placeholder",
+      "label": "Hint inside the email field",
+      "default": "Email address"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button label",
+      "default": "Sign up"
+    },
+    {
+      "type": "richtext",
+      "id": "note",
+      "label": "Small print under the form",
+      "info": "For example, a link to your privacy policy."
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    }
+  ],
+  "presets": [
+    {
+      "name": "Email signup"
+    }
+  ]
+}
+{% endschema %}

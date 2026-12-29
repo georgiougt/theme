@@ -1,165 +1,130 @@
+{%- comment -%}
+  Live search results. Never placed in a template: header.js requests it through the
+  Section Rendering API ({{ routes.predictive_search_url }}?q=…&section_id=predictive-search)
+  and copies the content of [data-predictive-results] into the header search panel.
+  Styles live in sections/header.liquid (class prefix "search-results").
+{%- endcomment -%}
 
+{%- if predictive_search.performed -%}
+  {%- liquid
+    assign terms = predictive_search.terms
+    assign products = predictive_search.resources.products
+    assign collections = predictive_search.resources.collections
+    assign pages = predictive_search.resources.pages
+    assign articles = predictive_search.resources.articles
+    assign queries = predictive_search.resources.queries
 
-{% render 'pills-styles' %}
-{% render 'predictive-search-styles' %}
+    assign other_count = collections.size | plus: pages.size | plus: articles.size
+    assign result_count = products.size | plus: other_count
+    assign side_count = other_count | plus: queries.size
 
-{%- if predictive_search.performed or search.performed -%}
-  <div
-    id="predictive-search-results"
-    class="predictive-search-dropdown"
-    role="listbox"
-    aria-label="{{ 'content.search_results_label' | t }}"
-    data-transition-container
-    style="--color-shadow: rgb(var(--color-foreground-rgb) / var(--opacity-10-25));"
-  >
-    <div
-      class="predictive-search-results__inner"
-      data-search-results
-    >
-      {% if predictive_search.performed %}
-        {% assign search_results_count = predictive_search.resources.products.size
-          | plus: predictive_search.resources.pages.size
-          | plus: predictive_search.resources.articles.size
-          | plus: predictive_search.resources.collections.size
-        %}
-      {% else %}
-        {% assign search_results_count = search.results_count %}
-      {% endif %}
+    if result_count == 0
+      assign status_text = 'search_predictive.no_results' | t: terms: terms
+    else
+      assign status_text = 'search_predictive.results_count' | t: count: result_count
+    endif
+  -%}
+  {%- capture search_all_url -%}{{ routes.search_url }}?q={{ terms | url_encode }}&options%5Bprefix%5D=last{%- endcapture -%}
 
-      <div
-        class="visually-hidden"
-        role="status"
-      >
-        {%- if predictive_search.performed and search_results_count > 0 -%}
-          {{ 'accessibility.search_results_count' | t: count: search_results_count, query: predictive_search.terms }}
-        {%- elsif predictive_search.performed and predictive_search.resources.queries.size > 0 -%}
-          {{- 'accessibility.search_suggestions_available' | t: query: predictive_search.terms -}}
-        {%- elsif predictive_search.performed -%}
-          {{ 'accessibility.search_results_no_results' | t: query: predictive_search.terms }}
-        {%- endif -%}
-      </div>
-
-      {% if predictive_search.performed %}
-        {% if predictive_search.resources.queries.size > 0 %}
-          <ul
-            class="predictive-search-results__list predictive-search-results__wrapper predictive-search-results__wrapper-queries list-unstyled"
-          >
-            {%- for resource in predictive_search.resources.queries -%}
-              <li
-                class="predictive-search-results__card--query"
-                ref="resultsItems[]"
-                on:keydown="/onSearchKeyDown"
-              >
-                <a
-                  class="pills__pill predictive-search-results__pill"
-                  href="{{ resource.url }}"
-                  aria-label="{{ resource.text }}"
-                >
-                  <span>
-                    {{ resource.styled_text }}
+  <div data-predictive-results data-count="{{ result_count }}" data-status="{{ status_text | escape_once }}">
+    {%- if result_count == 0 and queries.size == 0 -%}
+      <p class="search-results__empty">{{ 'search_predictive.no_results' | t: terms: terms }}</p>
+    {%- else -%}
+      <div class="search-results__layout{% if products.size > 0 and side_count > 0 %} search-results__layout--columns{% endif %}">
+        {%- if products.size > 0 -%}
+          <div class="search-results__group" role="group" aria-labelledby="predictive-heading-products">
+            <p class="search-results__heading" id="predictive-heading-products">{{ 'search_predictive.products' | t }}</p>
+            {%- for product in products -%}
+              <div class="search-results__option" role="option" aria-selected="false" id="predictive-option-product-{{ forloop.index }}">
+                <a href="{{ product.url }}" class="search-results__link" tabindex="-1">
+                  <span class="search-results__media">
+                    {%- render 'image', image: product.featured_image, sizes: '56px', class: 'search-results__image', loading: 'lazy', alt: '' -%}
+                  </span>
+                  <span class="search-results__text">
+                    {%- if settings.predictive_search_show_vendor and product.vendor != blank -%}
+                      <span class="search-results__vendor">{{ product.vendor | escape }}</span>
+                    {%- endif -%}
+                    <span class="search-results__title">{{ product.title | escape }}</span>
+                    {%- if settings.predictive_search_show_price -%}
+                      {%- render 'price', product: product -%}
+                    {%- endif -%}
                   </span>
                 </a>
-              </li>
-            {% endfor %}
-          </ul>
-        {% endif %}
+              </div>
+            {%- endfor -%}
+          </div>
+        {%- endif -%}
 
-        {%- if search_results_count > 0 -%}
-          {% if predictive_search.resources.products.size > 0 %}
-            {%- liquid
-              assign title = 'content.search_results_resource_products' | t
-              assign products = predictive_search.resources.products
-              render 'predictive-search-products-list', title: title, products: products
-            -%}
-          {% endif %}
+        {%- if side_count > 0 -%}
+          <div class="search-results__side">
+            {%- if queries.size > 0 -%}
+              <div class="search-results__group" role="group" aria-labelledby="predictive-heading-queries">
+                <p class="search-results__heading" id="predictive-heading-queries">{{ 'search_predictive.suggestions' | t }}</p>
+                {%- for query in queries -%}
+                  <div class="search-results__option" role="option" aria-selected="false" id="predictive-option-query-{{ forloop.index }}">
+                    <a href="{{ query.url }}" class="search-results__link" tabindex="-1">
+                      <span class="search-results__title">{{ query.text | escape }}</span>
+                    </a>
+                  </div>
+                {%- endfor -%}
+              </div>
+            {%- endif -%}
 
-          {% if predictive_search.resources.collections.size > 0 %}
-            {% assign resource_title = 'content.search_results_resource_collections' | t %}
+            {%- if collections.size > 0 -%}
+              <div class="search-results__group" role="group" aria-labelledby="predictive-heading-collections">
+                <p class="search-results__heading" id="predictive-heading-collections">{{ 'search_predictive.collections' | t }}</p>
+                {%- for collection in collections -%}
+                  <div class="search-results__option" role="option" aria-selected="false" id="predictive-option-collection-{{ forloop.index }}">
+                    <a href="{{ collection.url }}" class="search-results__link" tabindex="-1">
+                      <span class="search-results__title">{{ collection.title | escape }}</span>
+                    </a>
+                  </div>
+                {%- endfor -%}
+              </div>
+            {%- endif -%}
 
-            {% render 'predictive-search-resource-carousel',
-              title: resource_title,
-              resource_type: 'collection',
-              resources: predictive_search.resources.collections
-            %}
-          {% endif %}
+            {%- if pages.size > 0 -%}
+              <div class="search-results__group" role="group" aria-labelledby="predictive-heading-pages">
+                <p class="search-results__heading" id="predictive-heading-pages">{{ 'search_predictive.pages' | t }}</p>
+                {%- for page in pages -%}
+                  <div class="search-results__option" role="option" aria-selected="false" id="predictive-option-page-{{ forloop.index }}">
+                    <a href="{{ page.url }}" class="search-results__link" tabindex="-1">
+                      <span class="search-results__title">{{ page.title | escape }}</span>
+                    </a>
+                  </div>
+                {%- endfor -%}
+              </div>
+            {%- endif -%}
 
-          {% if predictive_search.resources.pages.size > 0 %}
-            {% assign resource_title = 'content.search_results_resource_pages' | t %}
+            {%- if articles.size > 0 -%}
+              <div class="search-results__group" role="group" aria-labelledby="predictive-heading-articles">
+                <p class="search-results__heading" id="predictive-heading-articles">{{ 'search_predictive.articles' | t }}</p>
+                {%- for article in articles -%}
+                  <div class="search-results__option" role="option" aria-selected="false" id="predictive-option-article-{{ forloop.index }}">
+                    <a href="{{ article.url }}" class="search-results__link" tabindex="-1">
+                      <span class="search-results__title">{{ article.title | escape }}</span>
+                    </a>
+                  </div>
+                {%- endfor -%}
+              </div>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
 
-            {% render 'predictive-search-resource-carousel',
-              title: resource_title,
-              resource_type: 'page',
-              resources: predictive_search.resources.pages
-            %}
-          {% endif %}
-
-          {% if predictive_search.resources.articles.size > 0 %}
-            {% assign resource_title = 'content.search_results_resource_articles' | t %}
-
-            {% render 'predictive-search-resource-carousel',
-              title: resource_title,
-              resource_type: 'article',
-              resources: predictive_search.resources.articles
-            %}
-          {% endif %}
-        {%- elsif predictive_search.resources.queries.size == 0 -%}
-          <p class="predictive-search-results__no-results">
-            {{ 'content.search_results_no_results' | t: terms: predictive_search.terms }}
-          </p>
-        {% endif %}
-      {% else %}
-        {%- liquid
-          assign title = 'content.recently_viewed_products' | t
-          assign products = search.results
-
-          comment
-            Searching for recently viewed products by id doesn't preserve the order of the products.
-            To work around this, we get the product ids into an array then use that to reorder them.
-          endcomment
-          if search.terms contains 'id:'
-            assign new_products_ids = search.terms | replace: 'id:', '' | split: ' OR '
-          endif
-          render 'predictive-search-products-list', title: title, products: products, order_ids: new_products_ids, limit: 4
-        -%}
-      {% endif %}
-
-      {% if predictive_search.performed %}
-        {%- if search_results_count > 0 -%}
-          {% assign total_results = predictive_search.resources.products.size
-            | plus: predictive_search.resources.collections.size
-            | plus: predictive_search.resources.pages.size
-            | plus: predictive_search.resources.articles.size
-          %}
-          {% assign single_result_url = null %}
-          {% if total_results == 1 %}
-            {% if predictive_search.resources.products.size == 1 %}
-              {% assign single_result_url = predictive_search.resources.products.first.url %}
-            {% elsif predictive_search.resources.collections.size == 1 %}
-              {% assign single_result_url = predictive_search.resources.collections.first.url %}
-            {% elsif predictive_search.resources.pages.size == 1 %}
-              {% assign single_result_url = predictive_search.resources.pages.first.url %}
-            {% elsif predictive_search.resources.articles.size == 1 %}
-              {% assign single_result_url = predictive_search.resources.articles.first.url %}
-            {% endif %}
-          {% endif %}
-
-          {% if single_result_url %}
-            <div data-single-result-url="{{ single_result_url }}"></div>
-          {% endif %}
-        {% endif %}
-      {% endif %}
+    <div class="search-results__option search-results__all" role="option" aria-selected="false" id="predictive-option-all">
+      <a href="{{ search_all_url }}" class="search-results__link" tabindex="-1">
+        <span>{{ 'search_predictive.search_for' | t: terms: terms }}</span>
+        {%- render 'icon', name: 'arrow-right' -%}
+      </a>
     </div>
   </div>
 {%- endif -%}
 
 {% schema %}
 {
-  "name": "t:names.predictive_search",
-  "settings": [],
-  "blocks": [
-    {
-      "type": "@theme"
-    }
-  ]
+  "name": "Live search results",
+  "settings": []
 }
 {% endschema %}
