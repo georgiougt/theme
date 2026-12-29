@@ -1,0 +1,424 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'narrow'
+      assign container_class = 'container container--narrow'
+      assign cover_sizes = '(min-width: 800px) 760px, 100vw'
+    when 'full'
+      assign container_class = 'container container--full'
+      assign cover_sizes = '100vw'
+    else
+      assign container_class = 'container'
+      assign cover_sizes = '(min-width: 1400px) 1400px, 100vw'
+  endcase
+
+  case s.ratio
+    when 'square'
+      assign ratio = '1 / 1'
+    when 'classic'
+      assign ratio = '4 / 3'
+    when 'cinema'
+      assign ratio = '21 / 9'
+    when 'vertical'
+      assign ratio = '9 / 16'
+    else
+      assign ratio = '16 / 9'
+  endcase
+
+  assign source = 'none'
+  if s.video != blank
+    assign source = 'hosted'
+  elsif s.video_url != blank
+    assign source = 'external'
+  endif
+
+  assign cover = s.cover_image
+  if cover == blank and source == 'hosted'
+    assign cover = s.video.preview_image
+  endif
+
+  assign video_title = s.description | default: s.heading | default: section.settings.video.alt
+  if video_title == blank
+    assign video_title = 'content.video.default_title' | t
+  endif
+
+  if source == 'external'
+    if s.video_url.type == 'youtube'
+      assign embed_url = 'https://www.youtube-nocookie.com/embed/' | append: s.video_url.id | append: '?autoplay=1&rel=0&playsinline=1'
+      assign watch_url = 'https://www.youtube.com/watch?v=' | append: s.video_url.id
+    else
+      assign embed_url = 'https://player.vimeo.com/video/' | append: s.video_url.id | append: '?autoplay=1'
+      assign watch_url = 'https://vimeo.com/' | append: s.video_url.id
+    endif
+  endif
+-%}
+
+<div class="section video-section video-section--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    {%- if s.heading != blank or s.text != blank -%}
+      <div class="section__header video-section__header">
+        {%- if s.heading != blank -%}
+          <{{ s.heading_tag }} class="section__heading">{{ s.heading | escape }}</{{ s.heading_tag }}>
+        {%- endif -%}
+        {%- if s.text != blank -%}
+          <div class="section__subheading rte">{{ s.text }}</div>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+
+    <video-facade
+      class="video-section__frame media{% if s.ratio == 'vertical' %} video-section__frame--vertical{% endif %}"
+      style="--ratio: {{ ratio }};"
+    >
+      {%- if source == 'none' -%}
+        <div class="video-section__placeholder">
+          {{ 'image' | placeholder_svg_tag: 'video-section__placeholder-svg' }}
+          <span class="video-section__play video-section__play--static" aria-hidden="true">{% render 'icon', name: 'play' %}</span>
+        </div>
+      {%- else -%}
+        <button
+          type="button"
+          class="video-section__cover"
+          data-video-play
+          aria-label="{{ 'content.video.play' | t: title: video_title | escape }}"
+        >
+          {%- if cover != blank -%}
+            {%- render 'image', image: cover, sizes: cover_sizes, class: 'video-section__image', loading: 'lazy', alt: '' -%}
+          {%- endif -%}
+          <span class="video-section__play" aria-hidden="true">{% render 'icon', name: 'play' %}</span>
+        </button>
+
+        <template data-video-template>
+          {%- if source == 'hosted' -%}
+            {{ s.video | video_tag: image_size: '1920x', autoplay: true, controls: true, loop: s.loop, preload: 'metadata', class: 'video-section__player' }}
+          {%- else -%}
+            <iframe
+              class="video-section__player"
+              src="{{ embed_url | escape }}"
+              title="{{ video_title | escape }}"
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+              allowfullscreen
+              loading="lazy"
+            ></iframe>
+          {%- endif -%}
+        </template>
+
+        <noscript>
+          {%- if source == 'hosted' -%}
+            {{ s.video | video_tag: image_size: '1920x', controls: true, preload: 'none', class: 'video-section__player' }}
+          {%- else -%}
+            <a class="video-section__fallback button" href="{{ watch_url }}" target="_blank" rel="noopener">
+              {{- 'content.video.watch' | t -}}
+            </a>
+          {%- endif -%}
+        </noscript>
+      {%- endif -%}
+    </video-facade>
+
+    {%- if source == 'external' and s.show_notice -%}
+      <p class="video-section__notice text-small text-muted">
+        {%- if s.video_url.type == 'youtube' -%}
+          {{- 'content.video.notice' | t: provider: 'YouTube' -}}
+        {%- else -%}
+          {{- 'content.video.notice' | t: provider: 'Vimeo' -}}
+        {%- endif -%}
+      </p>
+    {%- endif -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .video-section--center .video-section__header,
+  .video-section--center .video-section__notice {
+    text-align: center;
+  }
+
+  .video-section__frame {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-media, 0);
+    background: #1f1f1f;
+    color: #fff;
+  }
+
+  .video-section__frame--vertical {
+    max-width: 420px;
+    margin-inline: auto;
+  }
+
+  .video-section__cover {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .no-js .video-section__cover {
+    display: none;
+  }
+
+  .video-section__cover:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -6px;
+  }
+
+  .video-section__cover img,
+  .video-section__player,
+  .video-section__frame video,
+  .video-section__frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+  }
+
+  .video-section__frame video {
+    object-fit: contain;
+    background: #000;
+  }
+
+  .video-section__play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.6);
+    color: #fff;
+    transform: translate(-50%, -50%);
+    transition: background-color 0.2s ease;
+  }
+
+  .video-section__cover:hover .video-section__play {
+    background: rgb(0 0 0 / 0.8);
+  }
+
+  .video-section__play .icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .video-section__placeholder {
+    position: absolute;
+    inset: 0;
+  }
+
+  .video-section__placeholder-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: #fff;
+    opacity: 0.12;
+  }
+
+  .video-section__fallback {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .video-section__notice {
+    margin: 12px 0 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .video-section__play {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  (function () {
+    if (customElements.get('video-facade')) return;
+
+    class VideoFacade extends HTMLElement {
+      connectedCallback() {
+        if (this.ready) return;
+        this.ready = true;
+        this.trigger = this.querySelector('[data-video-play]');
+        this.template = this.querySelector('template[data-video-template]');
+        if (!this.trigger || !this.template) return;
+        this.trigger.addEventListener('click', () => this.load());
+      }
+
+      load() {
+        const content = this.template.content.cloneNode(true);
+        const player = content.querySelector('video, iframe');
+        if (!player) return;
+        this.trigger.remove();
+        this.appendChild(content);
+        if (player.tagName === 'VIDEO') {
+          player.setAttribute('playsinline', '');
+          const attempt = player.play();
+          if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+        }
+        player.setAttribute('tabindex', '0');
+        player.focus({ preventScroll: true });
+      }
+    }
+
+    customElements.define('video-facade', VideoFacade);
+  })();
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Video",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading level",
+      "options": [
+        { "value": "h1", "label": "H1 (main page heading)" },
+        { "value": "h2", "label": "H2 (section heading)" },
+        { "value": "h3", "label": "H3 (smaller heading)" }
+      ],
+      "default": "h2"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Text under the heading"
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Heading alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "header",
+      "content": "Video"
+    },
+    {
+      "type": "video",
+      "id": "video",
+      "label": "Video uploaded to your store",
+      "info": "Recommended. Uploaded videos play directly on your store."
+    },
+    {
+      "type": "video_url",
+      "id": "video_url",
+      "label": "Or a YouTube or Vimeo link",
+      "accept": ["youtube", "vimeo"],
+      "info": "Used when no uploaded video is chosen. Nothing is loaded from YouTube or Vimeo until a visitor presses play."
+    },
+    {
+      "type": "image_picker",
+      "id": "cover_image",
+      "label": "Cover picture",
+      "info": "Shown before the video plays. Recommended for YouTube and Vimeo links."
+    },
+    {
+      "type": "text",
+      "id": "description",
+      "label": "Short description of the video",
+      "info": "Read aloud by screen readers. It is not shown on the page."
+    },
+    {
+      "type": "select",
+      "id": "ratio",
+      "label": "Video shape",
+      "options": [
+        { "value": "wide", "label": "Widescreen (16:9)" },
+        { "value": "classic", "label": "Classic (4:3)" },
+        { "value": "square", "label": "Square (1:1)" },
+        { "value": "cinema", "label": "Cinema (21:9)" },
+        { "value": "vertical", "label": "Vertical (9:16)" }
+      ],
+      "default": "wide"
+    },
+    {
+      "type": "checkbox",
+      "id": "loop",
+      "label": "Repeat the uploaded video when it ends",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_notice",
+      "label": "Show a privacy note for YouTube and Vimeo",
+      "info": "Tells visitors that pressing play loads the video from another website.",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    }
+  ],
+  "presets": [
+    {
+      "name": "Video"
+    }
+  ]
+}
+{% endschema %}

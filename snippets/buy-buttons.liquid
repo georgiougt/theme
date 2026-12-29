@@ -1,0 +1,283 @@
+{%- comment -%}
+  Buy buttons: the product form with add to cart, optional dynamic checkout button and
+  optional gift card recipient fields.
+
+  Usage:
+    {% render 'buy-buttons',
+      product: product,
+      variant: current_variant,
+      variant_exists: true,
+      section_id: section.id,
+      has_quantity_block: true,
+      show_dynamic_checkout: true,
+      show_gift_recipient: true,
+      button_style: 'primary',
+      show_installments: true,
+      show_selling_plans: true,
+      selling_plan_allocation: selected_allocation
+    %}
+
+  variant_exists      false when the chosen option combination is not a real variant.
+  has_quantity_block  true when a visible quantity selector exists outside this form. The form
+                      always contains its own input[name="quantity"]; assets/product.js keeps
+                      both in sync (without JavaScript the visible field is linked with the
+                      "form" attribute and the hidden one stays disabled).
+
+  show_installments   Prints the pay-in-installments message ({{ form | payment_terms }}). Shopify
+                      only fills it when the store offers installments.
+  show_selling_plans  Shows the purchase options (one-time / subscription) for products with
+                      selling plans and adds input[name="selling_plan"] to the form.
+  selling_plan_allocation  The variant's chosen selling plan allocation (nil = one-time purchase).
+                      The section works it out so the price block shows the same choice.
+
+  assets/cart.js submits the form (form[data-type="add-to-cart-form"]) and prints errors in [data-cart-error].
+{%- endcomment -%}
+
+{%- liquid
+  assign buy_form_id = 'product-form-' | append: section_id
+  assign buy_can_purchase = false
+  if variant_exists and variant.available
+    assign buy_can_purchase = true
+  endif
+  assign buy_quantity_min = variant.quantity_rule.min | default: 1
+
+  assign buy_has_plans = false
+  if show_selling_plans and variant_exists and variant.selling_plan_allocations.size > 0
+    assign buy_has_plans = true
+  endif
+-%}
+
+<div class="buy-buttons">
+  {%- if buy_has_plans -%}
+    {%- render 'selling-plan-picker',
+      product: product,
+      variant: variant,
+      selling_plan_allocation: selling_plan_allocation,
+      form_id: buy_form_id
+    -%}
+  {%- endif -%}
+
+  {%- form 'product', product, id: buy_form_id, class: 'buy-buttons__form', data-type: 'add-to-cart-form', novalidate: 'novalidate' -%}
+    <input type="hidden" name="id" value="{% if variant_exists %}{{ variant.id }}{% endif %}">
+    <input
+      type="hidden"
+      name="quantity"
+      value="{{ buy_quantity_min }}"
+      data-quantity-mirror
+      {% if has_quantity_block %}
+        disabled
+      {% endif %}
+    >
+
+    {%- if buy_has_plans -%}
+      <input type="hidden" name="selling_plan" value="{{ selling_plan_allocation.selling_plan.id }}">
+      <noscript>
+        <div class="field buy-buttons__noscript">
+          <label class="field__label" for="{{ buy_form_id }}-plan">{{ 'product.selling_plans.legend' | t }}</label>
+          <select class="select" name="selling_plan" id="{{ buy_form_id }}-plan">
+            {%- unless product.requires_selling_plan -%}
+              <option value="">{{ 'product.selling_plans.one_time' | t }} - {{ variant.price | money | strip_html }}</option>
+            {%- endunless -%}
+            {%- for allocation in variant.selling_plan_allocations -%}
+              <option
+                value="{{ allocation.selling_plan.id }}"
+                {% if allocation.selling_plan.id == selling_plan_allocation.selling_plan.id %}
+                  selected
+                {% endif %}
+              >
+                {{- allocation.selling_plan.name | escape }} - {{ allocation.price | money | strip_html -}}
+              </option>
+            {%- endfor -%}
+          </select>
+        </div>
+      </noscript>
+    {%- endif -%}
+
+    {%- unless product.has_only_default_variant -%}
+      <noscript>
+        <div class="field buy-buttons__noscript">
+          <label class="field__label" for="{{ buy_form_id }}-variant">{{ 'product.variant' | t }}</label>
+          <select class="select" name="id" id="{{ buy_form_id }}-variant">
+            {%- for product_variant in product.variants -%}
+              <option
+                value="{{ product_variant.id }}"
+                {% if product_variant.id == variant.id %}
+                  selected
+                {% endif %}
+                {% unless product_variant.available %}
+                  disabled
+                {% endunless %}
+              >
+                {{- product_variant.title }} - {{ product_variant.price | money | strip_html -}}
+                {%- unless product_variant.available %} ({{ 'product.sold_out' | t }}){% endunless -%}
+              </option>
+            {%- endfor -%}
+          </select>
+        </div>
+      </noscript>
+    {%- endunless -%}
+
+    {%- if show_gift_recipient and product.gift_card? -%}
+      <div class="gift-recipient" data-gift-recipient>
+        <label class="gift-recipient__toggle" for="{{ buy_form_id }}-gift-toggle">
+          <input
+            type="checkbox"
+            class="checkbox"
+            id="{{ buy_form_id }}-gift-toggle"
+            name="properties[__shopify_send_gift_card_to_recipient]"
+            data-gift-toggle
+          >
+          <span>{{ 'product.gift.send_as_gift' | t }}</span>
+        </label>
+        <div class="gift-recipient__fields">
+          <div class="field">
+            <label class="field__label" for="{{ buy_form_id }}-gift-email">{{ 'product.gift.recipient_email' | t }}</label>
+            <input
+              class="input"
+              type="email"
+              id="{{ buy_form_id }}-gift-email"
+              name="properties[Recipient email]"
+              autocomplete="off"
+              autocapitalize="off"
+            >
+          </div>
+          <div class="field">
+            <label class="field__label" for="{{ buy_form_id }}-gift-name">{{ 'product.gift.recipient_name' | t }}</label>
+            <input
+              class="input"
+              type="text"
+              id="{{ buy_form_id }}-gift-name"
+              name="properties[Recipient name]"
+              autocomplete="off"
+            >
+          </div>
+          <div class="field">
+            <label class="field__label" for="{{ buy_form_id }}-gift-message">{{ 'product.gift.message' | t }}</label>
+            <textarea
+              class="textarea"
+              id="{{ buy_form_id }}-gift-message"
+              name="properties[Message]"
+              rows="3"
+              maxlength="200"
+            ></textarea>
+          </div>
+          <div class="field">
+            <label class="field__label" for="{{ buy_form_id }}-gift-date">{{ 'product.gift.send_on' | t }}</label>
+            <input
+              class="input"
+              type="date"
+              id="{{ buy_form_id }}-gift-date"
+              name="properties[Send on]"
+              autocomplete="off"
+            >
+          </div>
+          <input type="hidden" name="properties[__shopify_offset]" value="" data-gift-offset>
+        </div>
+      </div>
+    {%- endif -%}
+
+    {%- if show_installments -%}
+      <div class="buy-buttons__installments">
+        {{- form | payment_terms -}}
+      </div>
+    {%- endif -%}
+
+    <div class="buy-buttons__error" data-cart-error role="alert"></div>
+
+    <div class="buy-buttons__actions">
+      <button
+        type="submit"
+        name="add"
+        class="button button--full buy-buttons__add{% if button_style == 'secondary' %} button--secondary{% endif %}"
+        {% unless buy_can_purchase %}
+          disabled
+        {% endunless %}
+      >
+        <span>
+          {%- if variant_exists == false -%}
+            {{ 'product.unavailable' | t }}
+          {%- elsif variant.available -%}
+            {{ 'product.add_to_cart' | t }}
+          {%- else -%}
+            {{ 'product.sold_out' | t }}
+          {%- endif -%}
+        </span>
+      </button>
+
+      {%- if show_dynamic_checkout and buy_can_purchase -%}
+        <div class="buy-buttons__dynamic" data-quick-add-remove>
+          {{- form | payment_button -}}
+        </div>
+      {%- endif -%}
+    </div>
+  {%- endform -%}
+</div>
+
+{% stylesheet %}
+  .buy-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .buy-buttons__installments {
+    font-size: 0.875rem;
+  }
+
+  .buy-buttons__installments:empty {
+    display: none;
+  }
+
+  .buy-buttons__form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+  }
+
+  .buy-buttons__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .buy-buttons__error {
+    padding: 10px 12px;
+    border: 1px solid var(--color-error);
+    border-radius: var(--radius-input, 8px);
+    color: var(--color-error);
+    font-size: 0.875rem;
+  }
+
+  .buy-buttons__error:empty {
+    display: none;
+  }
+
+  .buy-buttons__dynamic:empty {
+    display: none;
+  }
+
+  .gift-recipient {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .gift-recipient__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .gift-recipient__fields {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .gift-recipient:has([data-gift-toggle]:checked) .gift-recipient__fields,
+  .gift-recipient.is-open .gift-recipient__fields {
+    display: flex;
+  }
+{% endstylesheet %}

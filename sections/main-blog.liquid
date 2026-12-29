@@ -1,234 +1,345 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'narrow'
+      assign container_class = 'container container--narrow'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container'
+  endcase
 
+  case s.image_ratio
+    when 'square'
+      assign ratio = '1 / 1'
+    when 'portrait'
+      assign ratio = '4 / 5'
+    when 'wide'
+      assign ratio = '16 / 9'
+    else
+      assign ratio = '3 / 2'
+  endcase
 
-<script
-  src="{{ 'blog-posts-list.js' | asset_url }}"
-  type="module"
-  fetchpriority="low"
-></script>
+  assign cols_tablet = s.columns_desktop | at_most: 2
+  assign card_vw = 100 | divided_by: s.columns_desktop
+  assign card_sizes = '(min-width: 990px) ' | append: card_vw | append: 'vw, (min-width: 750px) 50vw, 100vw'
+-%}
 
-{% liquid
-  if section.settings.background_color != blank
-    render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
-  endif
-%}
+<div class="section main-blog main-blog--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    <header class="main-blog__header">
+      {%- if s.show_title -%}
+        <h1 class="main-blog__title h2">{{ blog.title | escape }}</h1>
+      {%- else -%}
+        <h1 class="visually-hidden">{{ blog.title | escape }}</h1>
+      {%- endif -%}
 
-<blog-posts-list section-id="{{ section.id }}">
-  <div
-    class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
-  ></div>
-  <div
-    class="
-      section
-      {% if section.settings.background_color != blank %}color-custom-{{ section.id }}{% endif %}
-      blog-posts
-      spacing-style
-      size-style
-    "
-    data-testid="blog-posts"
-    style="{% render 'spacing-style', settings: section.settings %}"
-  >
-    {% content_for 'blocks' %}
+      {%- if s.show_tags and blog.all_tags.size > 0 -%}
+        <nav class="main-blog__tags" aria-label="{{ 'blog.filter_label' | t | escape }}">
+          <ul class="main-blog__tag-list" role="list">
+            <li>
+              <a
+                class="main-blog__tag{% if current_tags == blank %} is-active{% endif %}"
+                href="{{ blog.url }}"
+                {% if current_tags == blank %}
+                  aria-current="page"
+                {% endif %}
+              >
+                {{- 'blog.all_posts' | t -}}
+              </a>
+            </li>
+            {%- for tag in blog.all_tags -%}
+              <li>
+                <a
+                  class="main-blog__tag{% if current_tags contains tag %} is-active{% endif %}"
+                  href="{{ blog.url }}/tagged/{{ tag | handleize }}"
+                  {% if current_tags contains tag %}
+                    aria-current="page"
+                  {% endif %}
+                >
+                  {{- tag | escape -}}
+                </a>
+              </li>
+            {%- endfor -%}
+          </ul>
+        </nav>
+      {%- endif -%}
+    </header>
 
-    <div
-      ref="grid"
-      class="blog-posts-container"
-    >
-      {% liquid
-        assign items_on_page = blog.articles.size
-      %}
-      {% for article in blog.articles %}
-        {% liquid
-          # Defaults for compact layout
-          assign col_span = 2
-          assign scale = 0.6
-          assign is_horizontal = false
-
-          case items_on_page
-            when 1
-              # Single post: full width hero
-              assign col_span = 6
-              assign scale = 1
-              assign is_horizontal = true
-            when 2
-              # Two posts: both standard side by side
-              assign col_span = 3
-              assign scale = 0.8
-            when 3
-              # Three posts: hero + 2 standard
-              if forloop.index == 1
-                assign col_span = 6
-                assign scale = 1
-                assign is_horizontal = true
-              else
-                assign col_span = 3
-                assign scale = 0.8
-              endif
-            when 4
-              # Four posts: all standard in 2x2 grid
-              assign col_span = 3
-              assign scale = 0.8
-            when 5
-              # Five posts: hero + 4 standard
-              if forloop.index == 1
-                assign col_span = 6
-                assign scale = 1
-                assign is_horizontal = true
-              else
-                assign col_span = 3
-                assign scale = 0.8
-              endif
-            else
-              # 6+ posts: hero, 2 standard, rest compact
-              if forloop.index == 1
-                assign col_span = 6
-                assign scale = 1
-                assign is_horizontal = true
-              elsif forloop.index <= 3
-                assign col_span = 3
-                assign scale = 0.8
-              else
-                assign col_span = 2
-                assign scale = 0.6
-              endif
-          endcase
-        %}
-        {% style %}
-          [data-blog-index="{{ section.id }}-{{ forloop.index }}"] {
-            --col-span: {{ col_span }};
-            --blog-post-card-scale: {{ scale }};
-          }
-
-          @media screen and (max-width: 749px) {
-            [data-blog-index="{{ section.id }}-{{ forloop.index }}"] {
-              --col-span: 6;
-              --blog-post-card-scale: 0.5;
-            }
-          }
-        {% endstyle %}
-        <div
-          class="blog-post-item{% if is_horizontal %} blog-post-item--horizontal{% endif %}"
-          data-testid="blog-post-item"
-          data-blog-index="{{ section.id }}-{{ forloop.index }}"
+    {%- paginate blog.articles by s.posts_per_page -%}
+      {%- if blog.articles.size > 0 -%}
+        <ul
+          class="main-blog__grid grid"
+          role="list"
+          style="--cols: {{ s.columns_desktop }}; --cols-tablet: {{ cols_tablet }}; --cols-mobile: 1;"
         >
-          {% content_for 'block', id: 'static-blog-post-card', type: '_blog-post-card', article: article %}
-        </div>
-      {% endfor %}
-    </div>
+          {%- for article in blog.articles -%}
+            {%- liquid
+              assign is_featured = false
+              if s.feature_first and forloop.first and paginate.current_page == 1 and current_tags == blank
+                assign is_featured = true
+              endif
+              assign lazy = true
+              if forloop.index <= 2
+                assign lazy = false
+              endif
+            -%}
+            <li class="main-blog__item{% if is_featured %} main-blog__item--featured{% endif %}">
+              {%- if is_featured -%}
+                {%- render 'article-card',
+                  article: article,
+                  sizes: '(min-width: 750px) 58vw, 100vw',
+                  lazy: lazy,
+                  ratio: ratio,
+                  heading_tag: 'h2',
+                  show_image: s.show_image,
+                  show_date: s.show_date,
+                  show_author: s.show_author,
+                  show_excerpt: s.show_excerpt,
+                  featured: true
+                -%}
+              {%- else -%}
+                {%- render 'article-card',
+                  article: article,
+                  sizes: card_sizes,
+                  lazy: lazy,
+                  ratio: ratio,
+                  heading_tag: 'h2',
+                  show_image: s.show_image,
+                  show_date: s.show_date,
+                  show_author: s.show_author,
+                  show_excerpt: s.show_excerpt,
+                  featured: false
+                -%}
+              {%- endif -%}
+            </li>
+          {%- endfor -%}
+        </ul>
+
+        {%- if paginate.pages > 1 -%}
+          <div class="main-blog__pagination">
+            {%- render 'pagination', paginate: paginate -%}
+          </div>
+        {%- endif -%}
+      {%- else -%}
+        <p class="main-blog__empty text-muted">{{ 'blog.empty' | t }}</p>
+      {%- endif -%}
+    {%- endpaginate -%}
   </div>
-</blog-posts-list>
+</div>
 
 {% stylesheet %}
-  /**
-   * Blog posts page layout
-   */
-  .blog-posts {
-    --page-content-width: var(--narrow-page-width);
-    --page-width: calc(var(--page-content-width) + (var(--page-margin) * 2));
-    --columns-gap: 36px;
-    --rows-gap: 36px;
+  .main-blog__header {
+    margin-bottom: 32px;
   }
 
-  .blog-posts-container {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 1rem;
-    width: 100%;
-    column-gap: var(--columns-gap);
-    row-gap: var(--rows-gap);
+  .main-blog--center .main-blog__header {
+    text-align: center;
   }
 
-  /**
-   * Blog post item grid positioning and scaling.
-   * Layout is calculated in Liquid based on total article count.
-   * Mobile overrides are applied per-item in inline styles for proper specificity.
-   */
-  .blog-post-item {
-    grid-column: span var(--col-span);
-    background-color: var(--color-background);
+  .main-blog__title {
+    margin: 0;
   }
 
-  /**
-   * When there's no image, the blog post item has a border.
-   */
-  .blog-post-item {
-    border: 1px solid rgb(var(--color-foreground-rgb) / var(--opacity-20));
-    padding: 0 1rem 1rem;
-  }
-
-  .blog-post-item:has(.blog-post-card__image-container) {
-    border: none;
+  .main-blog__tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 20px 0 0;
     padding: 0;
+    list-style: none;
+  }
+
+  .main-blog--center .main-blog__tag-list {
+    justify-content: center;
+  }
+
+  .main-blog__tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 4px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: inherit;
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+
+  .main-blog__tag:hover {
+    border-color: currentColor;
+  }
+
+  .main-blog__tag.is-active {
+    border-color: var(--color-foreground);
+    background: var(--color-foreground);
+    color: var(--color-background);
+  }
+
+  .main-blog__grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    row-gap: 40px;
+  }
+
+  .main-blog__item {
+    min-width: 0;
+  }
+
+  .main-blog__item--featured {
+    grid-column: 1 / -1;
+  }
+
+  .main-blog__pagination {
+    margin-top: 48px;
+  }
+
+  .main-blog__empty {
+    margin: 0;
   }
 {% endstylesheet %}
 
 {% schema %}
 {
-  "name": "t:names.blog_posts",
-  "blocks": [
-    {
-      "type": "@theme"
-    },
-    {
-      "type": "@app"
-    },
-    {
-      "type": "text"
-    },
-    {
-      "type": "icon"
-    },
-    {
-      "type": "image"
-    },
-    {
-      "type": "button"
-    },
-    {
-      "type": "video"
-    },
-    {
-      "type": "group"
-    },
-    {
-      "type": "spacer"
-    },
-    {
-      "type": "_divider"
-    }
-  ],
-  "disabled_on": {
-    "groups": ["header"]
-  },
+  "name": "Blog posts",
+  "tag": "section",
   "settings": [
     {
-      "type": "color",
-      "id": "background_color",
-      "label": "t:settings.background_color",
-      "placeholder": "t:settings.default"
+      "type": "paragraph",
+      "content": "Lists the posts of this blog. Write posts in your Shopify admin under Online Store, then Blog posts."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_title",
+      "label": "Show the blog title",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Title alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "left"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_tags",
+      "label": "Let visitors filter posts by tag",
+      "info": "Shows the tags you added to your posts as buttons above the list.",
+      "default": true
     },
     {
       "type": "header",
-      "content": "t:content.padding"
+      "content": "Post list"
     },
     {
       "type": "range",
-      "id": "padding-block-start",
-      "label": "t:settings.top",
-      "min": 0,
-      "max": 100,
+      "id": "columns_desktop",
+      "label": "Columns on computers",
+      "min": 1,
+      "max": 4,
       "step": 1,
-      "unit": "px",
-      "default": 0
+      "default": 3
     },
     {
       "type": "range",
-      "id": "padding-block-end",
-      "label": "t:settings.bottom",
+      "id": "posts_per_page",
+      "label": "Posts per page",
+      "min": 4,
+      "max": 24,
+      "step": 2,
+      "default": 12
+    },
+    {
+      "type": "checkbox",
+      "id": "feature_first",
+      "label": "Show the newest post larger",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_image",
+      "label": "Show post pictures",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "image_ratio",
+      "label": "Picture shape",
+      "options": [
+        { "value": "landscape", "label": "Wide (3:2)" },
+        { "value": "wide", "label": "Extra wide (16:9)" },
+        { "value": "square", "label": "Square" },
+        { "value": "portrait", "label": "Tall (4:5)" }
+      ],
+      "default": "landscape"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_date",
+      "label": "Show the date",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_author",
+      "label": "Show the author",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_excerpt",
+      "label": "Show a short preview of the text",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 0
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
     }
   ]
 }

@@ -1,103 +1,134 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'page'
+      assign container_class = 'container'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container container--narrow'
+  endcase
+-%}
 
+<div class="section main-page main-page--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    {%- if s.show_title -%}
+      <h1 class="main-page__title {{ s.title_size }}">{{ page.title | escape }}</h1>
+    {%- else -%}
+      <h1 class="visually-hidden">{{ page.title | escape }}</h1>
+    {%- endif -%}
 
-{% liquid
-  if section.settings.background_color != blank
-    render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
-  endif
-%}
-
-<div
-  class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
-></div>
-<div class="section page-width-content{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}">
-  <div
-    class="
-      spacing-style
-      layout-panel-flex
-      layout-panel-flex--column
-      section-content-wrapper
-      mobile-column
-    "
-    style="
-      {% render 'layout-panel-style', settings: section.settings %}
-      {% render 'spacing-style', settings: section.settings %}
-    "
-  >
-    {% content_for 'blocks' %}
+    {%- if s.show_content and page.content != blank -%}
+      <div class="main-page__content rte">{{ page.content }}</div>
+    {%- endif -%}
   </div>
 </div>
 
+{% stylesheet %}
+  .main-page__title {
+    margin: 0 0 24px;
+    overflow-wrap: anywhere;
+  }
+
+  .main-page--center .main-page__title {
+    text-align: center;
+  }
+
+  .main-page__content > :first-child {
+    margin-top: 0;
+  }
+
+  .main-page__content > :last-child {
+    margin-bottom: 0;
+  }
+{% endstylesheet %}
+
 {% schema %}
 {
-  "name": "t:names.page",
-  "class": "section-wrapper",
-  "blocks": [
-    {
-      "type": "@theme"
-    },
-    {
-      "type": "@app"
-    },
-    {
-      "type": "_divider"
-    }
-  ],
-  "disabled_on": {
-    "groups": ["header"]
-  },
+  "name": "Page",
+  "tag": "section",
   "settings": [
     {
+      "type": "paragraph",
+      "content": "Shows the title and text of the page. Edit them in your Shopify admin under Online Store, then Pages."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_title",
+      "label": "Show the page title",
+      "default": true
+    },
+    {
       "type": "select",
-      "id": "content_direction",
-      "label": "t:settings.direction",
+      "id": "title_size",
+      "label": "Title size",
       "options": [
-        {
-          "value": "column",
-          "label": "t:options.vertical"
-        }
+        { "value": "h3", "label": "Small" },
+        { "value": "h2", "label": "Medium" },
+        { "value": "h1", "label": "Large" }
       ],
-      "default": "column",
-      "visible_if": "{{ section.settings.gap < 0 }}"
+      "default": "h2"
     },
     {
-      "type": "range",
-      "id": "gap",
-      "label": "t:settings.gap",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 12
+      "type": "select",
+      "id": "alignment",
+      "label": "Title alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "left"
     },
     {
-      "type": "color",
-      "id": "background_color",
-      "label": "t:settings.background_color",
-      "placeholder": "t:settings.default"
+      "type": "checkbox",
+      "id": "show_content",
+      "label": "Show the page text",
+      "default": true
     },
     {
       "type": "header",
-      "content": "t:content.padding"
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "narrow"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
     },
     {
       "type": "range",
-      "id": "padding-block-start",
-      "label": "t:settings.top",
+      "id": "padding_top",
+      "label": "Space above",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 0
+      "default": 40
     },
     {
       "type": "range",
-      "id": "padding-block-end",
-      "label": "t:settings.bottom",
+      "id": "padding_bottom",
+      "label": "Space below",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 0
+      "default": 80
     }
   ]
 }

@@ -1,473 +1,546 @@
-/**
- * Sticky Add to Cart Web Component
+/*
+ * Gaia theme: sticky add-to-cart bar.
  *
- * Drives both sticky bars that use the <sticky-add-to-cart> tag:
+ * Serves snippets/sticky-add-to-cart.liquid only (custom element <gaia-sticky-bar>).
  *
- * 1. Conversion bar (snippets/sticky-add-to-cart.liquid, Theme settings > CRO: Product page >
- *    Sticky Add to Cart Bar). Configuration comes from data-attributes:
- *      data-variant-id        initially selected variant
- *      data-cart-add-url      locale-aware cart add route
- *      data-cart-url          locale-aware cart route
- *      data-show-compare      "false" hides the compare-at price when the variant changes
- *      data-trigger           "after_buy" (default) shows the bar once the main buy button is scrolled past,
- *                             "always" keeps it visible from page load
- *      data-label-add         button text for a purchasable variant
- *      data-label-sold-out    button text for a sold-out variant
+ * What it relies on from the rest of the theme:
+ *   - the main product section root <product-info data-section-id data-product-id>
+ *   - the main buy form  form[data-type="add-to-cart-form"]  with [name="id"] and input[name="quantity"]
+ *   - the document event "variant:change"  { sectionId, productId, variant, html }
+ *   - window.Gaia.cart.add(formData)  (refreshes the cart, updates counts, opens the drawer)
  *
- * 2. Built-in bar of the Product information section (section setting "Sticky add to cart bar"),
- *    recognised by its .sticky-add-to-cart__bar child. It is shown while the main buy buttons are
- *    scrolled out of view and forwards its click to the main product form.
+ * Everything else (markup, labels, per-variant data) comes from the snippet.
  */
-const PRODUCT_SELECT_EVENT = 'shopify:product:select';
+(function () {
+  'use strict';
 
-if (!customElements.get('sticky-add-to-cart')) {
-  customElements.define(
-    'sticky-add-to-cart',
-    class StickyAddToCart extends HTMLElement {
-      constructor() {
-        super();
-        this.form = null;
-        this.variantSelect = null;
-        this.quantityInput = null;
-        this.submitBtn = null;
-        this.priceContainer = null;
-        this.observer = null;
-        this.targetObserver = null;
-        this.lastMainVariantId = '';
-        this.stockBar = null;
-        this.abortController = null;
-        this.variantData = null;
-        this.errorTimeout = null;
-      }
+  if (!('customElements' in window) || customElements.get('gaia-sticky-bar')) return;
 
-      connectedCallback() {
-        this.abortController = new AbortController();
+  var MOBILE_QUERY = '(max-width: 749px)';
+  var MAIN_FORM = 'form[data-type="add-to-cart-form"]';
+  var ERROR_TIMEOUT = 6000;
 
-        // Built-in bar of the Product information section
-        this.stockBar = this.querySelector('.sticky-add-to-cart__bar');
-        if (this.stockBar) {
-          this.initStockBar();
-          return;
-        }
+  function fire(el, type) {
+    el.dispatchEvent(new Event(type, { bubbles: true }));
+  }
 
-        this.variantSelect = this.querySelector('[data-sticky-variant-select]');
-        this.quantityInput = this.querySelector('[data-sticky-quantity-input]');
-        this.submitBtn = this.querySelector('[data-sticky-submit-btn]');
-        this.priceContainer = this.querySelector('[data-sticky-price]');
-        this.cartAddUrl = this.dataset.cartAddUrl || '/cart/add';
-        this.cartUrl = this.dataset.cartUrl || '/cart';
-        this.showCompare = this.dataset.showCompare !== 'false';
+  function toQuantity(value) {
+    var number = parseInt(value, 10);
+    return number > 0 ? number : 1;
+  }
 
-        // Prices per variant, rendered only when the bar has no variant dropdown
-        const variantJson = this.querySelector('[data-sticky-variants]');
-        if (variantJson) {
-          try {
-            this.variantData = JSON.parse(variantJson.textContent || '{}');
-          } catch (error) {
-            this.variantData = null;
-          }
-        }
-
-        this.initScrollObserver();
-        this.initEventListeners();
-      }
-
-      disconnectedCallback() {
-        if (this.observer) this.observer.disconnect();
-        if (this.onScrollCheck) document.removeEventListener('scroll', this.onScrollCheck, { capture: true });
-        if (this.abortController) this.abortController.abort();
-        if (this.errorTimeout) clearTimeout(this.errorTimeout);
-        document.body.classList.remove('has-sticky-atc');
-      }
-
-      /* ---------------------------------------------------------------------------------------
-       * Built-in bar (Product information section)
-       * ------------------------------------------------------------------------------------- */
-
-      initStockBar() {
-        const section = this.closest('.shopify-section') || document;
-        const signal = this.abortController.signal;
-        const target = section.querySelector(
-          '.buy-buttons-block, product-form-component, form[action*="/cart/add"]'
-        );
-
-        if (target) {
-          this.observer = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-              const stuck = !entry.isIntersecting && entry.boundingClientRect.top < 0;
-              if (this.stockBar) this.stockBar.dataset.stuck = String(stuck);
-              document.body.classList.toggle('has-sticky-atc', stuck);
-            });
-          });
-          this.observer.observe(target);
-        }
-
-        // The bar's button adds through the main product form, so every rule of that form applies
-        this.addEventListener(
-          'click',
-          (event) => {
-            const button = event.target instanceof Element ? event.target.closest('.sticky-add-to-cart__button') : null;
-            if (!button) return;
-            const mainButton = section.querySelector(
-              'product-form-component [name="add"], form[action*="/cart/add"] [name="add"]'
-            );
-            if (mainButton instanceof HTMLButtonElement && !mainButton.disabled) mainButton.click();
-          },
-          { signal }
-        );
-
-        // Variant change: take the freshly rendered bar from the section HTML the variant picker fetched
-        section.addEventListener(
-          PRODUCT_SELECT_EVENT,
-          (event) => {
-            if (event.target instanceof Element && event.target.closest('product-card')) return;
-            const promise = /** @type {any} */ (event).promise;
-            if (!promise || typeof promise.then !== 'function') return;
-            promise
-              .then((/** @type {any} */ result) => {
-                const html = result && result.detail ? result.detail.html : null;
-                const freshBar = html ? html.querySelector('sticky-add-to-cart .sticky-add-to-cart__bar') : null;
-                if (!freshBar || !this.stockBar) return;
-                const freshHost = freshBar.closest('sticky-add-to-cart');
-                this.stockBar.innerHTML = freshBar.innerHTML;
-                if (freshHost instanceof HTMLElement) {
-                  this.dataset.variantAvailable = freshHost.dataset.variantAvailable || 'false';
-                  this.dataset.currentVariantId = freshHost.dataset.currentVariantId || '';
-                }
-                this.updateStockQuantity(section);
-              })
-              .catch(() => {});
-          },
-          { signal }
-        );
-
-        // Quantity shown on the button, e.g. "Add to cart (2)"
-        const onQuantity = (/** @type {Event} */ event) => {
-          const input =
-            event.target instanceof Element
-              ? event.target.closest('input[name="quantity"], input[name="cro_qty_break"]')
-              : null;
-          // Deferred: the quantity breaks block writes the new quantity in a document-level listener
-          if (input || event.type === 'quantity-selector:update') {
-            setTimeout(() => this.updateStockQuantity(section), 0);
-          }
+  class GaiaStickyBar extends HTMLElement {
+    connectedCallback() {
+      this.button = this.querySelector('[data-sticky-submit-btn]');
+      this.buttonLabel = this.button ? this.button.querySelector('span') : null;
+      this.select = this.querySelector('[data-sticky-variant-select]');
+      this.quantityInput = this.querySelector('[data-sticky-quantity-input]');
+      this.priceEl = this.querySelector('[data-sticky-price]');
+      this.errorEl = this.querySelector('[data-sticky-error]');
+      this.image = this.querySelector('[data-sticky-image] img');
+      if (this.image && !this.imageDefaults) {
+        this.imageDefaults = {
+          src: this.image.getAttribute('src'),
+          srcset: this.image.getAttribute('srcset'),
+          sizes: this.image.getAttribute('sizes'),
         };
-        section.addEventListener('input', onQuantity, { signal });
-        section.addEventListener('change', onQuantity, { signal });
-        section.addEventListener('quantity-selector:update', onQuantity, { signal });
       }
 
-      /**
-       * @param {ParentNode} section
-       */
-      updateStockQuantity(section) {
-        const input = section.querySelector('product-form-component input[name="quantity"]');
-        const number = this.querySelector('[ref="quantityNumber"]');
-        const display = this.querySelector('[ref="quantityDisplay"]');
-        if (!(input instanceof HTMLInputElement) || !number || !(display instanceof HTMLElement)) return;
-        const quantity = Math.max(1, parseInt(input.value || '1', 10) || 1);
-        number.textContent = String(quantity);
-        display.style.display = quantity > 1 && this.dataset.variantAvailable === 'true' ? 'inline' : 'none';
+      this.variants = this.readVariants();
+      this.variantId = this.dataset.variantId || '';
+      this.available = this.button ? !this.button.disabled : true;
+      this.pastBuyButtons = false;
+      this.busy = false;
+      this.mainProduct = null;
+      this.target = null;
+
+      this.media = window.matchMedia(MOBILE_QUERY);
+      this.abort = new AbortController();
+      var signal = this.abort.signal;
+
+      this.addEventListener('click', this.onClick.bind(this), { signal: signal });
+      this.addEventListener('change', this.onOwnChange.bind(this), { signal: signal });
+      document.addEventListener('variant:change', this.onVariantChange.bind(this), { signal: signal });
+      document.addEventListener('change', this.onMainQuantity.bind(this), { signal: signal });
+      document.addEventListener('input', this.onMainQuantity.bind(this), { signal: signal });
+      window.addEventListener('scroll', this.onScroll.bind(this), { passive: true, signal: signal });
+      if (this.media.addEventListener) {
+        this.media.addEventListener('change', this.render.bind(this), { signal: signal });
       }
 
-      /* ---------------------------------------------------------------------------------------
-       * Conversion bar (Theme settings > CRO: Product page)
-       * ------------------------------------------------------------------------------------- */
-
-      /**
-       * Variant currently selected in the main product form (kept in a hidden input by the theme).
-       * @returns {string} variant id or an empty string
-       */
-      getMainVariantId() {
-        const input = document.querySelector(
-          '#MainContent form[data-type="add-to-cart-form"] input[name="id"], #MainContent form[action*="/cart/add"] [name="id"]'
-        );
-        return input && input.value ? String(input.value) : '';
+      if ('ResizeObserver' in window) {
+        this.resizeObserver = new ResizeObserver(this.publishHeight.bind(this));
+        this.resizeObserver.observe(this);
       }
 
-      /**
-       * Mirrors the main form's variant in the sticky dropdown (when that variant is purchasable).
-       */
-      syncFromMainForm() {
-        if (!this.variantSelect) return;
-        const mainId = this.getMainVariantId();
-        // Only react when the main form's variant actually changed, so a choice made in the sticky bar is kept
-        if (!mainId || mainId === this.lastMainVariantId) return;
-        this.lastMainVariantId = mainId;
-        if (this.variantSelect.value === mainId) return;
-
-        const option = Array.from(this.variantSelect.options).find((opt) => opt.value === mainId && !opt.disabled);
-        if (!option) return;
-
-        this.variantSelect.value = mainId;
-        this.updatePrice(option);
+      // Start from the state of the main form (it may differ from the server render after a back navigation)
+      var mainId = this.getMainIdField();
+      if (mainId && mainId.value && mainId.value !== this.variantId) {
+        this.setVariant(mainId.value, null);
+      }
+      var mainQuantity = this.getMainQuantityInput();
+      if (mainQuantity && this.quantityInput) {
+        this.quantityInput.value = String(toQuantity(mainQuantity.value));
       }
 
-      /**
-       * Follows a variant picked in the main product form right away (price, dropdown, button state).
-       * @param {{ id?: number | string, available?: boolean } | null} variant
-       */
-      applyMainVariant(variant) {
-        if (!variant || !variant.id) return;
-        const id = String(variant.id);
-        this.lastMainVariantId = id;
-        this.dataset.variantId = id;
+      this.watchBuyButtons();
+      this.render();
+    }
 
-        if (this.variantSelect) {
-          const option = Array.from(this.variantSelect.options).find((opt) => opt.value === id && !opt.disabled);
-          if (option) {
-            this.variantSelect.value = id;
-            this.updatePrice(option);
-            this.setAvailability(true);
-          }
-          return;
-        }
+    disconnectedCallback() {
+      if (this.abort) this.abort.abort();
+      if (this.observer) this.observer.disconnect();
+      if (this.resizeObserver) this.resizeObserver.disconnect();
+      clearTimeout(this.errorTimer);
+      document.body.classList.remove('has-sticky-atc');
+      document.documentElement.style.removeProperty('--sticky-atc-height');
+    }
 
-        const data = this.variantData ? this.variantData[id] : null;
-        if (data) this.renderPrice(data.price, data.compare);
-        this.setAvailability(variant.available !== false);
-      }
+    /* ---------- lookups in the main product section ---------- */
 
-      /**
-       * @param {boolean} available
-       */
-      setAvailability(available) {
-        if (!this.submitBtn) return;
-        this.submitBtn.disabled = !available;
-        const label = available ? this.dataset.labelAdd : this.dataset.labelSoldOut;
-        const text = this.submitBtn.querySelector('span');
-        if (label && text) text.textContent = label;
-      }
-
-      /**
-       * @param {HTMLOptionElement} selectedOption
-       */
-      updatePrice(selectedOption) {
-        this.renderPrice(selectedOption.dataset.price, selectedOption.dataset.comparePrice);
-      }
-
-      /**
-       * @param {string | undefined} price formatted money
-       * @param {string | undefined} comparePrice formatted money or empty
-       */
-      renderPrice(price, comparePrice) {
-        if (price && this.priceContainer) {
-          let priceHTML = `<span class="sticky-atc__price-current">${price}</span>`;
-          if (this.showCompare && comparePrice && comparePrice !== price) {
-            priceHTML += `<span class="sticky-atc__price-compare">${comparePrice}</span>`;
-          }
-          this.priceContainer.innerHTML = priceHTML;
-        }
-      }
-
-      /** @returns {Element | null} the main product form / add-to-cart button the bar reacts to */
-      findPrimaryTarget() {
-        return document.querySelector(
-          '#MainContent .product-form, #MainContent form[action*="/cart/add"], #MainContent [name="add"], #MainContent .add-to-cart-button'
-        );
-      }
-
-      initScrollObserver() {
-        // "Always visible" (Theme settings > CRO: Product page > Sticky Add to Cart Bar > When to show)
-        if (this.dataset.trigger === 'always') {
-          this.syncFromMainForm();
-          this.classList.add('is-visible');
-          document.body.classList.add('has-sticky-atc');
-          return;
-        }
-
-        this.observer = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.target !== this.primaryTarget) return;
-              // Show sticky bar when primary form is scrolled past top (boundingClientRect.top < 0 and not intersecting)
-              if (!entry.isIntersecting && entry.boundingClientRect.top < 0) {
-                this.syncFromMainForm();
-                this.classList.add('is-visible');
-                document.body.classList.add('has-sticky-atc');
-              } else {
-                this.classList.remove('is-visible');
-                document.body.classList.remove('has-sticky-atc');
-              }
-            });
-          },
-          { threshold: 0.1 }
-        );
-
-        this.observePrimaryTarget();
-
-        // The theme can re-render the product form after load (variant change, section re-render), which
-        // replaces the observed element. Re-attach when that happens; the check is a single boolean per
-        // scroll event and causes no layout work.
-        this.onScrollCheck = () => {
-          if (!this.primaryTarget || !this.primaryTarget.isConnected) this.observePrimaryTarget();
-        };
-        document.addEventListener('scroll', this.onScrollCheck, { capture: true, passive: true });
-      }
-
-      observePrimaryTarget() {
-        if (!this.observer) return;
-        if (this.primaryTarget) this.observer.unobserve(this.primaryTarget);
-        this.primaryTarget = this.findPrimaryTarget();
-        if (this.primaryTarget) this.observer.observe(this.primaryTarget);
-      }
-
-      initEventListeners() {
-        if (this.variantSelect) {
-          this.variantSelect.addEventListener('change', this.handleVariantChange.bind(this));
-        }
-
-        const qtyMinus = this.querySelector('[data-sticky-qty-minus]');
-        const qtyPlus = this.querySelector('[data-sticky-qty-plus]');
-
-        if (qtyMinus && this.quantityInput) {
-          qtyMinus.addEventListener('click', () => {
-            const currentVal = parseInt(this.quantityInput.value || '1', 10);
-            if (currentVal > 1) {
-              this.quantityInput.value = currentVal - 1;
-              this.quantityInput.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          });
-        }
-
-        if (qtyPlus && this.quantityInput) {
-          qtyPlus.addEventListener('click', () => {
-            const currentVal = parseInt(this.quantityInput.value || '1', 10);
-            this.quantityInput.value = currentVal + 1;
-            this.quantityInput.dispatchEvent(new Event('input', { bubbles: true }));
-          });
-        }
-
-        if (this.submitBtn) {
-          this.submitBtn.addEventListener('click', this.handleSubmit.bind(this));
-        }
-
-        // Variant picked in the main product form (not in product cards or the quick add modal)
-        document.addEventListener(
-          PRODUCT_SELECT_EVENT,
-          (event) => {
-            if (event.target instanceof Element && event.target.closest('product-card, dialog')) return;
-            const promise = /** @type {any} */ (event).promise;
-            if (!promise || typeof promise.then !== 'function') return;
-            promise
-              .then((/** @type {any} */ result) => {
-                this.applyMainVariant(result && result.detail ? result.detail.resource : null);
-              })
-              .catch(() => {});
-          },
-          { signal: this.abortController.signal }
-        );
-      }
-
-      handleVariantChange(e) {
-        const selectedOption = e.target.options[e.target.selectedIndex];
-        if (!selectedOption) return;
-
-        this.updatePrice(selectedOption);
-        this.setAvailability(!selectedOption.disabled);
-
-        // Sync with main product form if available
-        const mainVariantSelect = document.querySelector('select[name="id"], variant-selects select');
-        if (mainVariantSelect && mainVariantSelect.value !== e.target.value) {
-          mainVariantSelect.value = e.target.value;
-          mainVariantSelect.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-
-      /**
-       * Shows the store's own error message (e.g. not enough stock) on the button for a moment.
-       * @param {string} message
-       */
-      showError(message) {
-        const text = this.submitBtn ? this.submitBtn.querySelector('span') : null;
-        if (!text || !message) return;
-        const previous = this.dataset.labelAdd || text.textContent || '';
-        text.textContent = message;
-        if (this.errorTimeout) clearTimeout(this.errorTimeout);
-        this.errorTimeout = setTimeout(() => {
-          text.textContent = previous;
-        }, 3000);
-      }
-
-      handleSubmit(e) {
-        e.preventDefault();
-        if (!this.submitBtn) return;
-
-        // Without the sticky dropdown, add the variant the shopper picked in the main product form
-        const variantId = this.variantSelect
-          ? this.variantSelect.value
-          : this.getMainVariantId() || this.dataset.variantId;
-        const quantity = this.quantityInput ? Math.max(1, parseInt(this.quantityInput.value || '1', 10) || 1) : 1;
-
-        if (!variantId) return;
-
-        this.submitBtn.disabled = true;
-        this.submitBtn.classList.add('is-loading');
-
-        fetch(`${this.cartAddUrl}.js?sections=cart-drawer-section`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ items: [{ id: parseInt(variantId, 10), quantity }] })
-        })
-          .then((res) => res.json())
-          .then((cartData) => {
-            this.submitBtn.disabled = false;
-            this.submitBtn.classList.remove('is-loading');
-
-            // The store refused the add (sold out, quantity limit...): show its message, keep the drawer closed
-            if (cartData.status) {
-              this.showError(cartData.description || cartData.message || '');
-              return;
-            }
-
-            // Update cart drawer dynamically from rendered section HTML
-            if (cartData.sections && cartData.sections['cart-drawer-section']) {
-              const parser = new DOMParser();
-              const doc = parser.parseFromString(cartData.sections['cart-drawer-section'], 'text/html');
-              const newInner = doc.querySelector('.cart-drawer__inner');
-              const currentInner = document.querySelector('.cart-drawer__inner');
-              if (newInner && currentInner) {
-                // Also copy the wrapper classes (e.g. the "empty cart" modifier) so the layout matches the new content
-                currentInner.className = newInner.className;
-                currentInner.innerHTML = newInner.innerHTML;
-              }
-            }
-
-            // Fetch cart and dispatch standard update
-            fetch(`${this.cartUrl}.js`)
-              .then((r) => r.json())
-              .then((cart) => {
-                document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart } }));
-                const badges = document.querySelectorAll(
-                  '.header-actions__cart-icon .cart-bubble, .theme-drawer__badge, [data-cart-count]'
-                );
-                badges.forEach((b) => {
-                  b.textContent = cart.item_count;
-                  b.classList.toggle('visually-hidden', cart.item_count === 0);
-                });
-              })
-              .catch(() => {});
-
-            // Open theme drawer smoothly
-            const cartDrawer = document.querySelector('theme-drawer#cart-drawer');
-            if (cartDrawer && typeof cartDrawer.open === 'function') {
-              cartDrawer.open();
-            } else {
-              const drawerDialog = document.querySelector('#cart-drawer dialog');
-              if (drawerDialog && typeof drawerDialog.showModal === 'function') {
-                drawerDialog.showModal();
-              } else if (!cartDrawer) {
-                // Cart type is set to "page" (no drawer on the page): confirm the add by going to the cart
-                window.location.assign(this.cartUrl);
-              }
-            }
-          })
-          .catch((err) => {
-            console.error('Sticky ATC error:', err);
-            this.submitBtn.disabled = false;
-            this.submitBtn.classList.remove('is-loading');
-          });
+    readVariants() {
+      var node = this.querySelector('[data-sticky-variants]');
+      if (!node) return {};
+      try {
+        return JSON.parse(node.textContent) || {};
+      } catch (error) {
+        return {};
       }
     }
-  );
-}
+
+    getMainProduct() {
+      if (this.mainProduct && this.mainProduct.isConnected) return this.mainProduct;
+      var found = this.closest('product-info');
+      if (!found) {
+        var section = this.closest('.shopify-section');
+        found = section ? section.querySelector('product-info') : null;
+      }
+      if (!found) {
+        found =
+          Array.prototype.find.call(document.querySelectorAll('#MainContent product-info'), function (el) {
+            return !el.closest('gaia-modal, [data-product-card]');
+          }) || null;
+      }
+      this.mainProduct = found;
+      return found;
+    }
+
+    getMainForm() {
+      var root = this.getMainProduct() || document.getElementById('MainContent');
+      return root ? root.querySelector(MAIN_FORM) : null;
+    }
+
+    // A field of the main form: inside it, or tied to it with the form="" attribute
+    getMainField(name) {
+      var form = this.getMainForm();
+      if (!form) return null;
+      var field = form.querySelector('[name="' + name + '"]');
+      if (!field && form.id) {
+        field = document.querySelector('[name="' + name + '"][form="' + form.id + '"]');
+      }
+      return field;
+    }
+
+    getMainIdField() {
+      return this.getMainField('id');
+    }
+
+    getMainQuantityInput() {
+      var field = this.getMainField('quantity');
+      return field && field !== this.quantityInput ? field : null;
+    }
+
+    /* ---------- visibility ---------- */
+
+    watchBuyButtons() {
+      if (this.observer) this.observer.disconnect();
+      this.target = null;
+      if (this.dataset.trigger === 'always' || !('IntersectionObserver' in window)) return;
+
+      var form = this.getMainForm();
+      if (!form) return;
+      var submit = form.querySelector('[type="submit"]');
+      if (!submit && form.id) submit = document.querySelector('[type="submit"][form="' + form.id + '"]');
+      this.target = submit || form;
+
+      var self = this;
+      this.observer = new IntersectionObserver(function (entries) {
+        var entry = entries[entries.length - 1];
+        // A button that was just replaced (variant change) reports "not visible": keep the current state
+        if (!entry.target.isConnected) return;
+        // Shown once the buy button has left the screen at the top, hidden while it is visible or still below
+        self.pastBuyButtons = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        self.render();
+      });
+      this.observer.observe(this.target);
+    }
+
+    onScroll() {
+      // The buy area is re-rendered on variant change: follow the new button when the old one is gone
+      if (this.dataset.trigger === 'always' || (this.target && this.target.isConnected)) return;
+      if (this.scrollFrame) return;
+      var self = this;
+      this.scrollFrame = requestAnimationFrame(function () {
+        self.scrollFrame = 0;
+        self.watchBuyButtons();
+        // No buy button at all: behave like "always", so the bar is not lost
+        if (!self.target) {
+          self.pastBuyButtons = true;
+          self.render();
+        }
+      });
+    }
+
+    allowedOnThisScreen() {
+      var allowed = this.media.matches ? this.dataset.showMobile : this.dataset.showDesktop;
+      return allowed !== 'false';
+    }
+
+    render() {
+      var always = this.dataset.trigger === 'always' || (!this.target && !('IntersectionObserver' in window));
+      var visible = this.allowedOnThisScreen() && (always || this.pastBuyButtons);
+
+      this.classList.toggle('is-visible', visible);
+      this.toggleAttribute('inert', !visible);
+      document.body.classList.toggle('has-sticky-atc', visible);
+      this.publishHeight();
+    }
+
+    publishHeight() {
+      if (!this.classList.contains('is-visible')) return;
+      document.documentElement.style.setProperty('--sticky-atc-height', this.offsetHeight + 'px');
+    }
+
+    /* ---------- variant ---------- */
+
+    onVariantChange(event) {
+      var detail = event.detail || {};
+      // Only the main product: quick add and other product sections announce other ids
+      if (this.dataset.productId && detail.productId != null && String(detail.productId) !== this.dataset.productId) {
+        return;
+      }
+      var main = this.getMainProduct();
+      var sectionId = main ? main.dataset.sectionId : '';
+      if (sectionId && detail.sectionId && String(detail.sectionId) !== sectionId) return;
+
+      var variant = detail.variant || null;
+      this.setVariant(variant ? variant.id : '', variant);
+
+      // The buy area may have been replaced: watch the new button and take over its quantity
+      var self = this;
+      requestAnimationFrame(function () {
+        if (!self.isConnected) return;
+        if (!self.target || !self.target.isConnected) self.watchBuyButtons();
+        var mainQuantity = self.getMainQuantityInput();
+        if (mainQuantity && self.quantityInput) {
+          self.quantityInput.value = String(toQuantity(mainQuantity.value));
+        }
+      });
+    }
+
+    describe(id, variant) {
+      var known = id ? this.variants[String(id)] : null;
+      if (!known && !variant) return null;
+
+      var info = {
+        price: known ? known.price : '',
+        compare: known ? known.compare : '',
+        available: known ? known.available !== false : false,
+        image: known ? known.image : '',
+      };
+      if (variant) {
+        info.available = !!variant.available;
+        if (!known) {
+          var format = window.Gaia && typeof window.Gaia.formatMoney === 'function' ? window.Gaia.formatMoney : null;
+          if (format) {
+            info.price = format(variant.price);
+            info.compare = variant.compare_at_price > variant.price ? format(variant.compare_at_price) : '';
+          }
+          if (variant.featured_image && variant.featured_image.src) info.image = variant.featured_image.src;
+        }
+      }
+      return info;
+    }
+
+    // id: variant id, or '' when the chosen combination does not exist
+    setVariant(id, variant) {
+      this.variantId = id ? String(id) : '';
+      var info = this.describe(this.variantId, variant);
+      var available = !!info && info.available;
+
+      if (this.select && this.variantId) {
+        var option = Array.prototype.find.call(this.select.options, function (item) {
+          return item.value === String(id);
+        });
+        if (option) this.select.value = option.value;
+      }
+
+      if (info && this.priceEl && info.price) {
+        var html = '<span class="sticky-atc__price-current">' + info.price + '</span>';
+        if (info.compare && this.dataset.showCompare !== 'false') {
+          html += '<span class="sticky-atc__price-compare">' + info.compare + '</span>';
+        }
+        this.priceEl.innerHTML = html;
+      }
+
+      if (info && this.image && this.imageDefaults) {
+        if (info.image) {
+          this.image.removeAttribute('srcset');
+          this.image.removeAttribute('sizes');
+          this.image.src = info.image;
+        } else {
+          if (this.imageDefaults.srcset) this.image.setAttribute('srcset', this.imageDefaults.srcset);
+          if (this.imageDefaults.sizes) this.image.setAttribute('sizes', this.imageDefaults.sizes);
+          if (this.imageDefaults.src) this.image.src = this.imageDefaults.src;
+        }
+      }
+
+      this.available = available;
+      if (this.button && !this.busy) this.button.disabled = !available;
+      if (this.buttonLabel) {
+        this.buttonLabel.textContent = available ? this.dataset.labelAdd || '' : this.dataset.labelSoldOut || '';
+      }
+      this.hideError();
+    }
+
+    // Sticky dropdown -> main picker. Returns false when the main picker could not be driven.
+    driveMainPicker(id) {
+      var main = this.getMainProduct();
+      if (!main) return false;
+
+      var mainId = this.getMainIdField();
+      if (mainId && mainId.value === id) return true;
+
+      // 1. The main picker is (or contains) a native select of variant ids
+      var selects = main.querySelectorAll('select[name="id"]');
+      for (var s = 0; s < selects.length; s++) {
+        if (this.contains(selects[s])) continue;
+        var hit = Array.prototype.find.call(selects[s].options, function (item) {
+          return item.value === id;
+        });
+        if (hit) {
+          selects[s].value = id;
+          fire(selects[s], 'change');
+          return true;
+        }
+      }
+
+      // 2. One native control (radio group or select) per product option, in option order
+      var info = this.variants[id];
+      var values = info && Array.isArray(info.options) ? info.options : null;
+      if (!values || !values.length) return false;
+
+      var scope = main.querySelector('[data-product-region="picker"]') || main;
+      var self = this;
+      var groups = [];
+      var byName = {};
+      Array.prototype.forEach.call(scope.querySelectorAll('input[type="radio"], select'), function (control) {
+        if (self.contains(control) || control.closest('.cro-quantity-breaks, [data-cro-size-modal]')) return;
+        if (control.name === 'id' || control.name === 'quantity' || control.name === 'selling_plan') return;
+        if (control.tagName === 'SELECT') {
+          groups.push({ select: control });
+        } else if (control.name) {
+          if (!byName[control.name]) {
+            byName[control.name] = { radios: [] };
+            groups.push(byName[control.name]);
+          }
+          byName[control.name].radios.push(control);
+        }
+      });
+      if (groups.length !== values.length) return false;
+
+      var planned = [];
+      for (var i = 0; i < values.length; i++) {
+        var wanted = String(values[i]);
+        var group = groups[i];
+        var match = Array.prototype.find.call(group.select ? group.select.options : group.radios, function (item) {
+          return item.value === wanted;
+        });
+        if (!match) return false;
+        planned.push({ group: group, match: match });
+      }
+
+      // Set every option first, then announce one change so the picker resolves the variant once
+      var last = null;
+      planned.forEach(function (step) {
+        if (step.group.select) {
+          if (step.group.select.value !== step.match.value) {
+            step.group.select.value = step.match.value;
+            last = step.group.select;
+          }
+        } else if (!step.match.checked) {
+          step.match.checked = true;
+          last = step.match;
+        }
+      });
+      if (last) fire(last, 'change');
+      return true;
+    }
+
+    /* ---------- own controls ---------- */
+
+    onOwnChange(event) {
+      var target = event.target;
+      if (target === this.select) {
+        var id = this.select.value;
+        this.setVariant(id, null);
+        if (!this.driveMainPicker(id)) {
+          // No native control to drive: load the page for that variant
+          var url = new URL(window.location.href);
+          url.searchParams.set('variant', id);
+          window.location.assign(url.toString());
+        }
+        return;
+      }
+      if (target === this.quantityInput) {
+        var value = String(toQuantity(this.quantityInput.value));
+        if (this.quantityInput.value !== value) this.quantityInput.value = value;
+        var mainQuantity = this.getMainQuantityInput();
+        if (mainQuantity && mainQuantity.value !== value) {
+          mainQuantity.value = value;
+          fire(mainQuantity, 'input');
+          fire(mainQuantity, 'change');
+        }
+      }
+    }
+
+    // Main form quantity -> sticky quantity
+    onMainQuantity(event) {
+      var target = event.target;
+      if (!this.quantityInput || !(target instanceof HTMLInputElement) || target.name !== 'quantity') return;
+      if (target === this.quantityInput || target !== this.getMainQuantityInput()) return;
+      var value = String(toQuantity(target.value));
+      if (this.quantityInput.value !== value) this.quantityInput.value = value;
+    }
+
+    onClick(event) {
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+
+      if (this.quantityInput && target.closest('[data-sticky-qty-minus], [data-sticky-qty-plus]')) {
+        var step = target.closest('[data-sticky-qty-plus]') ? 1 : -1;
+        var next = Math.max(1, toQuantity(this.quantityInput.value) + step);
+        if (String(next) !== this.quantityInput.value) {
+          this.quantityInput.value = String(next);
+          fire(this.quantityInput, 'input');
+          fire(this.quantityInput, 'change');
+        }
+        return;
+      }
+
+      if (target.closest('[data-sticky-submit-btn]')) {
+        event.preventDefault();
+        this.addToCart();
+      }
+    }
+
+    /* ---------- add to cart ---------- */
+
+    currentVariantId() {
+      if (this.select && this.select.value) return this.select.value;
+      var mainId = this.getMainIdField();
+      if (mainId && mainId.value) return mainId.value;
+      return this.variantId;
+    }
+
+    currentQuantity() {
+      var source = this.quantityInput || this.getMainQuantityInput();
+      return source ? toQuantity(source.value) : 1;
+    }
+
+    addToCart() {
+      if (this.busy || this.available === false) return;
+      var id = this.currentVariantId();
+      if (!id) return;
+
+      // When the main form shows the same variant, send its other fields too (selling plan, properties)
+      var form = this.getMainForm();
+      var mainId = this.getMainIdField();
+      var data;
+      if (form && mainId && mainId.value === id) {
+        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+          form.scrollIntoView({ block: 'center' });
+          form.reportValidity();
+          return;
+        }
+        data = new FormData(form);
+      } else {
+        data = new FormData();
+      }
+      data.set('id', id);
+      data.set('quantity', String(this.currentQuantity()));
+
+      this.setBusy(true);
+      this.hideError();
+
+      var self = this;
+      var cart = window.Gaia && window.Gaia.cart;
+      var request;
+      try {
+        request =
+          cart && typeof cart.add === 'function' ? cart.add(data, { open: true }) : this.addWithoutCartApi(data);
+      } catch (error) {
+        request = Promise.reject(error);
+      }
+
+      Promise.resolve(request)
+        .catch(function (error) {
+          self.showError(error);
+        })
+        .then(function () {
+          self.setBusy(false);
+        });
+    }
+
+    // Only used when the theme's cart script is missing: add, then go to the cart page
+    addWithoutCartApi(data) {
+      var cartUrl = this.dataset.cartUrl || '/cart';
+      return fetch((this.dataset.cartAddUrl || '/cart/add') + '.js', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: data,
+      })
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function (result) {
+          if (result && result.status) throw result;
+          window.location.assign(cartUrl);
+        });
+    }
+
+    setBusy(busy) {
+      this.busy = busy;
+      if (!this.button) return;
+      this.button.classList.toggle('is-loading', busy);
+      if (busy) {
+        this.button.setAttribute('aria-busy', 'true');
+        this.button.disabled = true;
+      } else {
+        this.button.removeAttribute('aria-busy');
+        this.button.disabled = this.available === false;
+      }
+    }
+
+    showError(error) {
+      if (!this.errorEl) return;
+      var text = '';
+      if (error && typeof error.description === 'string') text = error.description;
+      if (!text && error && typeof error.message === 'string') text = error.message;
+      this.errorEl.textContent = text || this.errorEl.dataset.fallback || '';
+      this.errorEl.hidden = !this.errorEl.textContent;
+      clearTimeout(this.errorTimer);
+      this.errorTimer = setTimeout(this.hideError.bind(this), ERROR_TIMEOUT);
+    }
+
+    hideError() {
+      clearTimeout(this.errorTimer);
+      if (this.errorEl) {
+        this.errorEl.hidden = true;
+        this.errorEl.textContent = '';
+      }
+    }
+  }
+
+  customElements.define('gaia-sticky-bar', GaiaStickyBar);
+})();

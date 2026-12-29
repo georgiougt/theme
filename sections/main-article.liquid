@@ -1,0 +1,820 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'page'
+      assign container_class = 'container'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container container--narrow'
+  endcase
+
+  assign image_container_class = container_class
+  assign image_sizes = '(min-width: 800px) 760px, 100vw'
+  if s.image_layout == 'wide' or s.width != 'narrow'
+    assign image_sizes = '(min-width: 1400px) 1400px, 100vw'
+  endif
+  if s.image_layout == 'wide'
+    assign image_container_class = 'container'
+  endif
+
+  case s.image_ratio
+    when 'wide'
+      assign ratio = '16 / 9'
+    when 'landscape'
+      assign ratio = '3 / 2'
+    when 'cinema'
+      assign ratio = '21 / 9'
+    else
+      assign ratio = 'auto'
+  endcase
+
+  assign share_url = shop.url | append: article.url
+  assign share_url_encoded = share_url | url_encode
+  assign share_title_encoded = article.title | url_encode
+-%}
+
+<article class="section main-article main-article--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <header class="main-article__header {{ container_class }}">
+    {%- if s.show_blog_link -%}
+      <p class="main-article__blog">
+        <a class="main-article__blog-link" href="{{ blog.url }}">{{ blog.title | escape }}</a>
+      </p>
+    {%- endif -%}
+
+    <h1 class="main-article__title {{ s.title_size }}">{{ article.title | escape }}</h1>
+
+    {%- if s.show_date or s.show_author -%}
+      <p class="main-article__meta text-muted">
+        {%- if s.show_date -%}
+          {{- article.published_at | time_tag: format: 'date' -}}
+        {%- endif -%}
+        {%- if s.show_date and s.show_author %}<span aria-hidden="true"> · </span>{% endif -%}
+        {%- if s.show_author -%}
+          <span>{{ 'blog.by_author' | t: author: article.author }}</span>
+        {%- endif -%}
+      </p>
+    {%- endif -%}
+  </header>
+
+  {%- if s.show_image and article.image != blank -%}
+    <div class="main-article__media-wrap {{ image_container_class }}">
+      <div class="main-article__media media{% if ratio == 'auto' %} main-article__media--natural{% endif %}" style="--ratio: {{ ratio }};">
+        {%- render 'image', image: article.image, sizes: image_sizes, class: 'main-article__image', loading: 'eager', fetchpriority: 'high' -%}
+      </div>
+    </div>
+  {%- endif -%}
+
+  <div class="{{ container_class }}">
+    <div class="main-article__content rte">{{ article.content }}</div>
+
+    {%- if s.show_tags and article.tags.size > 0 -%}
+      <div class="main-article__tags">
+        <span class="main-article__tags-label text-small text-muted">{{ 'blog.tags' | t }}</span>
+        <ul class="main-article__tag-list" role="list">
+          {%- for tag in article.tags -%}
+            <li>
+              <a class="main-article__tag" href="{{ blog.url }}/tagged/{{ tag | handleize }}">{{ tag | escape }}</a>
+            </li>
+          {%- endfor -%}
+        </ul>
+      </div>
+    {%- endif -%}
+
+    {%- if s.show_share -%}
+      <div class="main-article__share">
+        <span class="main-article__share-label text-small text-muted" id="ShareLabel-{{ section.id }}">{{ 'content.share.label' | t }}</span>
+        <ul class="main-article__share-list" role="list" aria-labelledby="ShareLabel-{{ section.id }}">
+          <li>
+            <a
+              class="main-article__share-link"
+              href="https://www.facebook.com/sharer/sharer.php?u={{ share_url_encoded }}"
+              target="_blank"
+              rel="noopener"
+              aria-label="{{ 'content.share.facebook' | t | escape }}"
+            >
+              {%- render 'icon', name: 'facebook' -%}
+            </a>
+          </li>
+          <li>
+            <a
+              class="main-article__share-link"
+              href="https://twitter.com/intent/tweet?text={{ share_title_encoded }}&amp;url={{ share_url_encoded }}"
+              target="_blank"
+              rel="noopener"
+              aria-label="{{ 'content.share.x' | t | escape }}"
+            >
+              {%- render 'icon', name: 'x' -%}
+            </a>
+          </li>
+          <li>
+            <a
+              class="main-article__share-link"
+              href="https://pinterest.com/pin/create/button/?url={{ share_url_encoded }}{% if article.image %}&amp;media={{ article.image | image_url: width: 1200 | prepend: 'https:' | url_encode }}{% endif %}&amp;description={{ share_title_encoded }}"
+              target="_blank"
+              rel="noopener"
+              aria-label="{{ 'content.share.pinterest' | t | escape }}"
+            >
+              {%- render 'icon', name: 'pinterest' -%}
+            </a>
+          </li>
+          <li>
+            <a
+              class="main-article__share-link"
+              href="mailto:?subject={{ share_title_encoded | replace: '+', '%20' }}&amp;body={{ share_url_encoded }}"
+              aria-label="{{ 'content.share.email' | t | escape }}"
+            >
+              {%- render 'icon', name: 'mail' -%}
+            </a>
+          </li>
+          <li class="main-article__share-copy-item">
+            <share-copy data-url="{{ share_url | escape }}" data-copied="{{ 'content.share.copied' | t | escape }}">
+              <button type="button" class="main-article__share-copy button button--link" hidden>
+                {{- 'content.share.copy' | t -}}
+              </button>
+              <span class="main-article__share-status text-small" role="status"></span>
+            </share-copy>
+          </li>
+        </ul>
+      </div>
+    {%- endif -%}
+
+    {%- if s.show_navigation -%}
+      {%- if blog.previous_article or blog.next_article -%}
+        <nav class="main-article__nav" aria-label="{{ 'blog.navigation_label' | t | escape }}">
+          <div class="main-article__nav-item">
+            {%- if blog.previous_article -%}
+              <a class="main-article__nav-link" href="{{ blog.previous_article.url }}" rel="prev">
+                <span class="main-article__nav-direction text-small text-muted">
+                  {%- render 'icon', name: 'arrow-left' -%}
+                  {{ 'blog.previous' | t }}
+                </span>
+                <span class="main-article__nav-title">{{ blog.previous_article.title | escape }}</span>
+              </a>
+            {%- endif -%}
+          </div>
+          <div class="main-article__nav-item main-article__nav-item--next">
+            {%- if blog.next_article -%}
+              <a class="main-article__nav-link" href="{{ blog.next_article.url }}" rel="next">
+                <span class="main-article__nav-direction text-small text-muted">
+                  {{ 'blog.next' | t }}
+                  {%- render 'icon', name: 'arrow-right' -%}
+                </span>
+                <span class="main-article__nav-title">{{ blog.next_article.title | escape }}</span>
+              </a>
+            {%- endif -%}
+          </div>
+        </nav>
+      {%- endif -%}
+    {%- endif -%}
+
+    {%- if s.show_back_link -%}
+      <p class="main-article__back">
+        <a class="button button--link" href="{{ blog.url }}">
+          {%- render 'icon', name: 'arrow-left' -%}
+          <span>{{ 'blog.back_to_blog' | t: title: blog.title }}</span>
+        </a>
+      </p>
+    {%- endif -%}
+
+    {%- if blog.comments_enabled? -%}
+      <section class="main-article__comments" id="comments" aria-labelledby="CommentsHeading-{{ section.id }}">
+        <h2 class="main-article__comments-heading h4" id="CommentsHeading-{{ section.id }}">
+          {{- 'blog.comments.heading' | t: count: article.comments_count -}}
+        </h2>
+
+        {%- paginate article.comments by 10 -%}
+          {%- if article.comments.size > 0 -%}
+            <ol class="main-article__comment-list" role="list">
+              {%- for comment in article.comments -%}
+                <li class="main-article__comment" id="{{ comment.id }}">
+                  <div class="main-article__comment-body rte">{{ comment.content }}</div>
+                  <p class="main-article__comment-meta text-small text-muted">
+                    <span class="main-article__comment-author">{{ comment.author | escape }}</span>
+                    <span aria-hidden="true"> · </span>
+                    {{- comment.created_at | time_tag: format: 'date' -}}
+                  </p>
+                </li>
+              {%- endfor -%}
+            </ol>
+            {%- if paginate.pages > 1 -%}
+              <div class="main-article__comment-pagination">
+                {%- render 'pagination', paginate: paginate -%}
+              </div>
+            {%- endif -%}
+          {%- endif -%}
+        {%- endpaginate -%}
+
+        {%- form 'new_comment', article, class: 'main-article__comment-form' -%}
+          <h3 class="main-article__form-heading h5">{{ 'blog.comments.form_heading' | t }}</h3>
+
+          {%- if form.posted_successfully? -%}
+            <div class="main-article__status main-article__status--success" role="status" tabindex="-1" autofocus>
+              {%- if blog.moderated? -%}
+                {{- 'blog.comments.success_moderated' | t -}}
+              {%- else -%}
+                {{- 'blog.comments.success' | t -}}
+              {%- endif -%}
+            </div>
+          {%- elsif form.errors -%}
+            <div class="main-article__status main-article__status--error" role="alert" tabindex="-1" autofocus>
+              <p class="main-article__status-title">{{ 'blog.comments.error_heading' | t }}</p>
+              <ul class="main-article__errors" role="list">
+                {%- for field in form.errors -%}
+                  <li>
+                    {%- if field == 'form' -%}
+                      {{ form.errors.messages[field] }}
+                    {%- else -%}
+                      <a href="#CommentForm-{{ field }}">
+                        {{- form.errors.translated_fields[field] | capitalize }} {{ form.errors.messages[field] -}}
+                      </a>
+                    {%- endif -%}
+                  </li>
+                {%- endfor -%}
+              </ul>
+            </div>
+          {%- endif -%}
+
+          <div class="main-article__fields">
+            <div class="field main-article__field">
+              <label class="field__label" for="CommentForm-author">
+                {{- 'blog.comments.name' | t }} <span aria-hidden="true">*</span>
+              </label>
+              <input
+                class="input"
+                type="text"
+                id="CommentForm-author"
+                name="comment[author]"
+                autocomplete="name"
+                required
+                aria-required="true"
+                value="{{ form.author | escape }}"
+                {% if form.errors contains 'author' %}
+                  aria-invalid="true"
+                {% endif %}
+              >
+            </div>
+
+            <div class="field main-article__field">
+              <label class="field__label" for="CommentForm-email">
+                {{- 'blog.comments.email' | t }} <span aria-hidden="true">*</span>
+              </label>
+              <input
+                class="input"
+                type="email"
+                id="CommentForm-email"
+                name="comment[email]"
+                autocomplete="email"
+                autocapitalize="off"
+                spellcheck="false"
+                required
+                aria-required="true"
+                aria-describedby="CommentForm-email-note"
+                value="{{ form.email | escape }}"
+                {% if form.errors contains 'email' %}
+                  aria-invalid="true"
+                {% endif %}
+              >
+              <p class="main-article__field-note text-small text-muted" id="CommentForm-email-note">
+                {{- 'blog.comments.email_note' | t -}}
+              </p>
+            </div>
+
+            <div class="field main-article__field main-article__field--wide">
+              <label class="field__label" for="CommentForm-body">
+                {{- 'blog.comments.message' | t }} <span aria-hidden="true">*</span>
+              </label>
+              <textarea
+                class="textarea"
+                id="CommentForm-body"
+                name="comment[body]"
+                rows="5"
+                required
+                aria-required="true"
+                {% if form.errors contains 'body' %}
+                  aria-invalid="true"
+                {% endif %}
+              >
+                {{- form.body | escape -}}
+              </textarea>
+            </div>
+          </div>
+
+          {%- if blog.moderated? -%}
+            <p class="main-article__moderation text-small text-muted">{{ 'blog.comments.moderated' | t }}</p>
+          {%- endif -%}
+
+          <button type="submit" class="button main-article__submit">{{ 'blog.comments.submit' | t }}</button>
+        {%- endform -%}
+      </section>
+    {%- endif -%}
+  </div>
+</article>
+
+<script type="application/ld+json">
+  {{ article | structured_data }}
+</script>
+
+{% stylesheet %}
+  .main-article__header {
+    margin-bottom: 32px;
+  }
+
+  .main-article--center .main-article__header {
+    text-align: center;
+  }
+
+  .main-article__header > * {
+    margin-block: 0;
+  }
+
+  .main-article__header > * + * {
+    margin-top: 12px;
+  }
+
+  .main-article__blog-link {
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .main-article__blog-link:hover {
+    text-decoration: underline;
+  }
+
+  .main-article__title {
+    overflow-wrap: anywhere;
+  }
+
+  .main-article__media-wrap {
+    margin-bottom: 40px;
+  }
+
+  .main-article__media {
+    border-radius: var(--radius-media, 0);
+    background: var(--color-surface);
+  }
+
+  .main-article__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .main-article__media--natural img {
+    height: auto;
+  }
+
+  .main-article__content > :first-child {
+    margin-top: 0;
+  }
+
+  .main-article__tags,
+  .main-article__share {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .main-article__tag-list,
+  .main-article__share-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .main-article__tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 2px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: inherit;
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+
+  .main-article__tag:hover {
+    border-color: currentColor;
+  }
+
+  .main-article__share-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    color: inherit;
+  }
+
+  .main-article__share-link:hover {
+    border-color: currentColor;
+  }
+
+  .main-article__share-link .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .main-article__share-copy-item {
+    margin-inline-start: 4px;
+  }
+
+  .main-article__share-status:not(:empty) {
+    margin-inline-start: 8px;
+    color: var(--color-success);
+  }
+
+  .main-article__nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .main-article__nav-link {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .main-article__nav-link:hover .main-article__nav-title {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .main-article__nav-direction {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .main-article__nav-direction .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .main-article__nav-title {
+    font-weight: 600;
+  }
+
+  .main-article__back {
+    margin: 32px 0 0;
+  }
+
+  .main-article__back .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .main-article__back .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .main-article__comments {
+    margin-top: 56px;
+    padding-top: 32px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .main-article__comments-heading {
+    margin: 0 0 24px;
+  }
+
+  .main-article__comment-list {
+    margin: 0 0 32px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .main-article__comment {
+    padding-block: 16px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .main-article__comment-body > :first-child {
+    margin-top: 0;
+  }
+
+  .main-article__comment-body > :last-child {
+    margin-bottom: 0;
+  }
+
+  .main-article__comment-meta {
+    margin: 8px 0 0;
+  }
+
+  .main-article__comment-author {
+    font-weight: 600;
+  }
+
+  .main-article__comment-pagination {
+    margin-bottom: 32px;
+  }
+
+  .main-article__form-heading {
+    margin: 0 0 16px;
+  }
+
+  .main-article__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .main-article__field {
+    margin: 0;
+  }
+
+  .main-article__field .input,
+  .main-article__field .textarea {
+    width: 100%;
+  }
+
+  .main-article__field .textarea {
+    resize: vertical;
+  }
+
+  .main-article__field-note {
+    margin: 4px 0 0;
+  }
+
+  .main-article__moderation {
+    margin: 16px 0 0;
+  }
+
+  .main-article__submit {
+    margin-top: 20px;
+  }
+
+  .main-article__status {
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-input, 0);
+  }
+
+  .main-article__status:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .main-article__status--success {
+    color: var(--color-success);
+  }
+
+  .main-article__status--error {
+    color: var(--color-error);
+  }
+
+  .main-article__status-title {
+    margin: 0 0 4px;
+    font-weight: 600;
+  }
+
+  .main-article__errors {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .main-article__errors a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  @media (min-width: 750px) {
+    .main-article__nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 32px;
+    }
+
+    .main-article__nav-item--next {
+      text-align: end;
+    }
+
+    .main-article__nav-item--next .main-article__nav-link {
+      align-items: flex-end;
+    }
+
+    .main-article__fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .main-article__field--wide {
+      grid-column: 1 / -1;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  (function () {
+    if (customElements.get('share-copy')) return;
+
+    class ShareCopy extends HTMLElement {
+      connectedCallback() {
+        if (this.ready) return;
+        this.ready = true;
+        this.button = this.querySelector('button');
+        this.status = this.querySelector('[role="status"]');
+        if (!this.button || !navigator.clipboard) return;
+        this.button.hidden = false;
+        this.button.addEventListener('click', () => {
+          navigator.clipboard
+            .writeText(this.dataset.url || window.location.href)
+            .then(() => {
+              if (!this.status) return;
+              this.status.textContent = this.dataset.copied || '';
+              window.clearTimeout(this.timer);
+              this.timer = window.setTimeout(() => {
+                this.status.textContent = '';
+              }, 3000);
+            })
+            .catch(() => {});
+        });
+      }
+    }
+
+    customElements.define('share-copy', ShareCopy);
+  })();
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Blog post",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Shows the blog post. Write and edit posts in your Shopify admin under Online Store, then Blog posts."
+    },
+    {
+      "type": "header",
+      "content": "Top of the post"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_blog_link",
+      "label": "Show the blog name above the title",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "title_size",
+      "label": "Title size",
+      "options": [
+        { "value": "h3", "label": "Small" },
+        { "value": "h2", "label": "Medium" },
+        { "value": "h1", "label": "Large" }
+      ],
+      "default": "h2"
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Title alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_date",
+      "label": "Show the date",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_author",
+      "label": "Show the author",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_image",
+      "label": "Show the post picture",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "image_layout",
+      "label": "Picture width",
+      "options": [
+        { "value": "content", "label": "Same width as the text" },
+        { "value": "wide", "label": "Wider than the text" }
+      ],
+      "default": "wide"
+    },
+    {
+      "type": "select",
+      "id": "image_ratio",
+      "label": "Picture shape",
+      "options": [
+        { "value": "auto", "label": "Original shape" },
+        { "value": "landscape", "label": "Wide (3:2)" },
+        { "value": "wide", "label": "Extra wide (16:9)" },
+        { "value": "cinema", "label": "Cinema (21:9)" }
+      ],
+      "default": "auto"
+    },
+    {
+      "type": "header",
+      "content": "End of the post"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_tags",
+      "label": "Show the post tags",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_share",
+      "label": "Show share links",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_navigation",
+      "label": "Show links to the previous and next post",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_back_link",
+      "label": "Show a link back to the blog",
+      "default": true
+    },
+    {
+      "type": "paragraph",
+      "content": "Comments appear when they are turned on for the blog in your Shopify admin."
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Text width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "narrow"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 80
+    }
+  ]
+}
+{% endschema %}

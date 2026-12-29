@@ -1,0 +1,321 @@
+{%- comment -%}
+  Variant picker: one group per product option, in option order.
+
+  Usage:
+    {% render 'variant-picker',
+      product: product,
+      section_id: section.id,
+      style: 'buttons',
+      dropdown_options: 'Size, Length',
+      swatches: true,
+      swatch_shape: 'circle'
+    %}
+
+  style             'buttons' | 'dropdown' (default for every option)
+  dropdown_options  Comma-separated option names that always use a dropdown.
+  swatches          boolean: show colour swatches when the option values have swatch data.
+  swatch_shape      'circle' | 'square'
+
+  Contract with assets/product.js and the owner's sticky bar:
+  - every control carries data-option-input; radios / <option>s have the option value NAME as value;
+  - data-option-value-id = option value id, data-variant-id = the variant this value leads to
+    with the other current selections (missing when that combination does not exist).
+  The inline size guide trigger (owner's snippet) is rendered next to matching option names.
+{%- endcomment -%}
+
+{%- unless product.has_only_default_variant -%}
+  {%- liquid
+    assign picker_dropdown_names = dropdown_options | default: '' | downcase | split: ','
+
+    assign picker_size_chart = false
+    if settings.cro_size_chart_enable and settings.cro_size_chart_show_inline != false
+      assign picker_size_chart = true
+    endif
+    assign picker_size_keywords = settings.cro_size_chart_option_keywords | default: 'size' | downcase | split: ','
+  -%}
+
+  <div class="variant-picker">
+    {%- for option in product.options_with_values -%}
+      {%- liquid
+        assign picker_option_id = section_id | append: '-option-' | append: option.position
+        assign picker_option_name = option.name | downcase | strip
+
+        assign picker_style = style | default: 'buttons'
+        for picker_name in picker_dropdown_names
+          assign picker_name_clean = picker_name | strip
+          if picker_name_clean != blank and picker_name_clean == picker_option_name
+            assign picker_style = 'dropdown'
+          endif
+        endfor
+
+        assign picker_use_swatches = false
+        if swatches and picker_style == 'buttons'
+          for value in option.values
+            if value.swatch
+              assign picker_use_swatches = true
+              break
+            endif
+          endfor
+        endif
+
+        assign picker_show_size_chart = false
+        if picker_size_chart
+          for picker_keyword in picker_size_keywords
+            assign picker_keyword_clean = picker_keyword | strip
+            if picker_keyword_clean != blank and picker_option_name contains picker_keyword_clean
+              assign picker_show_size_chart = true
+            endif
+          endfor
+        endif
+
+        assign picker_selected_name = option.selected_value
+      -%}
+
+      {%- if picker_style == 'dropdown' -%}
+        <div class="variant-picker__option" data-option-group data-option-position="{{ option.position }}">
+          <div class="variant-picker__legend">
+            <label class="variant-picker__name" for="{{ picker_option_id }}">{{ option.name }}</label>
+            {%- if picker_show_size_chart -%}
+              {%- render 'cro-size-chart-modal', inline_trigger: true, product: product -%}
+            {%- endif -%}
+          </div>
+          <select class="select variant-picker__select" id="{{ picker_option_id }}" data-option-input>
+            {%- for value in option.values -%}
+              <option
+                value="{{ value.name | escape }}"
+                data-option-value-id="{{ value.id }}"
+                {% if value.variant %}
+                  data-variant-id="{{ value.variant.id }}"
+                {% endif %}
+                {% if value.product_url != blank and value.product_url != product.url %}
+                  data-product-url="{{ value.product_url }}"
+                {% endif %}
+                {% if value.selected %}
+                  selected
+                {% endif %}
+              >
+                {{- value.name -}}
+                {%- unless value.available %} ({{ 'product.option_unavailable' | t }}){% endunless -%}
+              </option>
+            {%- endfor -%}
+          </select>
+        </div>
+      {%- else -%}
+        <div
+          class="variant-picker__option{% if picker_use_swatches %} variant-picker__option--swatches variant-picker__option--{{ swatch_shape | default: 'circle' }}{% endif %}"
+          role="radiogroup"
+          aria-labelledby="{{ picker_option_id }}-label"
+          data-option-group
+          data-option-position="{{ option.position }}"
+        >
+          <div class="variant-picker__legend">
+            <span class="variant-picker__name" id="{{ picker_option_id }}-label">
+              {{- option.name -}}
+              {%- if picker_selected_name != blank -%}
+                <span class="variant-picker__selected" aria-hidden="true">: <span data-selected-value>{{ picker_selected_name }}</span></span>
+              {%- endif -%}
+            </span>
+            {%- if picker_show_size_chart -%}
+              {%- render 'cro-size-chart-modal', inline_trigger: true, product: product -%}
+            {%- endif -%}
+          </div>
+          <div class="variant-picker__values">
+            {%- for value in option.values -%}
+              {%- liquid
+                assign picker_value_id = picker_option_id | append: '-' | append: forloop.index
+                assign picker_swatch_style = ''
+                if picker_use_swatches
+                  if value.swatch.image
+                    assign picker_swatch_url = value.swatch.image | image_url: width: 96
+                    assign picker_swatch_style = '--swatch-image: url(' | append: picker_swatch_url | append: ');'
+                  elsif value.swatch.color
+                    assign picker_swatch_style = '--swatch-color: ' | append: value.swatch.color | append: ';'
+                  endif
+                endif
+              -%}
+              <input
+                type="radio"
+                class="variant-picker__input visually-hidden"
+                id="{{ picker_value_id }}"
+                name="{{ picker_option_id }}"
+                value="{{ value.name | escape }}"
+                data-option-input
+                data-option-value-id="{{ value.id }}"
+                {% if value.variant %}
+                  data-variant-id="{{ value.variant.id }}"
+                {% endif %}
+                {% if value.product_url != blank and value.product_url != product.url %}
+                  data-product-url="{{ value.product_url }}"
+                {% endif %}
+                {% if value.selected %}
+                  checked
+                {% endif %}
+              >
+              {%- if picker_use_swatches -%}
+                <label
+                  class="variant-picker__swatch{% unless value.available %} is-unavailable{% endunless %}"
+                  for="{{ picker_value_id }}"
+                  title="{{ value.name | escape }}"
+                  style="{{ picker_swatch_style }}"
+                >
+                  <span class="visually-hidden">
+                    {{- value.name -}}
+                    {%- unless value.available %} ({{ 'product.option_unavailable' | t }}){% endunless -%}
+                  </span>
+                </label>
+              {%- else -%}
+                <label
+                  class="variant-picker__button{% unless value.available %} is-unavailable{% endunless %}"
+                  for="{{ picker_value_id }}"
+                >
+                  {{- value.name -}}
+                  {%- unless value.available -%}
+                    <span class="visually-hidden"> ({{ 'product.option_unavailable' | t }})</span>
+                  {%- endunless -%}
+                </label>
+              {%- endif -%}
+            {%- endfor -%}
+          </div>
+        </div>
+      {%- endif -%}
+    {%- endfor -%}
+  </div>
+{%- endunless -%}
+
+{% stylesheet %}
+  .variant-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Without JavaScript the shopper picks a variant from the list inside the buy form. */
+  .no-js .variant-picker {
+    display: none;
+  }
+
+  .variant-picker__option {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .variant-picker__legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 0.875rem;
+  }
+
+  .variant-picker__name {
+    font-weight: 600;
+  }
+
+  .variant-picker__selected {
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+
+  .variant-picker__values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .variant-picker__button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-button, 8px);
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  @media (hover: hover) {
+    .variant-picker__button:hover {
+      border-color: var(--color-foreground);
+    }
+  }
+
+  .variant-picker__input:checked + .variant-picker__button {
+    border-color: var(--color-foreground);
+    background: var(--color-foreground);
+    color: var(--color-background);
+  }
+
+  .variant-picker__button.is-unavailable {
+    color: var(--color-muted);
+    text-decoration: line-through;
+  }
+
+  .variant-picker__input:checked + .variant-picker__button.is-unavailable {
+    color: var(--color-background);
+  }
+
+  .variant-picker__input:focus-visible + .variant-picker__button,
+  .variant-picker__input:focus-visible + .variant-picker__swatch {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 2px;
+  }
+
+  .variant-picker__swatch {
+    position: relative;
+    display: block;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background-color: var(--swatch-color, var(--color-surface));
+    background-image: var(--swatch-image, none);
+    background-size: cover;
+    background-position: center;
+    box-shadow: inset 0 0 0 2px var(--color-background);
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .variant-picker__option--square .variant-picker__swatch {
+    border-radius: var(--radius-input, 8px);
+  }
+
+  .variant-picker__input:checked + .variant-picker__swatch {
+    border-color: var(--color-foreground);
+    box-shadow: inset 0 0 0 2px var(--color-background), 0 0 0 1px var(--color-foreground);
+  }
+
+  /* Crossed-out swatch for unavailable values. */
+  .variant-picker__swatch.is-unavailable::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: -20%;
+    width: 140%;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--color-foreground);
+    box-shadow: 0 0 0 1px var(--color-background);
+    rotate: -45deg;
+  }
+
+  .variant-picker__select {
+    width: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .variant-picker__button {
+      transition: none;
+    }
+  }
+{% endstylesheet %}

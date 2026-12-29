@@ -151,17 +151,15 @@
       if (!btn) return;
       const circle = document.getElementById('cro-st-progress');
       const showAfter = parseFloat(btn.dataset.showAfter) || 0;
-      const pageWrapper = document.querySelector('.page-wrapper');
       let ticking = false;
 
+      // The document itself scrolls (no inner scroll container)
       const update = () => {
         ticking = false;
-        const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
-        const wrapperScroll = pageWrapper ? pageWrapper.scrollTop : 0;
-        const scrollTop = Math.max(winScroll, wrapperScroll);
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
 
         if (circle) {
-          const maxScroll = (pageWrapper ? pageWrapper.scrollHeight : document.documentElement.scrollHeight) - window.innerHeight;
+          const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
           const progress = maxScroll > 0 ? Math.min(scrollTop / maxScroll, 1) : 0;
           circle.style.strokeDashoffset = 100 - progress * 100;
         }
@@ -178,14 +176,12 @@
 
       btn.addEventListener('click', () => {
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const options = { top: 0, behavior: reduceMotion ? 'auto' : 'smooth' };
-        window.scrollTo(options);
-        if (pageWrapper && pageWrapper.scrollTop > 0) pageWrapper.scrollTo(options);
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
       });
 
       window.addEventListener('scroll', handleScroll, { passive: true });
-      document.addEventListener('scroll', handleScroll, { passive: true });
-      if (pageWrapper) pageWrapper.addEventListener('scroll', handleScroll, { passive: true });
+      // Page height changes (images, accordions, viewport) also move the progress ring
+      window.addEventListener('resize', handleScroll, { passive: true });
       handleScroll();
     })();
   </script>

@@ -1,275 +1,451 @@
-
-
-<script
-  src="{{ 'results-list.js' | asset_url }}"
-  type="module"
-  fetchpriority="low"
-></script>
-
-{% javascript %}
-  const url = new URL(window.location.href);
-  if (url.hash) {
-    document.addEventListener(
-      'DOMContentLoaded',
-      () => {
-        const card = document.getElementById(url.hash.slice(1));
-        if (card) {
-          card.scrollIntoView({ behavior: 'instant' });
-        }
-      },
-      { once: true }
-    );
-  }
-{% endjavascript %}
-
-{% comment %} We always render this full-width, as the child blocks have width: page/full settings {% endcomment %}
-{% liquid
-  if section.settings.background_color != blank
-    render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
+{%- liquid
+  assign container_class = 'container'
+  if section.settings.width == 'narrow'
+    assign container_class = 'container container--narrow'
+  elsif section.settings.width == 'full'
+    assign container_class = 'container container--full'
   endif
-%}
 
-{% render 'collection-wrapper-styles' %}
+  assign per_page = section.settings.products_per_page
+  assign cols_desktop = section.settings.columns_desktop
+  assign cols_mobile = section.settings.columns_mobile | plus: 0
+  assign cols_tablet = cols_desktop | at_most: 3
+  assign desktop_vw = 100 | divided_by: cols_desktop
+  assign tablet_vw = 100 | divided_by: cols_tablet
+  assign mobile_vw = 100 | divided_by: cols_mobile
+  assign card_sizes = '(min-width: 990px) ' | append: desktop_vw | append: 'vw, (min-width: 750px) ' | append: tablet_vw | append: 'vw, ' | append: mobile_vw | append: 'vw'
 
-<div
-  class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
-></div>
-{% # theme-check-disable-next-line UnknownFilter %}
-<collection-component view-event-payload="{{ collection | standard_event_data: 'view' | escape }}">
-  <results-list
-    class="section product-grid-container{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
-    style="--padding-block-start: {{ section.settings.padding-block-start }}px; --padding-block-end: {{ section.settings.padding-block-end }}px;"
-    section-id="{{ section.id }}"
-    infinite-scroll="{{ section.settings.enable_infinite_scroll }}"
-  >
-    {% render 'skip-to-content-link', href: '#ResultsList', text: 'accessibility.skip_to_results_list' %}
+  assign show_density = section.settings.show_grid_toggle
+  assign dense_extra = section.settings.grid_toggle_extra | plus: 0
+  assign cols_dense = cols_desktop | plus: dense_extra
+  assign cols_tablet_dense = cols_tablet | plus: 1
+  assign eager_count = cols_desktop
+  if show_density
+    assign eager_count = cols_dense
+  endif
+  assign mobile_default = 'dense'
+  if cols_mobile == 1
+    assign mobile_default = 'roomy'
+  endif
 
-    <div
-      class="collection-wrapper grid gap-style{% if section.settings.product_grid_width == 'full-width' %} collection-wrapper--grid-full-width{% endif %}"
-    >
-      {% content_for 'block',
-        type: 'filters',
-        id: 'filters',
-        results: collection,
-        results_size: collection.products_count
-      %}
+  assign enable_sort = section.settings.enable_sort
+  assign show_filters = false
+  if section.settings.enable_filters and collection.filters.size > 0
+    assign show_filters = true
+  endif
+  assign desktop_style = 'bar'
+  if show_filters and section.settings.filter_layout == 'sidebar'
+    assign desktop_style = 'sidebar'
+  endif
+  assign show_drawer = false
+  if show_filters or enable_sort
+    assign show_drawer = true
+  endif
 
-      {% assign products_per_page = 24 %}
+  assign form_id = 'FacetsForm-' | append: section.id
+  assign drawer_form_id = 'FacetsDrawerForm-' | append: section.id
+  assign clear_url = collection.url
+  if collection.sort_by != blank
+    assign clear_url = collection.url | append: '?sort_by=' | append: collection.sort_by
+  endif
 
-      {% if section.settings.enable_infinite_scroll == false %}
-        {% assign products_per_page = section.settings.products_per_page %}
-      {% endif %}
+  assign show_banner_image = false
+  if section.settings.show_image and collection.image
+    assign show_banner_image = true
+  endif
+  assign show_banner = false
+  if section.settings.show_title or show_banner_image
+    assign show_banner = true
+  elsif section.settings.show_description and collection.description != blank
+    assign show_banner = true
+  endif
+-%}
 
-      {% paginate collection.products by products_per_page %}
-        {% capture children %}
-          {% for product in collection.products %}
-            <li
-              id="{{ section.id }}-{{ product.id }}"
-              class="product-grid__item product-grid__item--{{ forloop.index0 }}"
-              data-page="{{ paginate.current_page }}"
-              data-product-id="{{ product.id }}"
-              ref="cards[]"
+<script src="{{ 'facets.js' | asset_url }}" defer></script>
+
+<div class="section collection" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    {%- if show_banner -%}
+      <header class="collection-banner collection-banner--{{ section.settings.banner_alignment }}{% if show_banner_image %} collection-banner--has-image{% endif %}">
+        <div class="collection-banner__text">
+          {%- if section.settings.show_title -%}
+            <h1 class="collection-banner__title h1">{{ collection.title | escape }}</h1>
+          {%- endif -%}
+          {%- if section.settings.show_description and collection.description != blank -%}
+            <div class="collection-banner__description rte">{{ collection.description }}</div>
+          {%- endif -%}
+        </div>
+        {%- if show_banner_image -%}
+          <div class="collection-banner__media media" style="--ratio: 3 / 2;">
+            {%- render 'image', image: collection.image, sizes: '(min-width: 750px) 50vw, 100vw', loading: 'eager', fetchpriority: 'high' -%}
+          </div>
+        {%- endif -%}
+      </header>
+    {%- endif -%}
+
+    {%- unless section.settings.show_title -%}
+      <h1 class="visually-hidden">{{ collection.title | escape }}</h1>
+    {%- endunless -%}
+
+    {%- paginate collection.products by per_page -%}
+      <gaia-facets
+        data-section-id="{{ section.id }}"
+        data-pagination-mode="{{ section.settings.pagination_mode }}"
+        {%- if show_density %}
+          data-grid-mobile-default="{{ mobile_default }}"
+          style="--cols-dense: {{ cols_dense }}; --cols-tablet-dense: {{ cols_tablet_dense }};"
+        {%- endif %}
+      >
+        <div class="facets-toolbar">
+          <div class="facets-toolbar__start">
+            {%- if show_drawer -%}
+              {%- render 'facets', part: 'toggle', results: collection, enable_filters: show_filters, enable_sort: enable_sort -%}
+            {%- endif -%}
+            {%- if desktop_style == 'bar' -%}
+              {%- render 'facets',
+                part: 'form',
+                style: 'bar',
+                results: collection,
+                action: collection.url,
+                clear_url: clear_url,
+                form_id: form_id,
+                id_prefix: form_id,
+                enable_filters: show_filters,
+                enable_sort: enable_sort
+              -%}
+            {%- endif -%}
+          </div>
+          <div class="facets-toolbar__end">
+            <p
+              class="facets-count{% unless section.settings.show_count %} visually-hidden{% endunless %}"
+              data-facets-region="count"
+              role="status"
+              tabindex="-1"
             >
-              {% content_for 'block',
-                type: '_product-card',
-                id: 'product-card',
-                closest.product: product,
-                product_view_context: 'collection'
-              %}
-            </li>
-          {% endfor %}
-        {% endcapture %}
+              {%- if collection.products_count == collection.all_products_count -%}
+                {{- 'collection.product_count' | t: count: collection.products_count -}}
+              {%- else -%}
+                {{- 'collection.product_count_filtered' | t: count: collection.products_count, total: collection.all_products_count -}}
+              {%- endif -%}
+            </p>
+            {%- if enable_sort -%}
+              <div data-facets-region="sort">
+                {%- render 'facets', part: 'sort', results: collection, form_id: form_id, id_prefix: form_id -%}
+              </div>
+            {%- endif -%}
+            {%- if show_density -%}
+              {%- render 'facets', part: 'density' -%}
+            {%- endif -%}
+          </div>
+        </div>
+        {%- if show_density -%}
+          {%- render 'facets', part: 'density-init' -%}
+        {%- endif -%}
 
-        {% render 'product-grid',
-          section: section,
-          children: children,
-          products: collection.products,
-          paginate: paginate,
-          enable_infinite_scroll: section.settings.enable_infinite_scroll
-        %}
-      {% endpaginate %}
-    </div>
-  </results-list>
-</collection-component>
+        <div data-facets-region="active">
+          {%- render 'facets', part: 'active', results: collection, clear_url: clear_url, enable_filters: show_filters -%}
+        </div>
+
+        <div class="facets-layout{% if desktop_style == 'sidebar' %} facets-layout--sidebar{% endif %}">
+          {%- if desktop_style == 'sidebar' -%}
+            {%- render 'facets',
+              part: 'form',
+              style: 'sidebar',
+              results: collection,
+              action: collection.url,
+              clear_url: clear_url,
+              form_id: form_id,
+              id_prefix: form_id,
+              enable_filters: show_filters,
+              enable_sort: enable_sort
+            -%}
+          {%- endif -%}
+
+          <div class="facets-results" data-facets-region="results" aria-busy="false">
+            {%- if collection.products.size > 0 -%}
+              {%- unless section.settings.pagination_mode == 'numbered' -%}
+                {%- render 'pagination', paginate: paginate, mode: section.settings.pagination_mode, position: 'before' -%}
+              {%- endunless -%}
+
+              <ul
+                class="grid collection-grid"
+                role="list"
+                data-product-grid
+                style="--cols: {{ cols_desktop }}; --cols-tablet: {{ cols_tablet }}; --cols-mobile: {{ cols_mobile }};"
+              >
+                {%- for product in collection.products -%}
+                  {%- liquid
+                    assign lazy = true
+                    if paginate.current_page == 1 and forloop.index <= eager_count
+                      assign lazy = false
+                    endif
+                  -%}
+                  <li class="collection-grid__item">
+                    {%- render 'product-card', product: product, sizes: card_sizes, lazy: lazy, show_vendor: settings.card_show_vendor, quick_add: settings.card_quick_add -%}
+                  </li>
+                {%- endfor -%}
+              </ul>
+
+              {%- render 'pagination', paginate: paginate, mode: section.settings.pagination_mode, position: 'after' -%}
+            {%- elsif collection.all_products_count == 0 -%}
+              <div class="facets-empty">
+                <h2 class="facets-empty__title h4">{{ 'collection.empty_title' | t }}</h2>
+                <p class="facets-empty__text">{{ 'collection.empty_text' | t }}</p>
+                <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'collection.browse_all' | t }}</a>
+              </div>
+            {%- else -%}
+              <div class="facets-empty">
+                <h2 class="facets-empty__title h4">{{ 'collection.no_matches_title' | t }}</h2>
+                <p class="facets-empty__text">{{ 'collection.no_matches_text' | t }}</p>
+                <a class="button button--secondary" href="{{ clear_url }}" data-facets-link>{{ 'facets.clear_all' | t }}</a>
+              </div>
+            {%- endif -%}
+          </div>
+        </div>
+
+        {%- if show_drawer -%}
+          {%- render 'facets',
+            part: 'form',
+            style: 'drawer',
+            results: collection,
+            action: collection.url,
+            clear_url: clear_url,
+            form_id: drawer_form_id,
+            id_prefix: drawer_form_id,
+            enable_filters: show_filters,
+            enable_sort: enable_sort,
+            results_count: collection.products_count
+          -%}
+        {%- endif -%}
+      </gaia-facets>
+    {%- endpaginate -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .collection-banner {
+    display: grid;
+    gap: 24px;
+    align-items: center;
+    margin-block-end: 32px;
+  }
+
+  .collection-banner--center .collection-banner__text {
+    text-align: center;
+  }
+
+  .collection-banner__title {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .collection-banner__description {
+    max-width: 65ch;
+    margin-block-start: 12px;
+    color: var(--color-muted);
+  }
+
+  .collection-banner--center .collection-banner__description {
+    margin-inline: auto;
+  }
+
+  .collection-banner__media {
+    border-radius: var(--radius-media, var(--radius-card, 8px));
+    background: var(--color-surface);
+  }
+
+  .collection-banner__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  @media screen and (min-width: 750px) {
+    .collection-banner--has-image {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 40px;
+    }
+  }
+{% endstylesheet %}
 
 {% schema %}
 {
-  "name": "t:names.collection_container",
-  "enabled_on": {
-    "templates": ["collection"]
-  },
+  "name": "Collection page",
+  "tag": "section",
   "settings": [
     {
-      "type": "select",
-      "id": "layout_type",
-      "label": "t:settings.type",
-      "options": [
-        {
-          "value": "grid",
-          "label": "t:options.grid"
-        },
-        {
-          "value": "organic",
-          "label": "t:options.editorial"
-        }
-      ],
-      "default": "grid"
-    },
-    {
-      "type": "select",
-      "id": "product_card_size",
-      "label": "t:settings.card_size",
-      "options": [
-        {
-          "value": "small",
-          "label": "t:options.small"
-        },
-        {
-          "value": "medium",
-          "label": "t:options.medium"
-        },
-        {
-          "value": "large",
-          "label": "t:options.large"
-        },
-        {
-          "value": "extra-large",
-          "label": "t:options.extra_large"
-        }
-      ],
-      "default": "medium",
-      "visible_if": "{{ section.settings.layout_type == 'grid' }}"
-    },
-    {
-      "type": "select",
-      "id": "mobile_product_card_size",
-      "label": "t:settings.mobile_card_size",
-      "options": [
-        {
-          "value": "small",
-          "label": "t:options.small"
-        },
-        {
-          "value": "large",
-          "label": "t:options.large"
-        }
-      ],
-      "default": "small"
+      "type": "header",
+      "content": "Collection banner"
     },
     {
       "type": "checkbox",
-      "id": "enable_infinite_scroll",
-      "label": "t:settings.auto_load_products",
+      "id": "show_title",
+      "label": "Show collection title",
       "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_description",
+      "label": "Show collection description",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_image",
+      "label": "Show collection image",
+      "info": "Uses the image you added to the collection in your Shopify admin.",
+      "default": false
+    },
+    {
+      "type": "select",
+      "id": "banner_alignment",
+      "label": "Text alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "left"
+    },
+    {
+      "type": "header",
+      "content": "Product grid"
+    },
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Products per row on desktop",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "select",
+      "id": "columns_mobile",
+      "label": "Products per row on mobile",
+      "options": [
+        { "value": "1", "label": "1" },
+        { "value": "2", "label": "2" }
+      ],
+      "default": "2"
     },
     {
       "type": "range",
       "id": "products_per_page",
-      "label": "t:settings.products_per_page",
+      "label": "Products per page",
       "min": 8,
-      "max": 36,
+      "max": 48,
       "step": 4,
-      "default": 24,
-      "visible_if": "{{ section.settings.enable_infinite_scroll == false }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.layout"
+      "default": 24
     },
     {
       "type": "select",
-      "id": "product_grid_width",
-      "label": "t:settings.width",
+      "id": "pagination_mode",
+      "label": "When there are more products",
       "options": [
-        {
-          "value": "centered",
-          "label": "t:options.page"
-        },
-        {
-          "value": "full-width",
-          "label": "t:options.full"
-        }
+        { "value": "numbered", "label": "Show page numbers" },
+        { "value": "load_more", "label": "Show a \"Load more\" button" },
+        { "value": "infinite", "label": "Load automatically while scrolling" }
       ],
-      "default": "centered"
+      "default": "load_more"
     },
     {
       "type": "checkbox",
-      "id": "full_width_on_mobile",
-      "label": "t:settings.full_width_on_mobile",
-      "default": true,
-      "visible_if": "{{ section.settings.product_grid_width != 'full-width' }}"
+      "id": "show_grid_toggle",
+      "label": "Let customers change the grid size",
+      "info": "Adds two small buttons above the grid to switch between fewer and more products per row. On mobile they switch between 1 and 2 per row. The choice is remembered on the customer's device.",
+      "default": true
     },
     {
-      "type": "range",
-      "id": "columns_gap_horizontal",
-      "label": "t:settings.horizontal_gap",
-      "min": 0,
-      "max": 50,
-      "step": 1,
-      "unit": "px",
-      "default": 16
-    },
-    {
-      "type": "range",
-      "id": "columns_gap_vertical",
-      "label": "t:settings.vertical_gap",
-      "min": 0,
-      "max": 50,
-      "step": 1,
-      "unit": "px",
-      "default": 16
-    },
-    {
-      "type": "range",
-      "id": "padding-inline-start",
-      "label": "t:settings.left_padding",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 0
-    },
-    {
-      "type": "range",
-      "id": "padding-inline-end",
-      "label": "t:settings.right_padding",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 0
+      "type": "select",
+      "id": "grid_toggle_extra",
+      "label": "Extra products per row in the denser view on desktop",
+      "options": [
+        { "value": "1", "label": "1 more" },
+        { "value": "2", "label": "2 more" }
+      ],
+      "default": "1"
     },
     {
       "type": "header",
-      "content": "t:content.section_layout"
+      "content": "Filtering and sorting"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_filters",
+      "label": "Let customers filter products",
+      "info": "Choose which filters are available in the Shopify Search & Discovery app.",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "filter_layout",
+      "label": "Filter position on desktop",
+      "info": "On phones and tablets the filters always open in a slide-out panel.",
+      "options": [
+        { "value": "horizontal", "label": "Row above the products" },
+        { "value": "sidebar", "label": "Sidebar next to the products" }
+      ],
+      "default": "horizontal"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_sort",
+      "label": "Let customers sort products",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_count",
+      "label": "Show number of products",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Section layout"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
     },
     {
       "type": "color",
-      "id": "background_color",
-      "label": "t:settings.background_color",
-      "placeholder": "t:settings.default"
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
     },
     {
       "type": "range",
-      "id": "padding-block-start",
-      "label": "t:settings.top_padding",
+      "id": "padding_top",
+      "label": "Space above",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 8
+      "default": 48
     },
     {
       "type": "range",
-      "id": "padding-block-end",
-      "label": "t:settings.bottom_padding",
+      "id": "padding_bottom",
+      "label": "Space below",
       "min": 0,
-      "max": 100,
-      "step": 1,
+      "max": 120,
+      "step": 4,
       "unit": "px",
-      "default": 8
+      "default": 48
     }
-  ],
-  "presets": []
+  ]
 }
 {% endschema %}

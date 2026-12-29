@@ -3,9 +3,12 @@
   Usage: {% render 'free-shipping-bar' %}
 
   Optional param `only`:
-    'markup' - renders only the <free-shipping-bar> element (used inside the re-rendered drawer body)
+    'markup' - renders only the <free-shipping-bar> element (used inside the re-rendered drawer body,
+               [data-cart-drawer-inner])
     'assets' - renders only the <style> + <script> (rendered once, outside the re-rendered drawer body)
-    (blank)  - renders everything
+    (blank)  - renders everything (cart page)
+
+  The bar updates on the 'cart:updated' event (detail { cart }) that the base dispatches after every cart change.
 
   Theme editor settings (Theme settings > CRO groups):
     free_shipping_enable (default off), free_shipping_threshold, free_shipping_message_initial ([amount] token),
@@ -157,35 +160,27 @@
                 }
               }
 
-              this.boundCartChange = this.handleCartChange.bind(this);
-              this.boundLinesUpdate = this.handleLinesUpdate.bind(this);
+              // The base (Gaia.cart.refresh) dispatches 'cart:updated' with detail { cart } after every cart change
+              if (!this.boundCartChange) this.boundCartChange = this.handleCartChange.bind(this);
               document.addEventListener('cart:updated', this.boundCartChange);
-              document.addEventListener('shopify:cart:lines-update', this.boundLinesUpdate);
-              document.addEventListener('cart-lines:update', this.boundLinesUpdate);
             }
 
             disconnectedCallback() {
-              document.removeEventListener('cart:updated', this.boundCartChange);
-              document.removeEventListener('shopify:cart:lines-update', this.boundLinesUpdate);
-              document.removeEventListener('cart-lines:update', this.boundLinesUpdate);
+              if (this.boundCartChange) document.removeEventListener('cart:updated', this.boundCartChange);
             }
 
             handleCartChange(event) {
-              if (event.detail && event.detail.cart) {
-                this.updateState(event.detail.cart.total_price);
-              }
-            }
-
-            handleLinesUpdate(event) {
-              if (event.promise) {
-                event.promise.then(() => this.fetchAndUpdateCart()).catch(() => {});
+              const cart = event.detail && event.detail.cart;
+              if (cart && typeof cart.total_price === 'number') {
+                this.updateState(cart.total_price);
               } else {
+                // Event without cart data: ask Shopify for the current total
                 this.fetchAndUpdateCart();
               }
             }
 
             fetchAndUpdateCart() {
-              fetch(`${this.cartUrl}.js`)
+              fetch(`${this.cartUrl}.js`, { headers: { Accept: 'application/json' } })
                 .then((res) => res.json())
                 .then((cart) => this.updateState(cart.total_price))
                 .catch(() => {});

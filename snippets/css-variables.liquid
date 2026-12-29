@@ -1,0 +1,144 @@
+{%- comment -%}
+  Gaia design tokens.
+  Rendered once in the <head> of every layout, BEFORE the 'fonts' snippet (which may override the
+  heading font variables with the brand font).
+
+  Emits: the @font-face rules for the body and heading fonts, and every global CSS custom
+  property on :root (colours, typography, layout, product card image shape).
+
+  Usage: {% render 'css-variables' %}
+{%- endcomment -%}
+
+{%- liquid
+  # Colours. The palette is read with safe fallbacks so the theme still renders when a value is missing.
+  assign palette_background = settings.color_palette.background | default: '#ffffff'
+  assign palette_foreground = settings.color_palette.foreground | default: '#000000'
+
+  assign color_background = settings.page_background_color | default: palette_background
+  assign color_foreground = palette_foreground
+  assign color_accent = settings.color_accent | default: palette_foreground
+  assign color_accent_contrast = settings.color_accent_contrast | default: palette_background
+  assign color_sale = settings.color_sale | default: '#b42318'
+  assign color_error = settings.color_error | default: '#b42318'
+  assign color_success = settings.color_success | default: '#1a7f37'
+  assign color_button_bg = settings.color_button_bg | default: palette_foreground
+  assign color_button_text = settings.color_button_text | default: palette_background
+
+  assign foreground_r = color_foreground | color_extract: 'red'
+  assign foreground_g = color_foreground | color_extract: 'green'
+  assign foreground_b = color_foreground | color_extract: 'blue'
+  assign background_r = color_background | color_extract: 'red'
+  assign background_g = color_background | color_extract: 'green'
+  assign background_b = color_background | color_extract: 'blue'
+
+  # Typography.
+  assign body_font = settings.type_body_font
+  assign heading_font = settings.type_heading_font
+  assign body_font_bold = body_font | font_modify: 'weight', 'bold'
+  assign body_font_italic = body_font | font_modify: 'style', 'italic'
+  assign body_font_bold_italic = body_font_bold | font_modify: 'style', 'italic'
+
+  assign heading_is_body = false
+  if heading_font.family == body_font.family and heading_font.weight == body_font.weight and heading_font.style == body_font.style
+    assign heading_is_body = true
+  endif
+
+  assign body_size = settings.type_body_size | default: 16
+  assign heading_scale = settings.type_heading_scale | default: 100 | divided_by: 100.0
+  assign heading_case = 'none'
+  assign heading_spacing = '-0.01em'
+  if settings.type_heading_case == 'uppercase'
+    assign heading_case = 'uppercase'
+    assign heading_spacing = '0.04em'
+  endif
+
+  # Layout.
+  assign page_width = settings.layout_page_width | default: 1400
+  assign section_gap = settings.section_gap | default: 0
+  assign grid_gap = settings.grid_gap | default: 16
+  assign radius_button = settings.radius_button | default: 8
+  assign radius_input = settings.radius_input | default: 8
+  assign radius_card = settings.radius_card | default: 8
+
+  # Store-wide product card image shape (owner settings, group CRO: Product cards and grid).
+  # The value block means each card decides: the ratio falls back to auto and the layout adds
+  # the body class cro-card-image-native.
+  assign card_image_ratio = settings.cro_card_image_ratio | default: '3 / 4'
+  if card_image_ratio == 'block'
+    assign card_image_ratio = 'auto'
+  endif
+  assign card_image_fit = settings.cro_card_image_fit | default: 'cover'
+  assign card_image_position = settings.cro_card_image_position | default: 'center top'
+  assign card_image_radius = settings.cro_card_image_radius | default: 8
+-%}
+
+<style data-gaia-tokens>
+  {{ body_font | font_face: font_display: 'swap' }}
+  {{ body_font_bold | font_face: font_display: 'swap' }}
+  {{ body_font_italic | font_face: font_display: 'swap' }}
+  {{ body_font_bold_italic | font_face: font_display: 'swap' }}
+  {%- unless heading_is_body %}
+  {{ heading_font | font_face: font_display: 'swap' }}
+  {%- endunless %}
+
+  :root {
+    /* Colours */
+    --color-background: {{ color_background }};
+    --color-foreground: {{ color_foreground }};
+    --color-background-rgb: {{ background_r }} {{ background_g }} {{ background_b }};
+    --color-foreground-rgb: {{ foreground_r }} {{ foreground_g }} {{ foreground_b }};
+    --color-muted: rgb(var(--color-foreground-rgb) / 0.65);
+    --color-border: rgb(var(--color-foreground-rgb) / 0.14);
+    --color-surface: color-mix(in srgb, var(--color-foreground) 4%, var(--color-background));
+    --color-accent: {{ color_accent }};
+    --color-accent-contrast: {{ color_accent_contrast }};
+    --color-sale: {{ color_sale }};
+    --color-error: {{ color_error }};
+    --color-success: {{ color_success }};
+    --color-button-bg: {{ color_button_bg }};
+    --color-button-text: {{ color_button_text }};
+    --color-button-border: {{ color_button_bg }};
+
+    /* Typography */
+    --font-body--family: {{ body_font.family }}, {{ body_font.fallback_families }};
+    --font-body--weight: {{ body_font.weight | default: 400 }};
+    --font-body--weight-bold: {{ body_font_bold.weight | default: 700 }};
+    --font-body--style: {{ body_font.style | default: 'normal' }};
+    --font-heading--family: {{ heading_font.family }}, {{ heading_font.fallback_families }};
+    --font-heading--weight: {{ heading_font.weight | default: 700 }};
+    --font-heading--style: {{ heading_font.style | default: 'normal' }};
+    --font-subheading--family: var(--font-body--family);
+    --font-accent--family: var(--font-heading--family);
+    --font-size-base: {{ body_size }}px;
+    --heading-scale: {{ heading_scale }};
+    --heading-case: {{ heading_case }};
+    --heading-spacing: {{ heading_spacing }};
+
+    /* Layout */
+    --normal-page-width: {{ page_width }}px;
+    --narrow-page-width: 760px;
+    --page-gutter: 16px;
+    --section-gap: {{ section_gap }}px;
+    --grid-gap: {{ grid_gap }}px;
+    --radius-button: {{ radius_button }}px;
+    --radius-input: {{ radius_input }}px;
+    --radius-card: {{ radius_card }}px;
+    --radius-media: {{ radius_card }}px;
+    --header-height: 64px;
+    --announcement-height: 0px;
+
+    /* Product card images */
+    --cro-card-image-ratio: {{ card_image_ratio }};
+    --cro-card-image-fit: {{ card_image_fit }};
+    --cro-card-image-position: {{ card_image_position }};
+    --cro-card-image-radius: {{ card_image_radius }}px;
+  }
+
+  @media (min-width: 750px) {
+    :root { --page-gutter: 24px; }
+  }
+
+  @media (min-width: 990px) {
+    :root { --page-gutter: 40px; }
+  }
+</style>

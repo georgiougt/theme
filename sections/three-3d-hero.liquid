@@ -77,11 +77,8 @@
   endif
 -%}
 
-{%- if show_animation -%}
-  <script src="{{ 'three-hero.js' | asset_url }}" defer="defer"></script>
-{%- endif -%}
-
-<div class="three-hero-section color-custom-{{ section.id }}" style="
+{%- comment -%} The hero root must stay the first element of the section: the overlay header looks for [data-hero] there. {%- endcomment -%}
+<div class="three-hero-section" data-hero style="
   --three-hero-min-height: {{ height_desktop }};
   {%- if height_mobile != 'inherit' %} --three-hero-min-height-mobile: {{ height_mobile }};{% endif %}
   {%- if text_align_mobile != 'inherit' %} --three-hero-text-align-mobile: {{ text_align_mobile }}; --three-hero-justify-mobile: {{ justify_mobile }};{% endif %}
@@ -131,7 +128,7 @@
       {% endif %}
       aria-hidden="true"
       data-animation="{{ section.settings.animation_type | default: 'wave_field' }}"
-      data-primary-color="{{ section.settings.primary_color | default: settings.page_background_color }}"
+      data-primary-color="{{ section.settings.primary_color | default: settings.page_background_color | default: '#ffffff' }}"
       {% if section.settings.accent_color != blank %}
         data-accent-color="{{ section.settings.accent_color }}"
       {% endif %}
@@ -145,7 +142,7 @@
     ></three-hero-canvas>
   {%- endif -%}
 
-  <div class="three-hero-content page-width">
+  <div class="three-hero-content">
     {%- if section.settings.subheading != blank -%}
       <span class="three-hero-tagline" style="color: {{ tagline_color }};">
         {{- section.settings.subheading | escape -}}
@@ -192,6 +189,10 @@
     {%- endif -%}
   </div>
 </div>
+
+{%- if show_animation -%}
+  <script src="{{ 'three-hero.js' | asset_url }}" defer="defer"></script>
+{%- endif -%}
 
 <style>
   .three-hero-section {
@@ -285,12 +286,14 @@
     font-size: calc(clamp(2.2rem, 5vw, 4rem) * var(--three-hero-heading-scale, 1));
     font-weight: 700;
     line-height: 1.1;
+    margin-top: 0;
     margin-bottom: 1rem;
   }
 
   .three-hero-description {
     font-size: calc(1.1rem * var(--three-hero-text-scale, 1));
     line-height: 1.6;
+    margin-top: 0;
     margin-bottom: 2rem;
   }
 

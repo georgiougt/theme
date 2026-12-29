@@ -1,0 +1,171 @@
+{%- comment -%}
+  Desktop navigation with dropdowns and an optional mega menu.
+
+  Accepts:
+  - menu: {LinkList} the menu to render
+  - mega: {Boolean} use the wide mega panel for items that have three levels
+  - id_prefix: {String} unique prefix for panel ids
+  - featured_collection: {Collection} optional; its first products are shown at the side of the mega panel
+  - featured_count: {Number} how many products to show (2 to 4, default 3)
+  - featured_item: {String} optional title of the top-level menu item that gets the products (blank = every mega panel)
+  - featured_heading: {String} optional heading above the products (default: the collection title)
+
+  Usage:
+  {% render 'header-menu', menu: section.settings.menu, mega: true, id_prefix: section.id %}
+{%- endcomment -%}
+
+{%- liquid
+  assign featured_enabled = false
+  if featured_collection != blank and featured_collection.products.size > 0
+    assign featured_enabled = true
+  endif
+  assign featured_limit = featured_count | default: 3 | at_least: 2 | at_most: 4
+  assign featured_match = featured_item | default: '' | strip | downcase
+  assign featured_title = featured_heading | default: featured_collection.title
+-%}
+
+<ul class="header-menu" role="list">
+  {%- for link in menu.links -%}
+    {%- liquid
+      assign has_children = false
+      if link.links.size > 0
+        assign has_children = true
+      endif
+
+      assign is_mega = false
+      if mega and link.levels > 1
+        assign is_mega = true
+      endif
+
+      assign show_featured = false
+      if is_mega and featured_enabled
+        assign link_match = link.title | strip | downcase
+        if featured_match == blank or featured_match == link_match
+          assign show_featured = true
+        endif
+      endif
+
+      assign panel_id = 'menu-' | append: id_prefix | append: '-' | append: forloop.index
+    -%}
+    <li
+      class="header-menu__item{% if has_children %}{% if is_mega %} header-menu__item--mega{% else %} header-menu__item--dropdown{% endif %}{% endif %}"
+      {%- if has_children %} data-menu-item{% endif -%}
+    >
+      <a
+        href="{{ link.url }}"
+        class="header-menu__link{% if link.active or link.child_active %} is-active{% endif %}"
+        {%- if link.current %} aria-current="page"{% endif -%}
+      >
+        {{- link.title | escape -}}
+      </a>
+
+      {%- if has_children -%}
+        <button
+          type="button"
+          class="header-menu__toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="{{ panel_id }}"
+          aria-label="{{ 'header.open_submenu' | t: title: link.title | escape_once }}"
+        >
+          {%- render 'icon', name: 'chevron-down' -%}
+        </button>
+
+        <div class="header-menu__panel{% if is_mega %} header-menu__panel--mega{% endif %}" id="{{ panel_id }}" data-menu-panel>
+          {%- if is_mega -%}
+            {%- if show_featured -%}
+              <div class="header-menu__mega container">
+            {%- endif -%}
+            <div class="header-menu__columns{% unless show_featured %} container{% endunless %}">
+              {%- for child in link.links -%}
+                <div class="header-menu__column">
+                  <a
+                    href="{{ child.url }}"
+                    class="header-menu__heading"
+                    {%- if child.current %} aria-current="page"{% endif -%}
+                  >
+                    {{- child.title | escape -}}
+                  </a>
+                  {%- if child.links.size > 0 -%}
+                    <ul class="header-menu__list" role="list">
+                      {%- for grandchild in child.links -%}
+                        <li>
+                          <a
+                            href="{{ grandchild.url }}"
+                            class="header-menu__sublink"
+                            {%- if grandchild.current %} aria-current="page"{% endif -%}
+                          >
+                            {{- grandchild.title | escape -}}
+                          </a>
+                        </li>
+                      {%- endfor -%}
+                    </ul>
+                  {%- endif -%}
+                </div>
+              {%- endfor -%}
+            </div>
+            {%- if show_featured -%}
+                <div class="header-menu__featured" style="--featured-count: {{ featured_limit }};">
+                  <div class="header-menu__featured-header">
+                    <p class="header-menu__featured-heading">{{ featured_title | escape }}</p>
+                    <a href="{{ featured_collection.url }}" class="header-menu__featured-all">
+                      {{- 'header.view_all' | t: title: featured_collection.title | escape_once -}}
+                    </a>
+                  </div>
+                  <ul class="header-menu__featured-list" role="list">
+                    {%- for product in featured_collection.products limit: featured_limit -%}
+                      <li class="header-menu__featured-item">
+                        <a href="{{ product.url }}" class="header-menu__featured-link">
+                          <span class="header-menu__featured-media">
+                            {%- render 'image',
+                              image: product.featured_image,
+                              sizes: '(min-width: 990px) 160px, 1px',
+                              ratio: '1 / 1',
+                              alt: product.featured_image.alt,
+                              class: 'header-menu__featured-image'
+                            -%}
+                          </span>
+                          <span class="header-menu__featured-title">{{ product.title | escape }}</span>
+                        </a>
+                        {%- render 'price', product: product, class: 'header-menu__featured-price' -%}
+                      </li>
+                    {%- endfor -%}
+                  </ul>
+                </div>
+              </div>
+            {%- endif -%}
+          {%- else -%}
+            <ul class="header-menu__list" role="list">
+              {%- for child in link.links -%}
+                <li>
+                  <a
+                    href="{{ child.url }}"
+                    class="header-menu__sublink"
+                    {%- if child.current %} aria-current="page"{% endif -%}
+                  >
+                    {{- child.title | escape -}}
+                  </a>
+                  {%- if child.links.size > 0 -%}
+                    <ul class="header-menu__list header-menu__list--nested" role="list">
+                      {%- for grandchild in child.links -%}
+                        <li>
+                          <a
+                            href="{{ grandchild.url }}"
+                            class="header-menu__sublink"
+                            {%- if grandchild.current %} aria-current="page"{% endif -%}
+                          >
+                            {{- grandchild.title | escape -}}
+                          </a>
+                        </li>
+                      {%- endfor -%}
+                    </ul>
+                  {%- endif -%}
+                </li>
+              {%- endfor -%}
+            </ul>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+    </li>
+  {%- endfor -%}
+</ul>

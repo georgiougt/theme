@@ -1,0 +1,187 @@
+{%- comment -%}
+  Blog post card.
+
+  Parameters
+    article       {article}  The blog post. When blank a neutral placeholder card is shown.
+    sizes         {string}   Image sizes attribute. Default: '(min-width: 990px) 33vw, (min-width: 750px) 50vw, 100vw'
+    lazy          {boolean}  Lazy-load the image. Default: true
+    ratio         {string}   CSS aspect ratio for the image, e.g. '4 / 3'. Default: '3 / 2'
+    heading_tag   {string}   Tag for the title. Default: 'h2'
+    show_image    {boolean}  Default: true
+    show_date     {boolean}  Default: true
+    show_author   {boolean}  Default: false
+    show_excerpt  {boolean}  Default: true
+    featured      {boolean}  Larger, side-by-side layout on wide screens. Default: false
+
+  Usage
+    {% render 'article-card', article: article, show_author: true %}
+{%- endcomment -%}
+
+{%- liquid
+  assign card_sizes = sizes | default: '(min-width: 990px) 33vw, (min-width: 750px) 50vw, 100vw'
+  assign card_ratio = ratio | default: '3 / 2'
+  assign card_tag = heading_tag | default: 'h2'
+  assign card_lazy = lazy | default: true, allow_false: true
+  assign card_show_image = show_image | default: true, allow_false: true
+  assign card_show_date = show_date | default: true, allow_false: true
+  assign card_show_author = show_author | default: false
+  assign card_show_excerpt = show_excerpt | default: true, allow_false: true
+  assign card_loading = 'lazy'
+  unless card_lazy
+    assign card_loading = 'eager'
+  endunless
+-%}
+
+<article class="article-card{% if featured %} article-card--featured{% endif %}">
+  {%- if article != blank -%}
+    {%- if card_show_image and article.image != blank -%}
+      <a class="article-card__media media" href="{{ article.url }}" tabindex="-1" aria-hidden="true" style="--ratio: {{ card_ratio }};">
+        {%- render 'image', image: article.image, sizes: card_sizes, class: 'article-card__image', loading: card_loading, alt: '' -%}
+      </a>
+    {%- endif -%}
+
+    <div class="article-card__body">
+      {%- if card_show_date or card_show_author -%}
+        <p class="article-card__meta text-small text-muted">
+          {%- if card_show_date -%}
+            {{- article.published_at | time_tag: format: 'date' -}}
+          {%- endif -%}
+          {%- if card_show_date and card_show_author %}<span aria-hidden="true"> · </span>{% endif -%}
+          {%- if card_show_author -%}
+            <span>{{ 'blog.by_author' | t: author: article.author }}</span>
+          {%- endif -%}
+        </p>
+      {%- endif -%}
+
+      <{{ card_tag }} class="article-card__title {% if featured %}h3{% else %}h5{% endif %}">
+        <a class="article-card__link" href="{{ article.url }}">{{ article.title | escape }}</a>
+      </{{ card_tag }}>
+
+      {%- if card_show_excerpt -%}
+        {%- assign excerpt = article.excerpt_or_content | strip_html | strip | truncatewords: 28 -%}
+        {%- if excerpt != blank -%}
+          <p class="article-card__excerpt">{{ excerpt }}</p>
+        {%- endif -%}
+      {%- endif -%}
+    </div>
+  {%- else -%}
+    {%- if card_show_image -%}
+      <div class="article-card__media media" style="--ratio: {{ card_ratio }};">
+        {{ 'image' | placeholder_svg_tag: 'article-card__placeholder' }}
+      </div>
+    {%- endif -%}
+    <div class="article-card__body">
+      <{{ card_tag }} class="article-card__title {% if featured %}h3{% else %}h5{% endif %}">{{ 'blog.placeholder_title' | t }}</{{ card_tag }}>
+      {%- if card_show_excerpt -%}
+        <p class="article-card__excerpt">{{ 'blog.placeholder_excerpt' | t }}</p>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+</article>
+
+{% stylesheet %}
+  .article-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .article-card__media {
+    display: block;
+    border-radius: var(--radius-media, 0);
+    background: var(--color-surface);
+  }
+
+  .article-card__media img,
+  .article-card__placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .article-card__media img {
+    transition: transform 0.4s ease;
+  }
+
+  .article-card:hover .article-card__media img {
+    transform: scale(1.03);
+  }
+
+  .article-card__placeholder {
+    fill: currentColor;
+    opacity: 0.35;
+  }
+
+  .article-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .article-card__body > * {
+    margin: 0;
+  }
+
+  .article-card__title {
+    overflow-wrap: anywhere;
+  }
+
+  .article-card__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .article-card__link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .article-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .article-card__link:focus-visible {
+    outline: none;
+  }
+
+  .article-card__link:focus-visible::after {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .article-card__excerpt {
+    color: var(--color-muted);
+  }
+
+  @media (min-width: 750px) {
+    .article-card--featured {
+      flex-direction: row;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .article-card--featured .article-card__media {
+      flex: 0 0 58%;
+    }
+
+    .article-card--featured .article-card__body {
+      flex: 1 1 0;
+      gap: 12px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .article-card__media img {
+      transition: none;
+    }
+
+    .article-card:hover .article-card__media img {
+      transform: none;
+    }
+  }
+{% endstylesheet %}

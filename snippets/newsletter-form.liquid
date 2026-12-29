@@ -1,0 +1,164 @@
+{%- comment -%}
+  Newsletter form
+  Email sign-up that creates a customer profile tagged "newsletter".
+
+  Usage:
+    {% render 'newsletter-form', id_prefix: section.id, button_label: 'Subscribe', placeholder: 'Email address' %}
+
+  Params:
+    id_prefix    {String} required, makes the element ids unique on the page
+    button_label {String} optional, text on the submit button
+    placeholder  {String} optional, placeholder text inside the email field
+{%- endcomment -%}
+
+{%- liquid
+  assign newsletter_prefix = id_prefix | default: 'default'
+  assign newsletter_form_id = 'newsletter-form-' | append: newsletter_prefix
+  assign newsletter_input_id = 'newsletter-email-' | append: newsletter_prefix
+  assign newsletter_error_id = 'newsletter-error-' | append: newsletter_prefix
+  assign newsletter_success_id = 'newsletter-success-' | append: newsletter_prefix
+
+  assign newsletter_default_button = 'newsletter.button' | t
+  assign newsletter_default_placeholder = 'newsletter.placeholder' | t
+  assign newsletter_button = button_label | default: newsletter_default_button
+  assign newsletter_placeholder = placeholder | default: newsletter_default_placeholder
+-%}
+
+{%- form 'customer', id: newsletter_form_id, class: 'newsletter-form' -%}
+  <input type="hidden" name="contact[tags]" value="newsletter">
+
+  {%- if form.posted_successfully? -%}
+    <p class="newsletter-form__message newsletter-form__message--success" id="{{ newsletter_success_id }}" role="status" tabindex="-1" autofocus>
+      {%- render 'icon', name: 'check', class: 'newsletter-form__message-icon' -%}
+      <span>{{ 'newsletter.success' | t }}</span>
+    </p>
+  {%- else -%}
+    <div class="newsletter-form__row">
+      <label class="visually-hidden" for="{{ newsletter_input_id }}">{{ 'newsletter.label' | t }}</label>
+      <input
+        class="newsletter-form__input"
+        id="{{ newsletter_input_id }}"
+        type="email"
+        name="contact[email]"
+        value="{% if form.errors %}{{ form.email | escape }}{% endif %}"
+        placeholder="{{ newsletter_placeholder | escape }}"
+        autocomplete="email"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        required
+        aria-required="true"
+        {% if form.errors %}
+          aria-invalid="true"
+          aria-describedby="{{ newsletter_error_id }}"
+          autofocus
+        {% endif %}
+      >
+      <button type="submit" class="button newsletter-form__button">
+        {{- newsletter_button | escape -}}
+      </button>
+    </div>
+
+    {%- if form.errors -%}
+      <p class="newsletter-form__message newsletter-form__message--error" id="{{ newsletter_error_id }}" role="alert">
+        {%- for field in form.errors -%}
+          <span>
+            {%- if field == 'form' -%}
+              {{ form.errors.messages[field] }}
+            {%- else -%}
+              {{ form.errors.translated_fields[field] | capitalize }} {{ form.errors.messages[field] }}
+            {%- endif -%}
+          </span>
+        {%- else -%}
+          <span>{{ 'newsletter.error' | t }}</span>
+        {%- endfor -%}
+      </p>
+    {%- endif -%}
+  {%- endif -%}
+{%- endform -%}
+
+{% stylesheet %}
+  .newsletter-form {
+    width: 100%;
+    max-width: 480px;
+    margin: 0;
+  }
+
+  .text-center .newsletter-form {
+    margin-inline: auto;
+  }
+
+  .newsletter-form__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .newsletter-form__input {
+    flex: 1 1 200px;
+    min-width: 0;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 16px;
+    font: inherit;
+    font-size: max(16px, 1em);
+    color: inherit;
+    background: transparent;
+    border: 1px solid rgb(var(--color-foreground-rgb, 0 0 0) / 0.55);
+    border-radius: var(--radius-input, 8px);
+    appearance: none;
+  }
+
+  .newsletter-form__input::placeholder {
+    color: inherit;
+    opacity: 0.7;
+  }
+
+  .newsletter-form__input:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .newsletter-form__input[aria-invalid='true'] {
+    border-color: var(--color-error, #b42318);
+  }
+
+  .newsletter-form__button {
+    flex: 0 0 auto;
+    min-height: 48px;
+  }
+
+  .newsletter-form__message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 12px 0 0;
+    font-size: 0.9375rem;
+  }
+
+  .newsletter-form__message--error {
+    color: var(--color-error, #b42318);
+  }
+
+  .newsletter-form__message--success {
+    margin-top: 0;
+  }
+
+  .newsletter-form__message--success:focus {
+    outline: none;
+  }
+
+  .newsletter-form__message-icon {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    color: var(--color-success, #1a7f37);
+  }
+
+  @media (max-width: 479px) {
+    .newsletter-form__button {
+      flex: 1 1 100%;
+    }
+  }
+{% endstylesheet %}

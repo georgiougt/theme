@@ -1,0 +1,171 @@
+{%- comment -%}
+  Gaia pagination.
+
+  {% render 'pagination', paginate: paginate %}
+
+  Optional params:
+    mode      'numbered' (default) | 'load_more' | 'infinite'
+    position  'after' (default) | 'before'   (only used by load_more / infinite:
+              'before' prints the "Load previous" link that goes above the list)
+
+  Every mode prints real links, so paging works without JavaScript.
+  assets/facets.js turns the load_more / infinite links into in-place loading.
+{%- endcomment -%}
+
+{%- liquid
+  assign mode = mode | default: 'numbered'
+  assign position = position | default: 'after'
+-%}
+
+{%- if mode == 'numbered' -%}
+  {%- if paginate.pages > 1 -%}
+    {%- assign current_page = paginate.current_page | append: '' -%}
+    <nav class="pagination" aria-label="{{ 'pagination.label' | t }}">
+      <ul class="pagination__list" role="list">
+        {%- if paginate.previous -%}
+          <li>
+            <a
+              class="pagination__link pagination__link--arrow"
+              href="{{ paginate.previous.url }}"
+              rel="prev"
+              aria-label="{{ 'pagination.previous' | t }}"
+            >
+              {%- render 'icon', name: 'chevron-left' -%}
+            </a>
+          </li>
+        {%- endif -%}
+
+        {%- for part in paginate.parts -%}
+          <li>
+            {%- if part.is_link -%}
+              <a class="pagination__link" href="{{ part.url }}" aria-label="{{ 'pagination.page' | t: number: part.title }}">
+                {{- part.title -}}
+              </a>
+            {%- elsif part.title == current_page -%}
+              <span
+                class="pagination__link pagination__link--current"
+                aria-current="page"
+                aria-label="{{ 'pagination.current_page' | t: number: part.title }}"
+              >
+                {{- part.title -}}
+              </span>
+            {%- else -%}
+              <span class="pagination__gap" aria-hidden="true">{{ part.title }}</span>
+            {%- endif -%}
+          </li>
+        {%- endfor -%}
+
+        {%- if paginate.next -%}
+          <li>
+            <a
+              class="pagination__link pagination__link--arrow"
+              href="{{ paginate.next.url }}"
+              rel="next"
+              aria-label="{{ 'pagination.next' | t }}"
+            >
+              {%- render 'icon', name: 'chevron-right' -%}
+            </a>
+          </li>
+        {%- endif -%}
+      </ul>
+    </nav>
+  {%- endif -%}
+
+{%- elsif position == 'before' -%}
+  <div class="pagination-more pagination-more--previous" data-load-previous>
+    {%- if paginate.previous -%}
+      <a class="button button--secondary" href="{{ paginate.previous.url }}" rel="prev" data-load-previous-link>
+        {{- 'pagination.load_previous' | t -}}
+      </a>
+    {%- endif -%}
+  </div>
+
+{%- else -%}
+  <div class="pagination-more" data-load-more>
+    {%- if paginate.pages > 1 -%}
+      {%- liquid
+        assign shown = paginate.current_offset | plus: paginate.page_size
+        if shown > paginate.items
+          assign shown = paginate.items
+        endif
+      -%}
+      <p class="pagination-more__status text-small text-muted">
+        {{- 'pagination.showing' | t: shown: shown, total: paginate.items -}}
+      </p>
+      {%- if paginate.next -%}
+        <a class="button button--secondary" href="{{ paginate.next.url }}" rel="next" data-load-more-link>
+          {{- 'pagination.load_more' | t -}}
+        </a>
+      {%- endif -%}
+    {%- endif -%}
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .pagination {
+    margin-block-start: 40px;
+  }
+
+  .pagination__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pagination__link,
+  .pagination__gap {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    padding-inline: 8px;
+    border-radius: var(--radius-button, 8px);
+    color: inherit;
+    font-size: 0.9375rem;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .pagination__link {
+    border: 1px solid transparent;
+  }
+
+  a.pagination__link:hover {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .pagination__link--current {
+    border-color: var(--color-foreground);
+    font-weight: 600;
+  }
+
+  .pagination__gap {
+    min-width: 24px;
+    color: var(--color-muted);
+  }
+
+  .pagination-more {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    margin-block-start: 40px;
+  }
+
+  .pagination-more--previous {
+    margin-block: 0 24px;
+  }
+
+  .pagination-more:empty {
+    display: none;
+  }
+
+  .pagination-more__status {
+    margin: 0;
+  }
+{% endstylesheet %}

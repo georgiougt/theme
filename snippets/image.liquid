@@ -1,38 +1,53 @@
-{%- doc -%}
-  Renders the <img> element using provided image object
+{%- comment -%}
+  Responsive image.
 
-  @param {object} image - image object
-  @param {number} [height] - custom image height
-  @param {string} [class] - additional classes
-  @param {string} [text_fallback] - text to display if image is blank
-  @param {boolean} [unset_image_tag] - if true, ignores the image focal point
-  @param {string} [style] - additional styles
-  @param {string} [alt_text_fallback] - Optional text to display if image alt text is blank
+  Usage:
+    {% render 'image', image: img, sizes: '(min-width: 990px) 25vw, 50vw', class: '', loading: 'lazy',
+       ratio: nil, alt: nil, fetchpriority: nil, placeholder: 'image' %}
 
-  @example
-  {% render 'image', image: product.featured_image, height: 300, class: 'product-image' %}
-{%- enddoc -%}
-{% if image != blank %}
-  {% assign image_height = height | default: image.height %}
-  {% assign image_height_2x = height | default: image_height | times: 2 %}
-  {% assign image_height_3x = height | default: image_height | times: 3 %}
-  {% assign image_alt_text = image.alt | default: alt_text_fallback | default: '' %}
+  image          image, media or variant object (anything image_url accepts)
+  sizes          value of the sizes attribute (default 100vw)
+  class          extra classes for the <img> / placeholder <svg>
+  loading        'lazy' (default) or 'eager'
+  ratio          optional CSS aspect-ratio (for example '1 / 1'); the image is then cropped to fill it
+  alt            optional alternative text (defaults to the image's own alt text)
+  fetchpriority  optional, 'high' for the first image on screen
+  placeholder    name of the placeholder drawing shown when image is blank (default 'image')
 
-  {% capture image_srcset -%}
-    {{ image | image_url: height: image_height }} 1x, {{ image | image_url: height: image_height_2x }} 2x, {{ image | image_url: height: image_height_3x }} 3x
-  {%- endcapture %}
-
-  {% assign style_value = style | default: '' %}
-
-  {% if unset_image_tag %}
-    {% assign style_value = style_value | append: 'object-position: inherit;' %}
-  {% endif %}
-
-  {{
+  Width and height attributes are always present, so the image never shifts the layout.
+{%- endcomment -%}
+{%- liquid
+  assign img_loading = loading | default: 'lazy'
+  assign img_sizes = sizes | default: '100vw'
+  assign img_alt = alt | default: image.alt | default: ''
+  assign img_class = class | default: ''
+  assign img_decoding = 'async'
+  if img_loading == 'eager'
+    assign img_decoding = nil
+  endif
+  assign img_style = nil
+  if ratio != blank
+    assign img_style = 'aspect-ratio: ' | append: ratio | append: '; object-fit: cover; width: 100%;'
+  endif
+-%}
+{%- if image != blank -%}
+  {{-
     image
-    | image_url: height: image_height
-    | image_tag: class: class, srcset: image_srcset, style: style_value, alt: image_alt_text
-  }}
-{% elsif text_fallback %}
-  {{ text_fallback }}
-{% endif %}
+    | image_url: width: 3840
+    | image_tag:
+      widths: '180, 360, 540, 720, 900, 1080, 1296, 1512, 1728, 2048, 2560, 3200',
+      sizes: img_sizes,
+      class: img_class,
+      loading: img_loading,
+      decoding: img_decoding,
+      fetchpriority: fetchpriority,
+      style: img_style,
+      alt: img_alt
+  -}}
+{%- else -%}
+  {%- liquid
+    assign placeholder_name = placeholder | default: 'image'
+    assign placeholder_class = 'placeholder-svg ' | append: img_class | strip
+  -%}
+  {{- placeholder_name | placeholder_svg_tag: placeholder_class -}}
+{%- endif -%}

@@ -1,0 +1,241 @@
+{%- comment -%}
+  Cart drawer (slide-out cart).
+  Rendered once from layout/theme.liquid when the cart type is "drawer".
+  Everything inside [data-cart-drawer-inner] is re-rendered by assets/cart.js
+  after each cart change (Section Rendering API, section id "cart-drawer").
+{%- endcomment -%}
+
+{%- liquid
+  assign cart_is_empty = true
+  if cart.item_count > 0
+    assign cart_is_empty = false
+  endif
+  assign empty_link = section.settings.empty_button_link | default: routes.all_products_collection_url
+-%}
+
+{%- comment -%} Styles and scripts of the cart add-ons: once, outside the re-rendered area. {%- endcomment -%}
+{%- render 'free-shipping-bar', only: 'assets' -%}
+{%- render 'cart-timer', only: 'assets' -%}
+{%- render 'cart-upsells', only: 'assets' -%}
+
+<gaia-drawer id="cart-drawer" class="drawer cart-drawer" data-side="right">
+  <div class="drawer__overlay" data-drawer-close></div>
+  <div class="drawer__panel cart-drawer__panel" role="dialog" aria-modal="true" aria-label="{{ 'cart.title' | t }}">
+    <div
+      class="cart-drawer__inner{% if cart_is_empty %} cart-drawer--empty{% endif %}"
+      data-cart-drawer-inner
+      data-section-id="{{ section.id }}"
+      data-cart-empty="{{ cart_is_empty }}"
+    >
+      <div class="drawer__header cart-drawer__header">
+        <h2 class="cart-drawer__title h4">
+          <span>{{ 'cart.title' | t }}</span>
+          <span class="cart-drawer__count" data-cart-count{% if cart_is_empty %} hidden{% endif %}>{{ cart.item_count }}</span>
+        </h2>
+        <button
+          type="button"
+          class="drawer__close cart-drawer__close"
+          data-drawer-close
+          data-cart-focus-fallback
+          aria-label="{{ 'cart.close' | t }}"
+        >
+          {%- render 'icon', name: 'close' -%}
+        </button>
+      </div>
+
+      {%- if cart_is_empty -%}
+        <div class="cart-drawer__empty">
+          <p class="cart-drawer__empty-title h4">{{ 'cart.empty_title' | t }}</p>
+          <p class="cart-drawer__empty-text text-muted">{{ 'cart.empty_text' | t }}</p>
+          <a class="button" href="{{ empty_link }}">{{ 'cart.continue_shopping' | t }}</a>
+          {%- if shop.customer_accounts_enabled and customer == blank -%}
+            <p class="cart-drawer__login text-small text-muted">
+              {{ 'cart.login_prompt_html' | t: link: routes.account_login_url }}
+            </p>
+          {%- endif -%}
+        </div>
+      {%- else -%}
+        <div class="cart-drawer__notices">
+          {%- render 'free-shipping-bar', only: 'markup' -%}
+          {%- render 'cart-timer', only: 'markup' -%}
+        </div>
+
+        <div class="drawer__body cart-drawer__body" data-cart-scroll>
+          {%- render 'cart-items', context: 'drawer' -%}
+          {%- render 'cart-upsells', only: 'markup' -%}
+        </div>
+
+        <div class="drawer__footer cart-drawer__footer">
+          {%- render 'cart-summary',
+            context: 'drawer',
+            section_id: section.id,
+            show_dynamic_checkout: false,
+            show_view_cart: section.settings.show_view_cart
+          -%}
+        </div>
+      {%- endif -%}
+    </div>
+  </div>
+</gaia-drawer>
+
+<script type="application/json" data-cart-strings>
+  {
+    "itemAdded": {{ 'cart.js.item_added' | t | json }},
+    "itemRemoved": {{ 'cart.js.item_removed' | t | json }},
+    "cartUpdated": {{ 'cart.js.cart_updated' | t | json }},
+    "error": {{ 'cart.js.error' | t | json }},
+    "discountApplied": {{ 'cart.js.discount_applied' | t | json }},
+    "discountRemoved": {{ 'cart.js.discount_removed' | t | json }},
+    "discountNotApplicable": {{ 'cart.js.discount_not_applicable' | t | json }}
+  }
+</script>
+
+{% stylesheet %}
+  .cart-drawer .cart-drawer__panel {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .cart-drawer__inner {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  .cart-drawer .cart-drawer__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .cart-drawer__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .cart-drawer__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    font-family: var(--font-body--family);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .cart-drawer .cart-drawer__close {
+    position: static;
+    flex: none;
+    margin-inline-end: -8px;
+  }
+
+  .cart-drawer__notices {
+    flex: none;
+  }
+
+  .cart-drawer .cart-drawer__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .cart-drawer .cart-drawer__footer {
+    flex: none;
+    max-height: 62%;
+    margin: 0;
+    padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--color-border);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .cart-drawer__empty {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+
+  .cart-drawer__empty-title,
+  .cart-drawer__empty-text,
+  .cart-drawer__login {
+    margin: 0;
+  }
+
+  .cart-drawer__empty .button {
+    margin-top: 8px;
+  }
+
+  .cart-drawer__login a {
+    color: inherit;
+  }
+
+  /* Short screens (for example a phone held sideways): let the whole cart scroll as one. */
+  @media (max-height: 560px) {
+    .cart-drawer__inner {
+      overflow-y: auto;
+    }
+
+    .cart-drawer .cart-drawer__body {
+      flex: none;
+      overflow: visible;
+    }
+
+    .cart-drawer .cart-drawer__footer {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Cart drawer",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "The slide-out cart. Choose between the drawer and a cart page, and turn the order note and discount code field on or off, in Theme settings > Cart. The free shipping bar, timer, upsells, savings banner, terms checkbox and trust badges are set up in Theme settings > CRO: Cart."
+    },
+    {
+      "type": "url",
+      "id": "empty_button_link",
+      "label": "Empty cart button link",
+      "info": "Where the Continue shopping button takes customers when the cart is empty. Leave empty to link to all products."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_view_cart",
+      "label": "Show a View cart link under the checkout button",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

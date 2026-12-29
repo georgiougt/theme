@@ -1,272 +1,119 @@
 <!doctype html>
-<html
-  {% if request.design_mode %}
-    class="shopify-design-mode"
-  {% endif %}
-  lang="{{ request.locale.iso_code }}"
->
+<html class="no-js" lang="{{ request.locale.iso_code }}">
   <head>
-    {%- if settings.favicon != blank -%}
-      <link
-        rel="icon"
-        type="image/png"
-        href="{{ settings.favicon | image_url: width: 32, height: 32 }}"
-      >
-    {%- endif -%}
-
-    {% comment %}
-      Opt into cross-document (MPA) view transitions and hold first paint until #MainContent
-      parses, so the transition runs consistently.
-      Both are gated on the same settings as the view-transitions.js opt-out switch (see snippets/scripts.liquid).
-    {% endcomment %}
-    {% if settings.transition_to_main_product or settings.page_transition_enabled %}
-      {% style %}
-        @media (prefers-reduced-motion: no-preference) {
-          @view-transition {
-            navigation: auto;
-          }
-        }
-      {% endstyle %}
-      <link
-        rel="expect"
-        href="#MainContent"
-        blocking="render"
-        id="view-transition-render-blocker"
-      >
-    {% endif %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
     {%- render 'meta-tags' -%}
-    {%- render 'stylesheets' -%}
-    {%- render 'fonts' -%}
-    {%- render 'scripts' -%}
-    {%- render 'theme-styles-variables' -%}
-    {%- render 'color-palette' -%}
 
-    {%- comment -%}
-      Overlay header (transparent over the first section, solid sticky bar once scrolled). Base rules live in
-      assets/base.css and only apply while #header-group carries the class "cro-header-overlay".
-      Theme settings > CRO: Header, fonts & SEO > Header overlay (all with code fallbacks):
-        cro_header_overlay_enable      (checkbox, default on) - off: the Header section's own settings take over
-        cro_header_overlay_pages       (select, default home) - all pages / home page only
-        cro_header_sticky_enable       (checkbox, default on) - solid bar follows the visitor when scrolling
-        cro_header_scroll_threshold    (range, default 40)    - px scrolled before the solid sticky bar appears
-        cro_header_top_bg              (color, blank)         - optional background before scrolling
-        cro_header_menu_panel_bg       (color, blank)         - optional open desktop menu panel background before scrolling
-        cro_header_scrolled_bg         (color, default palette foreground) - sticky bar background
-        cro_header_scrolled_shadow     (checkbox, default on) - shadow under the sticky bar
-        cro_header_text_color          (color, default #ffffff) - text/icons before scrolling
-        cro_header_text_color_scrolled (color, default palette background; blank = same as above) - text/icons in the sticky bar
-      Values are passed as CSS custom properties on #header-group.
-    {%- endcomment -%}
     {%- liquid
-      assign cro_header_overlay = true
-      if settings.cro_header_overlay_enable == false
-        assign cro_header_overlay = false
+      # Font files are served by the Shopify font CDN. System fonts need no download.
+      assign body_font = settings.type_body_font
+      assign heading_font = settings.type_heading_font
+      assign preload_heading_font = true
+      if heading_font.system?
+        assign preload_heading_font = false
       endif
-      assign cro_header_overlay_pages = settings.cro_header_overlay_pages | default: 'home'
-      if cro_header_overlay_pages == 'home' and template.name != 'index'
-        assign cro_header_overlay = false
+      if heading_font.family == body_font.family and heading_font.weight == body_font.weight and heading_font.style == body_font.style
+        assign preload_heading_font = false
       endif
-      assign cro_header_sticky = true
-      if settings.cro_header_sticky_enable == false
-        assign cro_header_sticky = false
-      endif
-      assign cro_header_scroll_threshold = settings.cro_header_scroll_threshold | default: 40 | plus: 0
-      if cro_header_scroll_threshold < 0
-        assign cro_header_scroll_threshold = 0
-      endif
-      assign cro_header_scrolled_bg = settings.cro_header_scrolled_bg | default: settings.color_palette.foreground
-      assign cro_header_text_color = settings.cro_header_text_color | default: '#ffffff' | downcase
-      capture cro_header_style
-        if cro_header_scrolled_bg != blank
-          echo '--cro-header-scrolled-bg: ' | append: cro_header_scrolled_bg | append: ';'
-        endif
-        if cro_header_text_color != '#ffffff'
-          echo '--cro-header-text: ' | append: cro_header_text_color | append: ';'
-        endif
-        if settings.cro_header_text_color_scrolled != blank
-          echo '--cro-header-text-scrolled: ' | append: settings.cro_header_text_color_scrolled | append: ';'
-        endif
-        if settings.cro_header_top_bg != blank
-          echo '--cro-header-top-bg: ' | append: settings.cro_header_top_bg | append: ';'
-        endif
-        if settings.cro_header_menu_panel_bg != blank
-          echo '--cro-header-menu-panel-bg: ' | append: settings.cro_header_menu_panel_bg | append: ';'
-        endif
-        if settings.cro_header_scrolled_shadow == false
-          echo '--cro-header-scrolled-shadow: none;'
-        endif
-      endcapture
-      assign cro_header_style = cro_header_style | strip
     -%}
+    {%- unless body_font.system? and heading_font.system? %}
+    <link rel="preconnect" href="https://fonts.shopifycdn.com" crossorigin>
+    {%- endunless %}
+    {%- unless body_font.system? %}
+    {{ body_font | font_url | preload_tag: as: 'font', type: 'font/woff2', crossorigin: 'anonymous' }}
+    {%- endunless %}
+    {%- if preload_heading_font %}
+    {{ heading_font | font_url | preload_tag: as: 'font', type: 'font/woff2', crossorigin: 'anonymous' }}
+    {%- endif %}
 
-    {% if request.design_mode %}
-      {%- render 'theme-editor' -%}
-    {% endif %}
+    {%- comment -%} Design tokens first, then the owner's brand font so it can override the heading font. {%- endcomment -%}
+    {%- render 'css-variables' -%}
+    {%- render 'fonts' -%}
+
+    {{ 'theme.css' | asset_url | stylesheet_tag: preload: true }}
+
+    <script>
+      document.documentElement.classList.remove('no-js');
+      document.documentElement.classList.add('js');
+
+      window.Gaia = window.Gaia || {};
+      Gaia.routes = {
+        root: {{ routes.root_url | json }},
+        cart: {{ routes.cart_url | json }},
+        cartAdd: {{ routes.cart_add_url | json }},
+        cartChange: {{ routes.cart_change_url | json }},
+        cartUpdate: {{ routes.cart_update_url | json }},
+        cartClear: {{ routes.cart_clear_url | json }},
+        predictiveSearch: {{ routes.predictive_search_url | json }},
+        search: {{ routes.search_url | json }},
+        productRecommendations: {{ routes.product_recommendations_url | json }}
+      };
+      Gaia.moneyFormat = {{ shop.money_format | json }};
+      Gaia.strings = {
+        close: {{ 'accessibility.close' | t | json }},
+        loading: {{ 'accessibility.loading' | t | json }},
+        quantity: {{ 'accessibility.quantity' | t | json }},
+        decreaseQuantity: {{ 'accessibility.decrease_quantity' | t | json }},
+        increaseQuantity: {{ 'accessibility.increase_quantity' | t | json }},
+        error: {{ 'general.error' | t | json }},
+        networkError: {{ 'general.network_error' | t | json }}
+      };
+      Gaia.settings = {
+        cartType: {{ settings.cart_type | default: 'drawer' | json }},
+        animations: {{ settings.animations_enabled | json }},
+        designMode: {{ request.design_mode | json }}
+      };
+    </script>
+    <script src="{{ 'theme.js' | asset_url }}" defer></script>
+    <script src="{{ 'cart.js' | asset_url }}" defer></script>
 
     {{ content_for_header }}
   </head>
 
-  <body class="page-width-{{ settings.page_width }} card-hover-effect-{{ settings.card_hover_effect }}{% if settings.cro_card_image_ratio == 'block' %} cro-card-image-native{% endif %}">
-    {% render 'skip-to-content-link', href: '#MainContent', text: 'accessibility.skip_to_text' %}
+  {%- liquid
+    assign body_class = 'template-' | append: template.name
+    if template.suffix != blank
+      assign body_class = body_class | append: ' template-' | append: template.name | append: '-' | append: template.suffix
+    endif
+    if settings.cart_type == 'page'
+      assign body_class = body_class | append: ' cart-type-page'
+    else
+      assign body_class = body_class | append: ' cart-type-drawer'
+    endif
+    if settings.animations_enabled
+      assign body_class = body_class | append: ' animations-enabled'
+    endif
+    # Owner setting: the value block switches the store-wide card image ratio off.
+    if settings.cro_card_image_ratio == 'block'
+      assign body_class = body_class | append: ' cro-card-image-native'
+    endif
+    if request.design_mode
+      assign body_class = body_class | append: ' is-design-mode'
+    endif
+  -%}
 
-    {% render 'chat-drawer' %}
+  <body class="{{ body_class }}">
+    <a class="skip-link" href="#MainContent">{{ 'accessibility.skip_to_content' | t }}</a>
 
-    <div class="page-wrapper">
-      <div
-        id="header-group"
-        {% if cro_header_overlay %}
-          class="cro-header-overlay"
-          data-cro-sticky="{{ cro_header_sticky }}"
-          {% if cro_header_style != blank %}
-            style="{{ cro_header_style }}"
-          {% endif %}
-        {% endif %}
-      >
-        {% sections 'header-group' %}
-      </div>
+    {%- render 'header-overlay' -%}
 
-      <script>
-        (function initHeaderScrollState() {
-          // Only runs for the overlay header (Theme settings > CRO: Header, fonts & SEO > Header overlay).
-          // When it is off, the Header section's own sticky / transparent settings are in charge.
-          const overlayGroup = document.querySelector('#header-group.cro-header-overlay');
-          if (!overlayGroup || overlayGroup.dataset.croSticky === 'false') return;
-
-          const updateScroll = () => {
-            const headerGroup = document.querySelector('#header-group');
-            const headerComp = document.querySelector('header-component');
-            if (!headerGroup) return;
-            const pageWrapper = document.querySelector('.page-wrapper');
-            const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
-            const wrapperScroll = pageWrapper ? pageWrapper.scrollTop : 0;
-            const scrollTop = Math.max(winScroll, wrapperScroll);
-
-            if (scrollTop > {{ cro_header_scroll_threshold }}) {
-              headerGroup.classList.add('is-scrolled');
-            } else {
-              headerGroup.classList.remove('is-scrolled');
-              if (headerComp) {
-                headerComp.dataset.stickyState = 'inactive';
-              }
-            }
-          };
-
-          window.addEventListener('scroll', updateScroll, { passive: true });
-          document.addEventListener('scroll', updateScroll, { passive: true });
-
-          const bindWrapper = () => {
-            const pageWrapper = document.querySelector('.page-wrapper');
-            if (pageWrapper) {
-              pageWrapper.addEventListener('scroll', updateScroll, { passive: true });
-            }
-          };
-
-          if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', bindWrapper);
-          } else {
-            bindWrapper();
-          }
-          updateScroll();
-        })();
-
-        // Inline header height and menu style calculations to prevent layout shift
-        // Note: Updates in calculateHeaderGroupHeight(), updateTransparentHeaderOffset() and setHeaderMenuStyle() utilities.js should be kept in sync with this function
-        (function setHeaderHeighCustomProperties() {
-          /*
-           * Header calculation functions for maintaining CSS variables
-           * Mimic calculateHeaderGroupHeight() in utilities.js
-           */
-          const header = document.querySelector('header-component');
-          const headerGroup = document.querySelector('#header-group');
-          const hasHeaderSection = headerGroup?.querySelector('.header-section');
-
-          if (!header || !headerGroup) return;
-
-          const headerTopRow = header.querySelector('.header__row--top');
-          const headerHeight = header.offsetHeight;
-
-          // Calculate the total height of the header group
-          let headerGroupHeight = 0;
-          const children = headerGroup.children;
-          for (let i = 0; i < children.length; i++) {
-            const element = children[i];
-            if (element === header || !(element instanceof HTMLElement)) continue;
-            headerGroupHeight += element.offsetHeight;
-          }
-
-          // Check for transparent header special case
-          if (header.hasAttribute('transparent') && header.parentElement?.nextElementSibling) {
-            headerGroupHeight += headerHeight;
-          }
-
-          // Set CSS variables
-          document.body.style.setProperty('--header-height', `${headerHeight}px`);
-          document.body.style.setProperty('--header-group-height', `${headerGroupHeight}px`);
-
-          if (headerTopRow) {
-            window.requestAnimationFrame(function () {
-              document.body.style.setProperty('--top-row-height', `${headerTopRow.offsetHeight}px`);
-            });
-          }
-
-          /**
-           * Updates CSS custom properties for transparent header offset calculation
-           * Mimic updateTransparentHeaderOffset() in utilities.js
-           */
-
-          if (!hasHeaderSection || !header?.hasAttribute('transparent')) {
-            document.body.style.setProperty('--transparent-header-offset-boolean', '0');
-            return;
-          }
-
-          const hasImmediateSection = hasHeaderSection.nextElementSibling?.classList.contains('shopify-section');
-
-          const shouldApplyOffset = !hasImmediateSection ? '1' : '0';
-          document.body.style.setProperty('--transparent-header-offset-boolean', shouldApplyOffset);
-        })();
-
-        (function setHeaderMenuStyle() {
-          const headerComponent = document.querySelector('#header-component');
-          if (headerComponent) {
-            const isTouchDevice = 'ontouchstart' in window && navigator.maxTouchPoints > 0;
-            const overflowList = headerComponent?.querySelector('overflow-list');
-            const hasReachedMinimum = overflowList && overflowList.hasAttribute('minimum-reached');
-            headerComponent.dataset.menuStyle = isTouchDevice || hasReachedMinimum ? 'drawer' : 'menu';
-          }
-        })();
-      </script>
-
-      <main
-        id="MainContent"
-        class="content-for-layout"
-        role="main"
-        data-page-transition-enabled="{{ settings.page_transition_enabled }}"
-        data-product-transition="{{ settings.transition_to_main_product }}"
-        data-template="{{ template }}"
-      >
-        {{ content_for_layout }}
-      </main>
-
-      <footer>
-        {% sections 'footer-group' %}
-      </footer>
+    <div id="header-group">
+      {%- sections 'header-group' -%}
     </div>
 
-    {% render 'cart-drawer', render_wrapper: true %}
-    {% render 'theme-drawer' %}
+    <main id="MainContent" role="main" tabindex="-1">
+      {{ content_for_layout }}
+    </main>
 
-    {% render 'search-modal' %}
+    {% sections 'footer-group' %}
 
-    {% if settings.quick_add or settings.mobile_quick_add %}
-      {% render 'quick-add-modal' %}
-    {% endif %}
+    {%- if settings.cart_type == 'drawer' and template.name != 'cart' -%}
+      {%- section 'cart-drawer' -%}
+    {%- endif -%}
 
-    {% if template.name == 'product' %}
-      {% render 'sticky-add-to-cart', product: product %}
-    {% endif %}
-
-    {% render 'cro-scroll-top' %}
-    {% render 'cro-promo-popup' %}
+    {%- render 'cro-promo-popup' -%}
+    {%- render 'cro-scroll-top' -%}
   </body>
 </html>

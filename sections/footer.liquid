@@ -1,263 +1,987 @@
-
-
-{% liquid
-  if section.settings.background_color != blank
-    render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
+{%- liquid
+  assign footer_container = 'container'
+  if section.settings.width == 'narrow'
+    assign footer_container = 'container container--narrow'
+  elsif section.settings.width == 'full'
+    assign footer_container = 'container container--full'
   endif
-%}
 
-<div
-  class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
-></div>
-<div
-  class="section section--{{ section.settings.section_width }}{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
+  assign footer_id_prefix = 'footer-' | append: section.id
+-%}
+
+{%- capture footer_localization -%}
+  {%- render 'localization-form',
+    id_prefix: footer_id_prefix,
+    show_country: section.settings.enable_country_selector,
+    show_language: section.settings.enable_language_selector
+  -%}
+{%- endcapture -%}
+
+{%- liquid
+  assign footer_localization = footer_localization | strip
+
+  assign footer_show_payments = false
+  if section.settings.show_payment_icons and shop.enabled_payment_types.size > 0
+    assign footer_show_payments = true
+  endif
+
+  assign footer_show_policies = false
+  if section.settings.show_policies and shop.policies.size > 0
+    assign footer_show_policies = true
+  endif
+
+  assign footer_show_legal = false
+  if section.settings.show_copyright or section.settings.show_powered_by or section.settings.copyright_text != blank
+    assign footer_show_legal = true
+  endif
+
+  assign footer_show_tools = false
+  if footer_localization != blank or footer_show_payments
+    assign footer_show_tools = true
+  endif
+
+  assign footer_show_bottom = false
+  if footer_show_tools or footer_show_legal or footer_show_policies
+    assign footer_show_bottom = true
+  endif
+-%}
+
+<footer
+  class="section site-footer{% if section.settings.show_top_border %} site-footer--border{% endif %}{% if section.settings.mobile_accordion %} site-footer--accordion{% endif %}"
+  style="{% render 'section-vars', settings: section.settings %}"
 >
-  {% liquid
-    assign total_blocks = section.blocks.size
+  <div class="{{ footer_container }}">
+    {%- if section.blocks.size > 0 -%}
+      <div
+        class="site-footer__columns{% if section.settings.columns_desktop == 1 %} site-footer__columns--single{% endif %}"
+        style="--footer-cols: {{ section.settings.columns_desktop }};"
+      >
+        {%- for block in section.blocks -%}
+          {%- liquid
+            assign column_heading = block.settings.heading
+            assign column_heading_id = 'footer-heading-' | append: block.id
+            assign column_collapsible = false
+            if section.settings.mobile_accordion and column_heading != blank
+              if block.type == 'menu' or block.type == 'text'
+                assign column_collapsible = true
+              endif
+            endif
+          -%}
 
-    # Grid layout calculations
-    assign grid_columns = total_blocks | at_most: 4
+          {%- capture column_body -%}
+            {%- case block.type -%}
+              {%- when 'menu' -%}
+                {%- assign footer_menu = block.settings.menu -%}
+                {%- if footer_menu.links.size > 0 -%}
+                  <ul class="site-footer__menu" role="list" {% if column_heading != blank and column_collapsible == false %}aria-labelledby="{{ column_heading_id }}"{% endif %}>
+                    {%- for link in footer_menu.links -%}
+                      <li class="site-footer__menu-item">
+                        <a class="site-footer__link" href="{{ link.url }}" {% if link.current %}aria-current="page"{% endif %}>
+                          {{- link.title | escape -}}
+                        </a>
+                        {%- if link.links.size > 0 -%}
+                          <ul class="site-footer__menu site-footer__menu--nested" role="list">
+                            {%- for child_link in link.links -%}
+                              <li class="site-footer__menu-item">
+                                <a class="site-footer__link" href="{{ child_link.url }}" {% if child_link.current %}aria-current="page"{% endif %}>
+                                  {{- child_link.title | escape -}}
+                                </a>
+                              </li>
+                            {%- endfor -%}
+                          </ul>
+                        {%- endif -%}
+                      </li>
+                    {%- endfor -%}
+                  </ul>
+                {%- endif -%}
 
-    # Calculate last row counts using modulo arithmetic
-    # last_row_count = (total_blocks - 1) % N + 1
-    assign last_row_count = total_blocks | minus: 1 | modulo: 4 | plus: 1
-    assign tablet_last_row_count = total_blocks | minus: 1 | modulo: 2 | plus: 1
+              {%- when 'text' -%}
+                {%- if block.settings.text != blank -%}
+                  <div class="site-footer__text rte">{{ block.settings.text }}</div>
+                {%- endif -%}
 
-    # Check if there are orphaned elements (single item in last row)
-    assign has_isolated_grid_item_desktop = false
-    assign has_isolated_grid_item_tablet = false
+              {%- when 'newsletter' -%}
+                {%- if block.settings.text != blank -%}
+                  <div class="site-footer__text rte">{{ block.settings.text }}</div>
+                {%- endif -%}
+                {%- render 'newsletter-form',
+                  id_prefix: block.id,
+                  button_label: block.settings.button_label,
+                  placeholder: block.settings.placeholder
+                -%}
 
-    if total_blocks > 4 and last_row_count == 1
-      assign has_isolated_grid_item_desktop = true
-    endif
+              {%- when 'social' -%}
+                {%- capture footer_social -%}
+                  {%- render 'social-links', class: 'site-footer__social' -%}
+                {%- endcapture -%}
+                {%- assign footer_social = footer_social | strip -%}
+                {%- if footer_social != blank -%}
+                  {{ footer_social }}
+                {%- elsif request.design_mode -%}
+                  <p class="site-footer__hint">{{ 'footer.social_setup_hint' | t }}</p>
+                {%- endif -%}
 
-    if total_blocks == 5
-      assign has_isolated_grid_item_tablet = true
-    endif
-  %}
-  <div
-    class="
-      footer-content
-      spacing-style
-      {% if has_isolated_grid_item_desktop %}footer-content--isolated-grid-item-desktop{% endif %}
-      {% if has_isolated_grid_item_tablet %}footer-content--isolated-grid-item-tablet{% endif %}
-    "
-    style="
-      {%  render 'spacing-style', settings: section.settings %}
-      --footer-gap: {{ section.settings.gap }}px;
-      --grid-columns: {{ grid_columns }};
-      --last-row-count: {{ last_row_count }};
-      --tablet-last-row-count: {{ tablet_last_row_count }};
-    "
-  >
-    {% content_for 'blocks' %}
+              {%- when 'brand' -%}
+                {%- liquid
+                  assign brand_logo = block.settings.logo | default: settings.logo
+                  assign brand_logo_sizes = block.settings.logo_width | append: 'px'
+                -%}
+                {%- if block.settings.show_logo -%}
+                  <a class="site-footer__brand-link" href="{{ routes.root_url }}">
+                    {%- if brand_logo != blank -%}
+                      <span class="site-footer__logo" style="max-width: {{ block.settings.logo_width }}px;">
+                        {%- render 'image',
+                          image: brand_logo,
+                          sizes: brand_logo_sizes,
+                          class: 'site-footer__logo-image',
+                          loading: 'lazy',
+                          alt: shop.name
+                        -%}
+                      </span>
+                    {%- else -%}
+                      <span class="site-footer__shop-name">{{ shop.name | escape }}</span>
+                    {%- endif -%}
+                  </a>
+                {%- endif -%}
+                {%- if block.settings.text != blank -%}
+                  <div class="site-footer__text rte">{{ block.settings.text }}</div>
+                {%- endif -%}
+
+              {%- when '@app' -%}
+                {%- render block -%}
+            {%- endcase -%}
+          {%- endcapture -%}
+
+          {%- liquid
+            assign column_body = column_body | strip
+            assign column_visible = true
+            if block.type == 'social' and column_body == blank
+              assign column_visible = false
+            endif
+            assign column_wide = false
+            if block.settings.column_width == 'wide'
+              assign column_wide = true
+            endif
+          -%}
+
+          {%- if column_visible -%}
+            <div
+              class="site-footer__column site-footer__column--{{ block.type | remove: '@' }}{% if column_wide %} site-footer__column--wide{% endif %}{% if column_collapsible %} site-footer__column--collapsible{% endif %}"
+              {% unless block.type == '@app' %}
+                {{ block.shopify_attributes }}
+              {% endunless %}
+            >
+              {%- if column_collapsible -%}
+                <footer-collapsible>
+                  <details class="site-footer__details" open>
+                    <summary class="site-footer__heading site-footer__summary">
+                      <span>{{ column_heading | escape }}</span>
+                      {%- render 'icon', name: 'chevron-down', class: 'site-footer__summary-icon' -%}
+                    </summary>
+                    <div class="site-footer__details-body">{{ column_body }}</div>
+                  </details>
+                </footer-collapsible>
+              {%- else -%}
+                {%- if column_heading != blank -%}
+                  <h2 class="site-footer__heading" id="{{ column_heading_id }}">{{ column_heading | escape }}</h2>
+                {%- endif -%}
+                {{ column_body }}
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+
+    {%- if footer_show_bottom -%}
+      <div class="site-footer__bottom{% if section.blocks.size > 0 %} site-footer__bottom--divided{% endif %}">
+        {%- if footer_show_tools -%}
+          <div class="site-footer__row">
+            {%- if footer_localization != blank -%}
+              <div class="site-footer__localization">{{ footer_localization }}</div>
+            {%- endif -%}
+
+            {%- if footer_show_payments -%}
+              <div class="site-footer__payments">
+                <span class="visually-hidden" id="footer-payments-{{ section.id }}">{{ 'footer.payment_methods' | t }}</span>
+                <ul class="site-footer__payment-list" role="list" aria-labelledby="footer-payments-{{ section.id }}">
+                  {%- for payment_type in shop.enabled_payment_types -%}
+                    <li class="site-footer__payment-item">
+                      {{ payment_type | payment_type_svg_tag: class: 'site-footer__payment-icon' }}
+                    </li>
+                  {%- endfor -%}
+                </ul>
+              </div>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+
+        {%- if footer_show_legal or footer_show_policies -%}
+          <div class="site-footer__row">
+            {%- if footer_show_legal -%}
+              <p class="site-footer__copyright">
+                {%- if section.settings.show_copyright -%}
+                  <span>&copy; {{ 'now' | date: '%Y' }} <a class="site-footer__link" href="{{ routes.root_url }}">{{ shop.name | escape }}</a></span>
+                {%- endif -%}
+                {%- if section.settings.copyright_text != blank -%}
+                  <span>{{ section.settings.copyright_text }}</span>
+                {%- endif -%}
+                {%- if section.settings.show_powered_by -%}
+                  <span>{{ powered_by_link }}</span>
+                {%- endif -%}
+              </p>
+            {%- endif -%}
+
+            {%- if footer_show_policies -%}
+              <ul class="site-footer__policies" role="list" aria-label="{{ 'footer.policies' | t | escape }}">
+                {%- for policy in shop.policies -%}
+                  {%- if policy != blank -%}
+                    <li class="site-footer__policy">
+                      <a class="site-footer__link" href="{{ policy.url }}">{{ policy.title | escape }}</a>
+                    </li>
+                  {%- endif -%}
+                {%- endfor -%}
+              </ul>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
   </div>
-</div>
+</footer>
 
 {% stylesheet %}
-  .footer-content {
-    contain: content;
-    content-visibility: auto;
+  .site-footer {
+    --footer-line: rgb(var(--color-foreground-rgb, 0 0 0) / 0.14);
+    --footer-muted: rgb(var(--color-foreground-rgb, 0 0 0) / 0.75);
+  }
+
+  .site-footer--border {
+    border-top: 1px solid var(--footer-line);
+  }
+
+  /* Columns */
+  .site-footer__columns {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--footer-gap);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
   }
 
-  .footer-content .menu__heading__default {
+  .site-footer__column {
+    min-width: 0;
+  }
+
+  .site-footer__heading {
+    margin: 0 0 14px;
+    font-family: var(--font-heading--family);
+    font-style: var(--font-heading--style);
     font-weight: var(--font-heading--weight);
+    font-size: 1rem;
+    line-height: 1.3;
+    letter-spacing: var(--heading-spacing, normal);
+    text-transform: var(--heading-case, none);
+    color: inherit;
   }
 
-  @media screen and (min-width: 750px) and (max-width: 989px) {
-    .footer-content {
-      grid-template-columns: repeat(min(var(--grid-columns), 3), 1fr);
-      grid-auto-flow: row;
+  .site-footer__menu {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer__menu--nested {
+    padding-left: 14px;
+  }
+
+  .site-footer__menu-item {
+    margin: 0;
+    padding: 0;
+  }
+
+  .site-footer__link,
+  .site-footer__copyright a {
+    color: inherit;
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+
+  .site-footer__link:hover,
+  .site-footer__copyright a:hover,
+  .site-footer__link[aria-current='page'] {
+    text-decoration: underline;
+  }
+
+  .site-footer__link:focus-visible,
+  .site-footer__copyright a:focus-visible,
+  .site-footer__brand-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .site-footer__menu .site-footer__link {
+    display: inline-block;
+    padding-block: 7px;
+    color: var(--footer-muted);
+  }
+
+  .site-footer__menu .site-footer__link:hover,
+  .site-footer__menu .site-footer__link[aria-current='page'] {
+    color: inherit;
+  }
+
+  .site-footer__text {
+    max-width: 480px;
+    color: var(--footer-muted);
+  }
+
+  .site-footer__text > :first-child {
+    margin-top: 0;
+  }
+
+  .site-footer__text > :last-child {
+    margin-bottom: 0;
+  }
+
+  .site-footer__column--newsletter .site-footer__text {
+    margin-bottom: 16px;
+  }
+
+  .site-footer__hint {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--footer-muted);
+  }
+
+  /* Brand */
+  .site-footer__brand-link {
+    display: inline-block;
+    max-width: 100%;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .site-footer__brand-link + .site-footer__text {
+    margin-top: 16px;
+  }
+
+  .site-footer__logo {
+    display: block;
+    width: 100%;
+  }
+
+  .site-footer__logo img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .site-footer__shop-name {
+    font-family: var(--font-heading--family);
+    font-style: var(--font-heading--style);
+    font-weight: var(--font-heading--weight);
+    font-size: 1.375rem;
+    line-height: 1.2;
+    text-transform: var(--heading-case, none);
+  }
+
+  /* Collapsible columns (mobile only) */
+  .site-footer__details-body {
+    padding: 0;
+  }
+
+  .site-footer__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    list-style: none;
+    cursor: default;
+  }
+
+  .site-footer__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .site-footer__summary::marker {
+    content: '';
+  }
+
+  .site-footer__summary:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .site-footer__summary-icon {
+    display: none;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    transition: transform 0.2s ease;
+  }
+
+  @media (max-width: 749px) {
+    .site-footer--accordion .site-footer__columns {
+      gap: 0;
     }
 
-    .footer-content[style*='--grid-columns: 4'] {
-      grid-template-columns: repeat(2, 1fr);
+    .site-footer--accordion .site-footer__column {
+      padding-block: 24px;
     }
 
-    .footer-content--isolated-grid-item-tablet > :last-child {
-      grid-column: 1 / -1;
+    .site-footer--accordion .site-footer__column:first-child {
+      padding-top: 0;
+    }
+
+    .site-footer--accordion .site-footer__column + .site-footer__column {
+      border-top: 1px solid var(--footer-line);
+    }
+
+    .site-footer--accordion .site-footer__column--collapsible {
+      padding-block: 0;
+    }
+
+    .js .site-footer__summary {
+      min-height: 56px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .js .site-footer__summary-icon {
+      display: block;
+    }
+
+    .js .site-footer__details[open] .site-footer__summary-icon {
+      transform: rotate(180deg);
+    }
+
+    .js .site-footer__details-body {
+      padding-bottom: 20px;
+    }
+
+    .no-js .site-footer--accordion .site-footer__column--collapsible {
+      padding-block: 24px;
     }
   }
 
-  @media screen and (min-width: 990px) {
-    .footer-content {
-      grid-template-columns: repeat(var(--grid-columns), 1fr);
+  /* Bottom bar */
+  .site-footer__bottom {
+    display: grid;
+    gap: 20px;
+    font-size: 0.8125rem;
+  }
+
+  .site-footer__bottom--divided {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--footer-line);
+  }
+
+  .site-footer__row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .site-footer__localization {
+    max-width: 100%;
+  }
+
+  .site-footer__payment-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer__payment-item {
+    display: flex;
+    margin: 0;
+    padding: 0;
+  }
+
+  .site-footer__payment-icon {
+    display: block;
+    width: 38px;
+    height: 24px;
+  }
+
+  .site-footer__copyright {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    color: var(--footer-muted);
+  }
+
+  .site-footer__policies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--footer-muted);
+  }
+
+  .site-footer__policy {
+    margin: 0;
+    padding: 0;
+  }
+
+  .site-footer__policies .site-footer__link {
+    display: inline-block;
+    padding-block: 4px;
+  }
+
+  @media (min-width: 750px) {
+    .site-footer__columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px 32px;
     }
 
-    /* Single item centered */
-    .footer-content[style*='--grid-columns: 1'] {
-      justify-items: center;
+    .site-footer__column--wide {
+      grid-column: span 2;
     }
 
-    .footer-content--isolated-grid-item-desktop > :last-child {
-      grid-column: 1 / -1;
+    .site-footer__row {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px 32px;
+    }
+
+    .site-footer__policies {
+      justify-content: flex-end;
+    }
+  }
+
+  @media (min-width: 990px) {
+    .site-footer__columns {
+      grid-template-columns: repeat(var(--footer-cols, 4), minmax(0, 1fr));
+      gap: 48px 40px;
+    }
+
+    .site-footer__columns--single .site-footer__column--wide {
+      grid-column: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-footer__summary-icon {
+      transition: none;
     }
   }
 {% endstylesheet %}
 
+{% javascript %}
+  if (!customElements.get('footer-collapsible')) {
+    customElements.define(
+      'footer-collapsible',
+      class FooterCollapsible extends HTMLElement {
+        connectedCallback() {
+          this.details = this.querySelector('details');
+          this.summary = this.querySelector('summary');
+          if (!this.details || !this.summary) return;
+
+          this.desktop = window.matchMedia('(min-width: 750px)');
+          this.sync = this.sync.bind(this);
+          this.onClick = this.onClick.bind(this);
+
+          this.summary.addEventListener('click', this.onClick);
+          if (this.desktop.addEventListener) {
+            this.desktop.addEventListener('change', this.sync);
+          } else {
+            this.desktop.addListener(this.sync);
+          }
+          this.sync();
+        }
+
+        disconnectedCallback() {
+          if (!this.desktop) return;
+          if (this.summary) this.summary.removeEventListener('click', this.onClick);
+          if (this.desktop.removeEventListener) {
+            this.desktop.removeEventListener('change', this.sync);
+          } else {
+            this.desktop.removeListener(this.sync);
+          }
+        }
+
+        /* Open and inert on larger screens, closed and clickable on phones. */
+        sync() {
+          if (this.desktop.matches) {
+            this.details.open = true;
+            this.summary.setAttribute('tabindex', '-1');
+          } else {
+            this.details.open = false;
+            this.summary.removeAttribute('tabindex');
+          }
+        }
+
+        onClick(event) {
+          if (this.desktop.matches) event.preventDefault();
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
 {% schema %}
 {
-  "name": "t:names.footer",
-  "class": "section-wrapper",
-  "blocks": [
+  "name": "Footer",
+  "enabled_on": {
+    "groups": ["footer"]
+  },
+  "max_blocks": 12,
+  "settings": [
     {
-      "type": "_divider"
+      "type": "header",
+      "content": "Columns"
     },
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Columns on desktop",
+      "info": "Tablets show two columns and phones show one.",
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "checkbox",
+      "id": "mobile_accordion",
+      "label": "Collapse menus and text on phones",
+      "info": "Visitors tap a heading to open it. Only applies to blocks that have a heading.",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Bottom bar"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_copyright",
+      "label": "Show copyright line",
+      "info": "Shows the current year and your store name.",
+      "default": true
+    },
+    {
+      "type": "inline_richtext",
+      "id": "copyright_text",
+      "label": "Extra copyright text",
+      "info": "Optional. For example: All rights reserved."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_powered_by",
+      "label": "Show \"Powered by Shopify\"",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_policies",
+      "label": "Show policy links",
+      "info": "Links to the policies you added in Settings > Policies.",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_payment_icons",
+      "label": "Show payment icons",
+      "info": "Shows the payment methods your store accepts.",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_country_selector",
+      "label": "Show country/region selector",
+      "info": "Only appears when your store sells to more than one country. Manage this in Settings > Markets.",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_language_selector",
+      "label": "Show language selector",
+      "info": "Only appears when your store has more than one language. Manage this in Settings > Languages.",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Appearance"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_top_border",
+      "label": "Show a line above the footer",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Width",
+      "options": [
+        {
+          "value": "page",
+          "label": "Page width"
+        },
+        {
+          "value": "narrow",
+          "label": "Narrow"
+        },
+        {
+          "value": "full",
+          "label": "Full width"
+        }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color",
+      "info": "Leave empty to use the store colors."
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color",
+      "info": "Leave empty to use the store colors."
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    }
+  ],
+  "blocks": [
     {
       "type": "@app"
     },
     {
-      "type": "button"
-    },
-    {
-      "type": "follow-on-shop"
-    },
-    {
-      "type": "group"
-    },
-    {
-      "type": "icon"
-    },
-    {
-      "type": "image"
-    },
-    {
-      "type": "menu"
-    },
-    {
-      "type": "payment-icons"
-    },
-    {
-      "type": "text"
-    },
-    {
-      "type": "logo"
-    },
-    {
-      "type": "jumbo-text"
-    },
-    {
-      "type": "social-links"
-    },
-    {
-      "type": "email-signup"
-    }
-  ],
-  "enabled_on": {
-    "groups": ["footer"]
-  },
-  "settings": [
-    {
-      "type": "select",
-      "id": "section_width",
-      "label": "t:settings.width",
-      "options": [
+      "type": "menu",
+      "name": "Menu",
+      "settings": [
         {
-          "value": "page-width",
-          "label": "t:options.page"
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Quick links"
         },
         {
-          "value": "full-width",
-          "label": "t:options.full"
-        }
-      ],
-      "default": "page-width"
-    },
-    {
-      "type": "range",
-      "id": "gap",
-      "label": "t:settings.gap",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 0
-    },
-    {
-      "type": "color",
-      "id": "background_color",
-      "label": "t:settings.background_color",
-      "default": "{{ settings.color_palette.foreground }}"
-    },
-    {
-      "type": "header",
-      "content": "t:content.padding"
-    },
-    {
-      "type": "range",
-      "id": "padding-block-start",
-      "label": "t:settings.top",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 20
-    },
-    {
-      "type": "range",
-      "id": "padding-block-end",
-      "label": "t:settings.bottom",
-      "min": 0,
-      "max": 100,
-      "step": 1,
-      "unit": "px",
-      "default": 20
-    }
-  ],
-  "presets": [
-    {
-      "name": "t:names.footer",
-      "category": "t:categories.footer",
-      "settings": {
-        "gap": 20,
-        "padding-block-start": 36,
-        "padding-block-end": 36
-      },
-      "blocks": {
-        "newsletter-group": {
-          "type": "group",
-          "settings": {
-            "content_direction": "column",
-            "vertical_on_mobile": true,
-            "horizontal_alignment": "flex-start",
-            "vertical_alignment": "center",
-            "gap": 6,
-            "width": "fill"
-          },
-          "blocks": {
-            "newsletter-heading": {
-              "type": "text",
-              "settings": {
-                "text": "t:html_defaults.join_our_email_list",
-                "width": "100%",
-                "alignment": "left",
-                "type_preset": "h3"
-              }
+          "type": "link_list",
+          "id": "menu",
+          "label": "Menu",
+          "info": "Create and edit menus in Content > Menus.",
+          "default": "footer"
+        },
+        {
+          "type": "select",
+          "id": "column_width",
+          "label": "Column width",
+          "options": [
+            {
+              "value": "normal",
+              "label": "Standard"
             },
-            "newsletter-text": {
-              "type": "text",
-              "settings": {
-                "text": "<p>Sign up to hear about new products and updates.</p>",
-                "width": "100%",
-                "alignment": "left",
-                "type_preset": "rte"
-              }
+            {
+              "value": "wide",
+              "label": "Wide (two columns)"
             }
-          },
-          "block_order": ["newsletter-heading", "newsletter-text"]
-        },
-        "newsletter-form": {
-          "type": "email-signup",
-          "settings": {
-            "width": "fill"
-          }
+          ],
+          "default": "normal"
         }
-      },
-      "block_order": ["newsletter-group", "newsletter-form"]
+      ]
+    },
+    {
+      "type": "text",
+      "name": "Text",
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "About us"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Tell customers a little about your store, your opening hours or how to get in touch.</p>"
+        },
+        {
+          "type": "select",
+          "id": "column_width",
+          "label": "Column width",
+          "options": [
+            {
+              "value": "normal",
+              "label": "Standard"
+            },
+            {
+              "value": "wide",
+              "label": "Wide (two columns)"
+            }
+          ],
+          "default": "normal"
+        }
+      ]
+    },
+    {
+      "type": "newsletter",
+      "name": "Email signup",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Join our email list"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Sign up to hear about new products and updates.</p>"
+        },
+        {
+          "type": "text",
+          "id": "placeholder",
+          "label": "Text inside the email field",
+          "default": "Email address"
+        },
+        {
+          "type": "text",
+          "id": "button_label",
+          "label": "Button text",
+          "default": "Subscribe"
+        },
+        {
+          "type": "select",
+          "id": "column_width",
+          "label": "Column width",
+          "options": [
+            {
+              "value": "normal",
+              "label": "Standard"
+            },
+            {
+              "value": "wide",
+              "label": "Wide (two columns)"
+            }
+          ],
+          "default": "wide"
+        },
+        {
+          "type": "paragraph",
+          "content": "People who sign up are added to Customers in your Shopify admin with the tag \"newsletter\"."
+        }
+      ]
+    },
+    {
+      "type": "social",
+      "name": "Social media",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Follow us"
+        },
+        {
+          "type": "select",
+          "id": "column_width",
+          "label": "Column width",
+          "options": [
+            {
+              "value": "normal",
+              "label": "Standard"
+            },
+            {
+              "value": "wide",
+              "label": "Wide (two columns)"
+            }
+          ],
+          "default": "normal"
+        },
+        {
+          "type": "paragraph",
+          "content": "Add your social media links in Theme settings > Social media. This block stays hidden until at least one link is added."
+        }
+      ]
+    },
+    {
+      "type": "brand",
+      "name": "Logo and text",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "checkbox",
+          "id": "show_logo",
+          "label": "Show logo",
+          "info": "Your store name is shown when no logo is set.",
+          "default": true
+        },
+        {
+          "type": "image_picker",
+          "id": "logo",
+          "label": "Footer logo",
+          "info": "Optional. Leave empty to use the logo from Theme settings > Logo."
+        },
+        {
+          "type": "range",
+          "id": "logo_width",
+          "label": "Logo width",
+          "min": 40,
+          "max": 300,
+          "step": 10,
+          "unit": "px",
+          "default": 120
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Add a short description of your store here.</p>"
+        },
+        {
+          "type": "select",
+          "id": "column_width",
+          "label": "Column width",
+          "options": [
+            {
+              "value": "normal",
+              "label": "Standard"
+            },
+            {
+              "value": "wide",
+              "label": "Wide (two columns)"
+            }
+          ],
+          "default": "wide"
+        }
+      ]
     }
   ]
 }

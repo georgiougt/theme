@@ -1,0 +1,442 @@
+{%- liquid
+  assign container_class = 'container'
+  if section.settings.width == 'narrow'
+    assign container_class = 'container container--narrow'
+  elsif section.settings.width == 'full'
+    assign container_class = 'container container--full'
+  endif
+
+  assign featured = section.settings.collection
+  assign heading_tag = section.settings.heading_tag | default: 'h2'
+  assign is_carousel = false
+  if section.settings.layout == 'carousel'
+    assign is_carousel = true
+  endif
+
+  assign cols_desktop = section.settings.columns_desktop
+  assign cols_mobile = section.settings.columns_mobile | plus: 0
+  assign cols_tablet = cols_desktop | at_most: 3
+  assign desktop_vw = 100 | divided_by: cols_desktop
+  assign tablet_vw = 100 | divided_by: cols_tablet
+  assign mobile_vw = 100 | divided_by: cols_mobile
+  assign card_sizes = '(min-width: 990px) ' | append: desktop_vw | append: 'vw, (min-width: 750px) ' | append: tablet_vw | append: 'vw, ' | append: mobile_vw | append: 'vw'
+
+  assign view_all_url = routes.all_products_collection_url
+  if featured != blank
+    assign view_all_url = featured.url
+  endif
+  assign show_view_all = false
+  if section.settings.show_view_all and section.settings.view_all_label != blank
+    assign show_view_all = true
+  endif
+
+  assign placeholder_count = cols_desktop | at_most: section.settings.products_to_show
+  assign list_id = 'FeaturedCollection-' | append: section.id
+-%}
+
+<div class="section featured-collection" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    {%- if is_carousel -%}<featured-collection-carousel class="featured-collection__carousel">{%- endif -%}
+
+    <header class="section__header featured-collection__header">
+      <div class="featured-collection__intro">
+        {%- if section.settings.heading != blank -%}
+          <{{ heading_tag }} class="section__heading h2">{{ section.settings.heading | escape }}</{{ heading_tag }}>
+        {%- endif -%}
+        {%- if section.settings.description != blank -%}
+          <div class="section__subheading featured-collection__description rte">{{ section.settings.description }}</div>
+        {%- endif -%}
+      </div>
+      <div class="featured-collection__actions">
+        {%- if show_view_all -%}
+          <a class="button button--link featured-collection__view-all" href="{{ view_all_url }}">
+            {{- section.settings.view_all_label | escape -}}
+          </a>
+        {%- endif -%}
+        {%- if is_carousel -%}
+          <div class="featured-collection__arrows" data-carousel-arrows hidden>
+            <button
+              type="button"
+              class="featured-collection__arrow"
+              data-carousel-prev
+              aria-controls="{{ list_id }}"
+              aria-label="{{ 'collection.carousel_previous' | t }}"
+            >
+              {%- render 'icon', name: 'chevron-left' -%}
+            </button>
+            <button
+              type="button"
+              class="featured-collection__arrow"
+              data-carousel-next
+              aria-controls="{{ list_id }}"
+              aria-label="{{ 'collection.carousel_next' | t }}"
+            >
+              {%- render 'icon', name: 'chevron-right' -%}
+            </button>
+          </div>
+        {%- endif -%}
+      </div>
+    </header>
+
+    {%- if featured != blank and featured.products.size == 0 -%}
+      <p class="featured-collection__empty text-muted">{{ 'collection.empty_text' | t }}</p>
+    {%- else -%}
+      <ul
+        id="{{ list_id }}"
+        class="featured-collection__list{% if is_carousel %} featured-collection__list--carousel{% else %} featured-collection__list--grid{% endif %}"
+        role="list"
+        style="--cols: {{ cols_desktop }}; --cols-tablet: {{ cols_tablet }}; --cols-mobile: {{ cols_mobile }};"
+        {% if is_carousel %}
+          data-carousel-track
+          tabindex="0"
+          aria-label="{{ section.settings.heading | default: featured.title | escape }}"
+        {% endif %}
+      >
+        {%- if featured != blank -%}
+          {%- for product in featured.products limit: section.settings.products_to_show -%}
+            <li class="featured-collection__item">
+              {%- render 'product-card', product: product, sizes: card_sizes, lazy: true, show_vendor: settings.card_show_vendor, quick_add: settings.card_quick_add -%}
+            </li>
+          {%- endfor -%}
+        {%- else -%}
+          {%- for i in (1..placeholder_count) -%}
+            <li class="featured-collection__item">
+              {%- render 'product-card', product: blank, sizes: card_sizes, lazy: true, show_vendor: false, quick_add: false -%}
+            </li>
+          {%- endfor -%}
+        {%- endif -%}
+      </ul>
+    {%- endif -%}
+
+    {%- if is_carousel -%}</featured-collection-carousel>{%- endif -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  featured-collection-carousel {
+    display: block;
+  }
+
+  .featured-collection__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+
+  .featured-collection__intro {
+    min-width: 0;
+    max-width: 65ch;
+  }
+
+  .featured-collection__intro .section__heading {
+    margin-block: 0;
+  }
+
+  .featured-collection__description {
+    margin-block-start: 8px;
+    color: var(--color-muted);
+  }
+
+  .featured-collection__actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-inline-start: auto;
+  }
+
+  .featured-collection__view-all {
+    white-space: nowrap;
+  }
+
+  .featured-collection__arrows {
+    display: flex;
+    gap: 8px;
+  }
+
+  .featured-collection__arrow {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    cursor: pointer;
+  }
+
+  .featured-collection__arrow:hover:not([disabled]) {
+    border-color: var(--color-foreground);
+  }
+
+  .featured-collection__arrow[disabled] {
+    cursor: default;
+    opacity: 0.35;
+  }
+
+  .featured-collection__list {
+    --fc-gap: var(--grid-gap, 16px);
+    --fc-cols: var(--cols-mobile, 2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .featured-collection__item {
+    min-width: 0;
+  }
+
+  .featured-collection__list--grid {
+    display: grid;
+    grid-template-columns: repeat(var(--fc-cols), minmax(0, 1fr));
+    gap: calc(var(--fc-gap) * 1.5) var(--fc-gap);
+  }
+
+  .featured-collection__list--carousel {
+    display: grid;
+    grid-auto-flow: column;
+    /* A sliver of the next card stays visible on phones to hint that the row scrolls. */
+    grid-auto-columns: calc((100% - var(--fc-gap) * var(--fc-cols)) / (var(--fc-cols) + 0.2));
+    gap: var(--fc-gap);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .featured-collection__list--carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .featured-collection__list--carousel > .featured-collection__item {
+    scroll-snap-align: start;
+  }
+
+  .featured-collection__empty {
+    margin: 0;
+    padding-block: 24px;
+  }
+
+  @media screen and (min-width: 750px) {
+    .featured-collection__list {
+      --fc-cols: var(--cols-tablet, 3);
+    }
+
+    .featured-collection__list--carousel {
+      grid-auto-columns: calc((100% - var(--fc-gap) * (var(--fc-cols) - 1)) / var(--fc-cols));
+    }
+  }
+
+  @media screen and (min-width: 990px) {
+    .featured-collection__list {
+      --fc-cols: var(--cols, 4);
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  (function () {
+    if (!('customElements' in window) || customElements.get('featured-collection-carousel')) return;
+
+    class FeaturedCollectionCarousel extends HTMLElement {
+      connectedCallback() {
+        this.track = this.querySelector('[data-carousel-track]');
+        this.arrows = this.querySelector('[data-carousel-arrows]');
+        this.prev = this.querySelector('[data-carousel-prev]');
+        this.next = this.querySelector('[data-carousel-next]');
+        if (!this.track || !this.arrows || !this.prev || !this.next) return;
+
+        this.frame = 0;
+        this.update = this.update.bind(this);
+        this.schedule = this.schedule.bind(this);
+        this.onPrev = this.move.bind(this, -1);
+        this.onNext = this.move.bind(this, 1);
+
+        this.prev.addEventListener('click', this.onPrev);
+        this.next.addEventListener('click', this.onNext);
+        this.track.addEventListener('scroll', this.schedule, { passive: true });
+
+        if ('ResizeObserver' in window) {
+          this.resizeObserver = new ResizeObserver(this.schedule);
+          this.resizeObserver.observe(this.track);
+        } else {
+          window.addEventListener('resize', this.schedule);
+        }
+        this.update();
+      }
+
+      disconnectedCallback() {
+        if (!this.track) return;
+        if (this.prev) this.prev.removeEventListener('click', this.onPrev);
+        if (this.next) this.next.removeEventListener('click', this.onNext);
+        this.track.removeEventListener('scroll', this.schedule);
+        if (this.resizeObserver) this.resizeObserver.disconnect();
+        window.removeEventListener('resize', this.schedule);
+        window.cancelAnimationFrame(this.frame);
+      }
+
+      move(direction) {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var rtl = getComputedStyle(this.track).direction === 'rtl';
+        var distance = this.track.clientWidth * 0.9 * direction * (rtl ? -1 : 1);
+        this.track.scrollBy({ left: distance, behavior: reduce ? 'auto' : 'smooth' });
+      }
+
+      schedule() {
+        window.cancelAnimationFrame(this.frame);
+        this.frame = window.requestAnimationFrame(this.update);
+      }
+
+      update() {
+        var max = this.track.scrollWidth - this.track.clientWidth;
+        var position = Math.abs(this.track.scrollLeft);
+        this.arrows.hidden = max <= 1;
+        this.prev.disabled = position <= 1;
+        this.next.disabled = position >= max - 1;
+      }
+    }
+
+    customElements.define('featured-collection-carousel', FeaturedCollectionCarousel);
+  })();
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Featured collection",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Featured products"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading level",
+      "info": "Use H1 only once per page. This helps search engines understand your page.",
+      "options": [
+        { "value": "h1", "label": "H1" },
+        { "value": "h2", "label": "H2" },
+        { "value": "h3", "label": "H3" }
+      ],
+      "default": "h2"
+    },
+    {
+      "type": "richtext",
+      "id": "description",
+      "label": "Description"
+    },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Collection",
+      "info": "Until you choose a collection, example cards are shown so you can see the layout."
+    },
+    {
+      "type": "range",
+      "id": "products_to_show",
+      "label": "Number of products",
+      "min": 2,
+      "max": 24,
+      "step": 1,
+      "default": 8
+    },
+    {
+      "type": "select",
+      "id": "layout",
+      "label": "Layout",
+      "options": [
+        { "value": "grid", "label": "Grid" },
+        { "value": "carousel", "label": "Swipeable row with arrows" }
+      ],
+      "default": "grid"
+    },
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Products per row on desktop",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "select",
+      "id": "columns_mobile",
+      "label": "Products per row on mobile",
+      "options": [
+        { "value": "1", "label": "1" },
+        { "value": "2", "label": "2" }
+      ],
+      "default": "2"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_view_all",
+      "label": "Show a link to the whole collection",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "view_all_label",
+      "label": "Link text",
+      "default": "View all"
+    },
+    {
+      "type": "header",
+      "content": "Section layout"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "page"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    }
+  ],
+  "presets": [
+    {
+      "name": "Featured collection"
+    }
+  ]
+}
+{% endschema %}

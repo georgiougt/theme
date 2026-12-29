@@ -1,120 +1,478 @@
-{%- doc -%}
-  This snippet is used to render a product card.
-  It is used in the product block, featured product block, and the product card block.
-  The product object is null or when placeholders are rendered.
+{%- comment -%}
+  Product card.
 
-  @param {object} product - The product object
-  @param {object} children - The children of the product card
-  @param {object} [block] - The block object
-  @param {number} [product_card_gap] - The gap between the product card children (overrides block settings)
-  @param {string} [product_view_context] - The context in which the product card is being rendered. Used for standard events.
-{%- enddoc -%}
+  Usage:
+    {% render 'product-card',
+      product: product,
+      sizes: '(min-width: 990px) 25vw, 50vw',
+      lazy: true,
+      show_vendor: settings.card_show_vendor,
+      quick_add: settings.card_quick_add
+    %}
 
-{% assign block_settings = block.settings %}
+  product        Product object. Blank → placeholder card.
+  sizes          Optional "sizes" attribute for the card image.
+  lazy           Optional boolean, default true. Pass false for cards on the first screen.
+  show_vendor    Optional boolean.
+  quick_add      Optional boolean. Single-variant products add straight to the cart,
+                 products with options open the quick add window.
+  show_swatches  Optional boolean: colour dots when the product has colour swatches.
+  ratio          Optional CSS aspect ratio (e.g. '1 / 1'). Only used when the merchant
+                 chose "use each card's own setting" for card images (body.cro-card-image-native).
+  heading_tag    Optional tag for the title, default h3.
+{%- endcomment -%}
 
-{% style %}
-  {% if request.visual_preview_mode %}
-    product-card[data-product-transition] {
-      width: 100%;
-      min-width: 250px;
-    }
-  {% endif %}
-{% endstyle %}
-
-{% liquid
-  assign has_quick_add = false
-  if settings.quick_add and product.available
-    assign has_quick_add = true
+{%- liquid
+  assign card_sizes = sizes | default: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw'
+  assign card_loading = 'lazy'
+  if lazy == false
+    assign card_loading = 'eager'
   endif
+  assign card_heading_tag = heading_tag | default: 'h3'
+  assign card_align = settings.card_text_align | default: 'left'
+-%}
 
-  assign has_mobile_quick_add = false
-  if has_quick_add and settings.mobile_quick_add
-    assign has_mobile_quick_add = true
-  endif
-
-  assign product_card_id = 'product-card-link-' | append: block.id | append: '-' | append: product.id
-  assign product_card_gap_value = product_card_gap | default: block_settings.product_card_gap
-
-  # variant_to_link drives the featured image used by the main-product view transition.
-  assign variant_to_link = product.selected_or_first_available_variant
-
-  if settings.transition_to_main_product
-    assign featured_image = variant_to_link.featured_image
-    if featured_image == blank
-      assign featured_image = product.featured_media.preview_image
+{%- if product == blank -%}
+  <article class="product-card product-card--placeholder product-card--align-{{ card_align }}" data-product-card>
+    <div class="product-card__media"{% if ratio != blank %} style="--card-ratio: {{ ratio }};"{% endif %}>
+      {{- 'product-1' | placeholder_svg_tag: 'product-card__placeholder' -}}
+    </div>
+    <div class="product-card__info">
+      <{{ card_heading_tag }} class="product-card__title">{{ 'placeholders.product_title' | t }}</{{ card_heading_tag }}>
+      {%- render 'price', product: product, class: 'product-card__price' -%}
+    </div>
+  </article>
+{%- else -%}
+  {%- liquid
+    assign card_image = product.featured_image
+    assign card_second_image = nil
+    if settings.card_show_second_image and product.images.size > 1
+      assign card_second_image = product.images[1]
     endif
 
-    if featured_image != blank
-      assign featured_media_url = featured_image | image_url: width: 500
+    assign card_ratio = ratio
+    if card_ratio == blank and card_image
+      assign card_ratio = card_image.aspect_ratio
     endif
-  endif
 
-  assign onboarding = false
-  if product.id == empty or product == blank
-    assign onboarding = true
-  endif
-
-  if block_settings.background_color != blank
-    render 'contrast-override', background_color: block_settings.background_color, text_color: block_settings.text_color, section_id: block.id
-  endif
-%}
-
-<product-card
-  class="product-card size-style"
-  style="{% render 'size-style', settings: block_settings %}"
-  data-product-id="{{ product.id }}"
-  id="product-card-{{ block.id }}"
-  {% if settings.transition_to_main_product %}
-    data-product-transition="true"
-    data-featured-media-url="{{ featured_media_url }}"
-    on:click="/handleViewTransition"
-  {% endif %}
-  {{ block.shopify_attributes }}
-  {% if onboarding %}
-    data-placeholder="true"
-  {% endif %}
-  {%- unless onboarding -%}
-    {% # theme-check-disable-next-line UnknownFilter %}
-    view-event-payload="{{ product | standard_event_data: 'view', context: product_view_context | escape }}"
-  {%- endunless -%}
->
-  <a
-    id="{{ product_card_id | md5 }}"
-    {% unless onboarding %}
-      {% # Link to product.url so algorithmic variant relevance and tracking params are maintained. %}
-      href="{{ product.url }}"
-    {% endunless %}
-    class="product-card__link"
-    ref="productCardLink"
-    aria-label="{{ product.title | escape }}"
-  ></a>
-  <div
-    class="
-      product-card__content
-      layout-panel-flex
-      layout-panel-flex--column
-      product-grid__card
-      spacing-style
-      border-style
-      gap-style
-      {% if block_settings.background_color != blank %} color-custom-{{ block.id }}{% endif %}
-    "
-    style="
-      {% render 'border-override', settings: block_settings %}
-      {% render 'layout-panel-style', settings: block_settings %}
-      {% render 'spacing-style', settings: block_settings %}
-      {% render 'gap-style', value: product_card_gap_value, name: 'product-card-gap' %}
-      --quick-add-display: {% if has_quick_add %}flex{% else %}none{% endif %};
-      --quick-add-mobile-display: {% if has_mobile_quick_add %}flex{% else %}none{% endif %};
-      --quick-add-mobile-opacity: {% if has_mobile_quick_add %}1{% else %}0{% endif %};
-      {% if block_settings.padding-inline-start > 0 %}--zoom-out-padding-inline-start: min(var(--padding-xs), {{ block_settings.padding-inline-start | times: 0.7}}px);{% endif %}
-      {% if block_settings.padding-inline-end > 0 %}--zoom-out-padding-inline-end: min(var(--padding-xs), {{ block_settings.padding-inline-end | times: 0.7}}px);{% endif %}
-      {% if block_settings.padding-block-start > 0 %}--zoom-out-padding-block-start: min(var(--padding-xs), {{ block_settings.padding-block-start | times: 0.7}}px);{% endif %}
-      {% if block_settings.padding-block-end > 0 %}--zoom-out-padding-block-end: min(var(--padding-xs), {{ block_settings.padding-block-end | times: 0.7}}px);{% endif %}
-    "
+    assign card_on_sale = false
+    if product.compare_at_price > product.price
+      assign card_on_sale = true
+    endif
+  -%}
+  <article
+    class="product-card product-card--align-{{ card_align }}{% unless product.available %} product-card--sold-out{% endunless %}"
+    data-product-card
+    data-product-id="{{ product.id }}"
   >
-    {{ children }}
-  </div>
-</product-card>
+    <div
+      class="product-card__media{% if card_second_image %} product-card__media--hover{% endif %}"
+      {% if card_ratio != blank %}
+        style="--card-ratio: {{ card_ratio }};"
+      {% endif %}
+    >
+      {%- if card_image -%}
+        {%- render 'image', image: card_image, sizes: card_sizes, loading: card_loading, alt: card_image.alt, class: 'product-card__image' -%}
+        {%- if card_second_image -%}
+          {%- render 'image', image: card_second_image, sizes: card_sizes, loading: 'lazy', alt: '', class: 'product-card__image product-card__image--second' -%}
+        {%- endif -%}
+      {%- else -%}
+        {{- 'product-1' | placeholder_svg_tag: 'product-card__placeholder' -}}
+      {%- endif -%}
 
-{% render 'product-card-styles' %}
+      {%- if product.available == false and settings.card_show_soldout_badge -%}
+        <div class="product-card__badges">
+          <span class="badge badge--soldout">{{ 'badges.sold_out' | t }}</span>
+        </div>
+      {%- elsif card_on_sale and settings.card_show_sale_badge -%}
+        <div class="product-card__badges">
+          <span class="badge badge--sale">{{ 'badges.sale' | t }}</span>
+        </div>
+      {%- endif -%}
+
+      {%- if quick_add and product.available -%}
+        {%- if product.has_only_default_variant -%}
+          {%- assign card_form_id = 'card-form-' | append: product.id -%}
+          {%- form 'product', product, id: card_form_id, class: 'product-card__quick', data-type: 'add-to-cart-form', novalidate: 'novalidate' -%}
+            <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+            <input type="hidden" name="quantity" value="1">
+            <span class="product-card__error" data-cart-error role="alert"></span>
+            <button
+              type="submit"
+              class="product-card__quick-button"
+              aria-label="{{ 'product.quick_add_label' | t: title: product.title | escape }}"
+            >
+              {%- render 'icon', name: 'plus' -%}
+              <span class="product-card__quick-label">{{ 'product.add_to_cart' | t }}</span>
+            </button>
+          {%- endform -%}
+        {%- else -%}
+          <div class="product-card__quick">
+            <button
+              type="button"
+              class="product-card__quick-button"
+              data-quick-add
+              data-product-url="{{ product.url }}"
+              data-product-title="{{ product.title | escape }}"
+              data-script="{{ 'product.js' | asset_url }}"
+              data-close-label="{{ 'accessibility.close' | t | escape }}"
+              data-loading-label="{{ 'accessibility.loading' | t | escape }}"
+              data-details-label="{{ 'product.view_details' | t | escape }}"
+              aria-haspopup="dialog"
+              aria-label="{{ 'product.choose_options_label' | t: title: product.title | escape }}"
+            >
+              {%- render 'icon', name: 'plus' -%}
+              <span class="product-card__quick-label">{{ 'product.choose_options' | t }}</span>
+            </button>
+          </div>
+        {%- endif -%}
+      {%- endif -%}
+    </div>
+
+    <div class="product-card__info">
+      {%- if show_vendor and product.vendor != blank -%}
+        <p class="product-card__vendor">
+          <span class="visually-hidden">{{ 'product.vendor' | t }}</span>
+          {{- product.vendor -}}
+        </p>
+      {%- endif -%}
+
+      <{{ card_heading_tag }} class="product-card__title">
+        <a class="product-card__link" href="{{ product.url }}">{{ product.title }}</a>
+      </{{ card_heading_tag }}>
+
+      {%- render 'price', product: product, class: 'product-card__price' -%}
+
+      {%- if show_swatches -%}
+        {%- for option in product.options_with_values -%}
+          {%- assign card_first_value = option.values | first -%}
+          {%- if card_first_value.swatch -%}
+            <ul class="product-card__swatches" aria-label="{{ option.name | escape }}">
+              {%- for value in option.values limit: 5 -%}
+                {%- liquid
+                  assign card_swatch_style = ''
+                  if value.swatch.image
+                    assign card_swatch_url = value.swatch.image | image_url: width: 48
+                    assign card_swatch_style = '--swatch-image: url(' | append: card_swatch_url | append: ');'
+                  elsif value.swatch.color
+                    assign card_swatch_style = '--swatch-color: ' | append: value.swatch.color | append: ';'
+                  endif
+                -%}
+                <li class="product-card__swatch" style="{{ card_swatch_style }}">
+                  <span class="visually-hidden">{{ value.name }}</span>
+                </li>
+              {%- endfor -%}
+              {%- if option.values.size > 5 -%}
+                <li class="product-card__swatch-more">+{{ option.values.size | minus: 5 }}</li>
+              {%- endif -%}
+            </ul>
+            {%- break -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+    </div>
+  </article>
+{%- endif -%}
+
+{% stylesheet %}
+  .product-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .product-card--align-center {
+    text-align: center;
+  }
+
+  /* Image box. The four --cro-card-image-* variables are the store-wide card image
+     settings; body.cro-card-image-native switches the store-wide ratio off. */
+  .product-card__media {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: var(--card-ratio, auto);
+    border-radius: var(--cro-card-image-radius, 8px);
+    background: var(--color-surface);
+  }
+
+  body:not(.cro-card-image-native) .product-card__media {
+    aspect-ratio: var(--cro-card-image-ratio, 3 / 4);
+  }
+
+  .product-card__media img,
+  .product-card__placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--cro-card-image-radius, 8px);
+  }
+
+  body:not(.cro-card-image-native) .product-card__media img {
+    aspect-ratio: var(--cro-card-image-ratio, 3 / 4);
+    object-fit: var(--cro-card-image-fit, cover);
+    object-position: var(--cro-card-image-position, center top);
+  }
+
+  .product-card__placeholder {
+    fill: currentColor;
+    opacity: 0.35;
+  }
+
+  .product-card__media .product-card__image--second {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+
+  @media (hover: hover) {
+    .product-card:hover .product-card__image--second {
+      opacity: 1;
+    }
+  }
+
+  .product-card__badges {
+    position: absolute;
+    top: 8px;
+    inset-inline-start: 8px;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  .product-card__info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .product-card__vendor {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+  }
+
+  .product-card__title {
+    margin: 0;
+    font-family: var(--font-body--family);
+    font-style: var(--font-body--style);
+    font-weight: var(--font-body--weight);
+    font-size: 1rem;
+    line-height: 1.35;
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
+
+  .product-card__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* The title link covers the whole card, so the image is clickable too. */
+  .product-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  @media (hover: hover) {
+    .product-card__link:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+  }
+
+  .product-card--align-center .price,
+  .product-card--align-center .product-card__swatches {
+    justify-content: center;
+  }
+
+  .product-card__swatches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .product-card__swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border);
+    background-color: var(--swatch-color, var(--color-surface));
+    background-image: var(--swatch-image, none);
+    background-size: cover;
+    background-position: center;
+  }
+
+  .product-card__swatch-more {
+    font-size: 0.75rem;
+    color: var(--color-muted);
+  }
+
+  /* Quick add. Small round button on touch screens, full-width button on hover devices. */
+  .product-card__quick {
+    position: absolute;
+    bottom: 8px;
+    inset-inline-end: 8px;
+    z-index: 2;
+    margin: 0;
+  }
+
+  .product-card__quick-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  }
+
+  .product-card__quick-button .icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  .product-card__quick-button.is-loading {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  .product-card__quick-label {
+    display: none;
+  }
+
+  .product-card__error {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    inset-inline-end: 0;
+    width: max-content;
+    max-width: 220px;
+    padding: 6px 10px;
+    border-radius: var(--radius-input, 8px);
+    background: var(--color-background);
+    color: var(--color-error);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  }
+
+  .product-card__error:empty {
+    display: none;
+  }
+
+  @media (hover: hover) and (min-width: 750px) {
+    .product-card__quick {
+      inset-inline: 8px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .product-card:hover .product-card__quick,
+    .product-card:focus-within .product-card__quick {
+      opacity: 1;
+      transform: none;
+    }
+
+    .product-card__quick-button {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: var(--radius-button, 8px);
+    }
+
+    .product-card__quick-label {
+      display: inline;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .product-card__quick,
+    .product-card__media .product-card__image--second {
+      transition: none;
+    }
+  }
+
+  /* Quick add window (the element is created by product.js or by the quick-add-modal snippet). */
+  .quick-add-modal .modal__panel {
+    width: min(960px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .quick-add-modal__content {
+    padding-top: 24px;
+  }
+
+  .quick-add-modal__loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+  }
+
+  .quick-add-modal__details {
+    order: 100000;
+    align-self: flex-start;
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  /* Opens the quick add window. The product script is only downloaded on first use. */
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('button[data-quick-add][data-product-url]') : null;
+    if (!button) return;
+    event.preventDefault();
+
+    var url = button.getAttribute('data-product-url');
+    var open = function () {
+      button.classList.remove('is-loading');
+      if (window.Gaia && window.Gaia.quickAdd) {
+        window.Gaia.quickAdd.open(url, button);
+      } else {
+        window.location.href = url;
+      }
+    };
+
+    if (window.Gaia && window.Gaia.quickAdd) {
+      open();
+      return;
+    }
+
+    if (button.classList.contains('is-loading')) return;
+    button.classList.add('is-loading');
+
+    var script = document.createElement('script');
+    script.src = button.getAttribute('data-script');
+    script.onload = open;
+    script.onerror = function () {
+      window.location.href = url;
+    };
+    document.head.appendChild(script);
+  });
+{% endjavascript %}

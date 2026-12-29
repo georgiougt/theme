@@ -6,7 +6,11 @@
     'markup' - renders only the upsell cards (used inside the re-rendered drawer body)
     'assets' - renders only the <style> + <script> (rendered once, outside the re-rendered drawer body,
                so the "add" buttons also work when the drawer content is injected after page load)
-    (blank)  - renders everything
+    (blank)  - renders everything (cart page)
+  Optional param `context`: 'drawer' (default) or 'page' (cart page)
+
+  After a successful add the script calls window.Gaia.cart.refresh() (base cart API): it re-renders the
+  drawer body / cart page, updates the cart counts and dispatches 'cart:updated'.
 
   Theme editor settings (Theme settings > CRO groups), all with code fallbacks:
     cro_cart_upsells_enable, cro_cart_upsells_heading, cro_cart_upsells_collection,
@@ -122,7 +126,6 @@
                   type="button"
                   class="cart-drawer-upsells__btn"
                   data-variant-id="{{ first_variant.id }}"
-                  on:click="#cart-drawer-upsell-add"
                 >
                   {{- upsell_button_label | escape -}}
                 </button>
@@ -292,7 +295,7 @@
           btn.disabled = true;
           btn.textContent = labelAdding;
 
-          fetch(cartAddUrl + '.js?sections=cart-drawer-section', {
+          fetch(cartAddUrl + '.js', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({ items: [{ id: parseInt(variantId, 10), quantity: 1 }] })
@@ -304,44 +307,26 @@
 
               btn.textContent = labelAdded;
               setTimeout(() => {
+                // The button is usually gone by now (the cart was re-rendered); harmless when it is
                 btn.disabled = false;
                 btn.textContent = labelAdd;
               }, 1800);
 
-              // Update cart drawer dynamically from rendered section HTML
-              if (data.sections && data.sections['cart-drawer-section']) {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(data.sections['cart-drawer-section'], 'text/html');
-                const newInner = doc.querySelector('.cart-drawer__inner');
-                const currentInner = document.querySelector('.cart-drawer__inner');
-                if (newInner && currentInner) {
-                  currentInner.className = newInner.className;
-                  currentInner.innerHTML = newInner.innerHTML;
-                }
+              // The base re-renders the cart drawer / cart page, updates every cart count and
+              // dispatches 'cart:updated' (free shipping bar, timer). The drawer is left as it is (open or closed).
+              const cartApi = window.Gaia && window.Gaia.cart;
+              if (cartApi && typeof cartApi.refresh === 'function') {
+                return Promise.resolve(cartApi.refresh()).catch(() => {
+                  window.location.reload();
+                });
               }
 
-              // Cart page (no drawer to refresh): reload so the item list and totals are up to date
+              // No cart API available: reload (on the cart page), or go to the cart so the new item is visible
               if (config.context === 'page') {
                 window.location.reload();
-                return;
+              } else {
+                window.location.href = cartUrl;
               }
-
-              // Fetch full cart data to broadcast to free shipping bar & header cart bubbles
-              fetch(cartUrl + '.js')
-                .then((res) => res.json())
-                .then((cart) => {
-                  document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart } }));
-
-                  // Update all cart count bubbles
-                  const bubbles = document.querySelectorAll(
-                    '.header-actions__cart-icon .cart-bubble, .theme-drawer__badge, [data-cart-count]'
-                  );
-                  bubbles.forEach((b) => {
-                    b.textContent = cart.item_count;
-                    b.classList.toggle('visually-hidden', cart.item_count === 0);
-                  });
-                })
-                .catch(() => {});
             })
             .catch((err) => {
               console.error('Upsell add error:', err);

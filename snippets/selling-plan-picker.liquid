@@ -1,0 +1,219 @@
+{%- comment -%}
+  Purchase options for products with selling plans (subscriptions, pre-orders and similar):
+  one-time purchase (unless the product can only be bought with a plan) and one choice per
+  selling plan group, with a dropdown when a group has several plans.
+
+  Usage (rendered by 'buy-buttons', next to the product form):
+    {% render 'selling-plan-picker',
+      product: product,
+      variant: current_variant,
+      selling_plan_allocation: selected_allocation,
+      form_id: buy_form_id
+    %}
+
+  selling_plan_allocation  The chosen allocation of the variant, or nil for a one-time purchase.
+
+  This snippet only draws the controls. The value that is sent to the cart lives in the hidden
+  input[name="selling_plan"] inside the product form; assets/product.js writes the choice into it
+  and re-renders the price and buy regions (the request carries ?selling_plan=<id>).
+  Prints nothing when the variant has no selling plans.
+{%- endcomment -%}
+
+{%- liquid
+  assign sp_selected_plan_id = selling_plan_allocation.selling_plan.id | append: ''
+  assign sp_radio_name = 'purchase-option-' | append: form_id
+-%}
+
+{%- if variant and variant.selling_plan_allocations.size > 0 -%}
+  <fieldset class="selling-plans" data-selling-plans>
+    <legend class="selling-plans__legend">{{ 'product.selling_plans.legend' | t }}</legend>
+
+    <div class="selling-plans__options">
+      {%- unless product.requires_selling_plan -%}
+        <div class="selling-plans__option" data-selling-plan-option>
+          <label class="selling-plans__choice" for="{{ form_id }}-plan-one-time">
+            <input
+              type="radio"
+              class="selling-plans__radio"
+              name="{{ sp_radio_name }}"
+              id="{{ form_id }}-plan-one-time"
+              value=""
+              data-selling-plan-input
+              {% if sp_selected_plan_id == '' %}
+                checked
+              {% endif %}
+            >
+            <span class="selling-plans__name">{{ 'product.selling_plans.one_time' | t }}</span>
+            <span class="selling-plans__price">{{ variant.price | money }}</span>
+          </label>
+        </div>
+      {%- endunless -%}
+
+      {%- for group in product.selling_plan_groups -%}
+        {%- liquid
+          assign sp_group_id = group.id | append: ''
+          assign sp_group_count = 0
+          assign sp_group_selected = false
+          assign sp_group_allocation = nil
+          for allocation in variant.selling_plan_allocations
+            assign sp_allocation_group_id = allocation.selling_plan_group_id | append: ''
+            if sp_allocation_group_id != sp_group_id
+              continue
+            endif
+            assign sp_group_count = sp_group_count | plus: 1
+            assign sp_allocation_plan_id = allocation.selling_plan.id | append: ''
+            if sp_allocation_plan_id == sp_selected_plan_id
+              assign sp_group_selected = true
+              assign sp_group_allocation = allocation
+            elsif sp_group_allocation == nil
+              assign sp_group_allocation = allocation
+            endif
+          endfor
+        -%}
+        {%- if sp_group_count == 0 -%}
+          {%- continue -%}
+        {%- endif -%}
+
+        <div class="selling-plans__option" data-selling-plan-option>
+          <label class="selling-plans__choice" for="{{ form_id }}-plan-group-{{ sp_group_id }}">
+            <input
+              type="radio"
+              class="selling-plans__radio"
+              name="{{ sp_radio_name }}"
+              id="{{ form_id }}-plan-group-{{ sp_group_id }}"
+              value="{{ sp_group_allocation.selling_plan.id }}"
+              data-selling-plan-input
+              {% if sp_group_selected %}
+                checked
+              {% endif %}
+            >
+            <span class="selling-plans__name">{{ group.name | escape }}</span>
+            <span class="selling-plans__price">
+              {%- if sp_group_allocation.compare_at_price > sp_group_allocation.price -%}
+                <span class="visually-hidden">{{ 'price.regular_price' | t }}</span>
+                <s class="selling-plans__compare">{{ sp_group_allocation.compare_at_price | money }}</s>
+                <span class="visually-hidden">{{ 'price.sale_price' | t }}</span>
+              {%- endif -%}
+              {{ sp_group_allocation.price | money }}
+            </span>
+          </label>
+
+          {%- if sp_group_count > 1 -%}
+            <div class="selling-plans__plans">
+              <label class="visually-hidden" for="{{ form_id }}-plan-select-{{ sp_group_id }}">
+                {{- 'product.selling_plans.plan_label' | t: group: group.name | escape -}}
+              </label>
+              <select class="select selling-plans__select" id="{{ form_id }}-plan-select-{{ sp_group_id }}" data-selling-plan-input>
+                {%- for allocation in variant.selling_plan_allocations -%}
+                  {%- assign sp_allocation_group_id = allocation.selling_plan_group_id | append: '' -%}
+                  {%- if sp_allocation_group_id == sp_group_id -%}
+                    <option
+                      value="{{ allocation.selling_plan.id }}"
+                      {% if allocation.selling_plan.id == sp_group_allocation.selling_plan.id %}
+                        selected
+                      {% endif %}
+                    >
+                      {{- allocation.selling_plan.name | escape -}}
+                    </option>
+                  {%- endif -%}
+                {%- endfor -%}
+              </select>
+            </div>
+          {%- elsif sp_group_allocation.selling_plan.name != group.name -%}
+            <p class="selling-plans__plans selling-plans__plan-name text-small text-muted">
+              {{- sp_group_allocation.selling_plan.name | escape -}}
+            </p>
+          {%- endif -%}
+        </div>
+      {%- endfor -%}
+    </div>
+  </fieldset>
+{%- endif -%}
+
+{% stylesheet %}
+  .selling-plans {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Without JavaScript the plan is chosen with a plain dropdown inside the form instead. */
+  .no-js .selling-plans {
+    display: none;
+  }
+
+  .selling-plans__legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .selling-plans__options {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-input, 8px);
+    overflow: hidden;
+  }
+
+  .selling-plans__option {
+    padding: 12px 14px;
+  }
+
+  .selling-plans__option + .selling-plans__option {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .selling-plans__option:has(.selling-plans__radio:checked) {
+    background: var(--color-surface);
+  }
+
+  .selling-plans__choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .selling-plans__radio {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--color-foreground);
+  }
+
+  .selling-plans__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .selling-plans__price {
+    flex: none;
+    font-weight: 600;
+  }
+
+  .selling-plans__compare {
+    margin-inline-end: 4px;
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+
+  /* The plans of a group only show while that group is chosen. */
+  .selling-plans__plans {
+    display: none;
+    margin: 10px 0 0;
+    padding-inline-start: 28px;
+  }
+
+  .selling-plans__option:has(.selling-plans__radio:checked) .selling-plans__plans {
+    display: block;
+  }
+
+  .selling-plans__select {
+    width: 100%;
+  }
+{% endstylesheet %}

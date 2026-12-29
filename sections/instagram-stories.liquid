@@ -631,7 +631,8 @@
       }
       activeModal.style.display = 'none';
       activeModal = null;
-      document.body.style.overflow = '';
+      document.documentElement.classList.remove('scroll-locked');
+      document.documentElement.style.overflow = '';
       if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
       lastFocus = null;
     }
@@ -683,7 +684,9 @@
       lastFocus = bubble;
       activeModal = modal;
       modal.style.display = 'flex';
-      document.body.style.overflow = 'hidden';
+      /* The document itself scrolls: lock it on the root element (theme class + inline fallback). */
+      document.documentElement.classList.add('scroll-locked');
+      document.documentElement.style.overflow = 'hidden';
 
       var closeBtn = modal.querySelector('.is-modal-close');
       if (closeBtn) closeBtn.focus({ preventScroll: true });

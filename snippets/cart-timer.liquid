@@ -3,10 +3,13 @@
   Usage: {% render 'cart-timer' %}
 
   Optional param `only`:
-    'markup' - renders only the <cart-timer> element (used inside the re-rendered drawer body)
+    'markup' - renders only the <cart-timer> element (used inside the re-rendered drawer body,
+               [data-cart-drawer-inner])
     'assets' - renders only the <style> + <script> (rendered once, outside the re-rendered drawer body,
                so the component also works when the drawer content is injected after page load)
-    (blank)  - renders everything
+    (blank)  - renders everything (cart page)
+
+  The countdown re-syncs on the 'cart:updated' event that the base dispatches after every cart change.
 
   Theme editor settings (Theme settings > CRO groups), all with code fallbacks:
     cro_cart_timer_enable (default off), cro_cart_timer_text ([timer] token), cro_cart_timer_minutes,
@@ -148,9 +151,14 @@
 
             connectedCallback() {
               this.initCountdown();
+              // The base dispatches 'cart:updated' after every cart change: re-sync with the stored end time
+              // (also covers the case where the base keeps this element instead of re-rendering it)
+              if (!this.boundCartUpdated) this.boundCartUpdated = () => this.initCountdown();
+              document.addEventListener('cart:updated', this.boundCartUpdated);
             }
 
             disconnectedCallback() {
+              if (this.boundCartUpdated) document.removeEventListener('cart:updated', this.boundCartUpdated);
               if (this.timer) {
                 clearInterval(this.timer);
                 this.timer = null;
@@ -158,8 +166,14 @@
             }
 
             initCountdown() {
-              const countdownEl = this.querySelector('[data-cart-countdown]');
               const textEl = this.querySelector('[data-cart-timer-text]');
+              // Put the original message back when an earlier run replaced it with the "timer ended" text
+              if (textEl) {
+                if (this.expiredShown && typeof this.originalText === 'string') textEl.innerHTML = this.originalText;
+                else this.originalText = textEl.innerHTML;
+              }
+              this.expiredShown = false;
+              const countdownEl = this.querySelector('[data-cart-countdown]');
               const expiredText = this.dataset.expiredText || '';
               if (!countdownEl && !expiredText) return;
 
@@ -199,7 +213,10 @@
                   this.timer = null;
                   if (countdownEl) countdownEl.textContent = '00:00';
                   // Optional "timer ended" message from the theme settings
-                  if (expiredText && textEl) textEl.textContent = expiredText;
+                  if (expiredText && textEl) {
+                    textEl.textContent = expiredText;
+                    this.expiredShown = true;
+                  }
                 }
               };
 

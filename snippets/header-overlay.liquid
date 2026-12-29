@@ -1,0 +1,162 @@
+{%- comment -%}
+  Overlay header (owner feature, settings group "CRO: Header, fonts & SEO").
+  Rendered by layout/theme.liquid directly BEFORE <div id="header-group">.
+
+  When it applies, the whole header group (announcement bar + header):
+    - floats transparently over the first section when that section is a hero ([data-hero]),
+    - becomes a solid fixed bar after scrolling past the configured distance,
+    - is a solid (optionally sticky) bar on pages that do not start with a hero.
+
+  Public contract:
+    #header-group.cro-header-overlay[.is-scrolled], [data-cro-sticky="true|false"],
+    inputs  --cro-header-scrolled-bg, --cro-header-text, --cro-header-text-scrolled,
+            --cro-header-top-bg, --cro-header-menu-panel-bg, --cro-header-scrolled-shadow,
+    state   --cro-header-text-current.
+  The header and announcement bar read --header-overlay-bg / -fg / -panel-bg / -bar-bg / -badge-fg.
+{%- endcomment -%}
+
+{%- liquid
+  assign overlay_active = true
+  if settings.cro_header_overlay_enable == false
+    assign overlay_active = false
+  endif
+
+  assign overlay_pages = settings.cro_header_overlay_pages | default: 'home'
+  if overlay_pages == 'home' and template.name != 'index'
+    assign overlay_active = false
+  endif
+
+  assign overlay_sticky = true
+  if settings.cro_header_sticky_enable == false
+    assign overlay_sticky = false
+  endif
+
+  assign overlay_threshold = settings.cro_header_scroll_threshold | default: 40 | at_least: 0
+  assign overlay_scrolled_bg = settings.cro_header_scrolled_bg | default: settings.color_palette.foreground | default: '#000000'
+-%}
+
+{%- if overlay_active -%}
+  <style>
+    #header-group {
+      --cro-header-scrolled-bg: {{ overlay_scrolled_bg }};
+      {%- if settings.cro_header_text_color != blank %}
+      --cro-header-text: {{ settings.cro_header_text_color }};
+      {%- endif -%}
+      {%- if settings.cro_header_text_color_scrolled != blank %}
+      --cro-header-text-scrolled: {{ settings.cro_header_text_color_scrolled }};
+      {%- endif -%}
+      {%- if settings.cro_header_top_bg != blank %}
+      --cro-header-top-bg: {{ settings.cro_header_top_bg }};
+      {%- endif -%}
+      {%- if settings.cro_header_menu_panel_bg != blank %}
+      --cro-header-menu-panel-bg: {{ settings.cro_header_menu_panel_bg }};
+      {%- endif -%}
+      {%- if settings.cro_header_scrolled_shadow == false %}
+      --cro-header-scrolled-shadow: none;
+      {%- endif %}
+
+      /* Solid look: default state (page without a hero, or after scrolling). */
+      --cro-header-text-current: var(--cro-header-text-scrolled, var(--cro-header-text, #ffffff));
+      --header-overlay-bg: var(--cro-header-scrolled-bg, var(--color-foreground));
+      --header-overlay-fg: var(--cro-header-text-current);
+      --header-overlay-panel-bg: var(--cro-header-scrolled-bg, var(--color-foreground));
+      --header-overlay-bar-bg: var(--cro-header-scrolled-bg, var(--color-foreground));
+      --header-overlay-badge-fg: var(--cro-header-scrolled-bg, var(--color-foreground));
+
+      position: {% if overlay_sticky %}sticky{% else %}relative{% endif %};
+      top: 0;
+      z-index: 999;
+      background-color: var(--cro-header-scrolled-bg, var(--color-foreground));
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #header-group.is-scrolled {
+      box-shadow: var(--cro-header-scrolled-shadow, 0 4px 25px rgba(0, 0, 0, 0.3));
+    }
+
+    /* Top state: the page starts with a hero, visitor has not scrolled yet. */
+    :root:has(#MainContent > .shopify-section:first-child > [data-hero]) #header-group:not(.is-scrolled) {
+      --cro-header-text-current: var(--cro-header-text, #ffffff);
+      --header-overlay-bg: transparent;
+      --header-overlay-panel-bg: var(--cro-header-menu-panel-bg, transparent);
+      --header-overlay-bar-bg: initial;
+
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 100;
+      background-color: var(--cro-header-top-bg, transparent);
+      box-shadow: none;
+    }
+
+    /* Solid state over a hero: taken out of the flow in both states, so nothing jumps. */
+    :root:has(#MainContent > .shopify-section:first-child > [data-hero]) #header-group.is-scrolled {
+      position: fixed;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 999;
+    }
+
+    /* Keep an open menu drawer above page content while the header floats. */
+    #header-group:has(gaia-drawer[open]) {
+      z-index: 999;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #header-group {
+        transition: none;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      var sticky = {{ overlay_sticky | json }};
+      var threshold = {{ overlay_threshold | json }};
+      var ready = false;
+
+      window.GaiaHeaderOverlay = { active: true, sticky: sticky, threshold: threshold };
+
+      function group() {
+        return document.getElementById('header-group');
+      }
+
+      function update() {
+        var el = group();
+        if (!el) return;
+        var position = window.scrollY || document.documentElement.scrollTop || 0;
+        el.classList.toggle('is-scrolled', position > threshold);
+      }
+
+      function setup() {
+        var el = group();
+        if (!el) return false;
+        if (!ready) {
+          ready = true;
+          el.classList.add('cro-header-overlay');
+          el.setAttribute('data-cro-sticky', sticky ? 'true' : 'false');
+        }
+        if (sticky) update();
+        return true;
+      }
+
+      if (!setup() && 'MutationObserver' in window) {
+        var observer = new MutationObserver(function () {
+          if (setup()) observer.disconnect();
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+        document.addEventListener('DOMContentLoaded', function () {
+          observer.disconnect();
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', setup);
+
+      if (sticky) {
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('pageshow', update);
+      }
+    })();
+  </script>
+{%- endif -%}

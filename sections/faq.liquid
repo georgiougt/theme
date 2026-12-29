@@ -1,0 +1,294 @@
+{%- liquid
+  assign s = section.settings
+  case s.width
+    when 'page'
+      assign container_class = 'container'
+    when 'full'
+      assign container_class = 'container container--full'
+    else
+      assign container_class = 'container container--narrow'
+  endcase
+
+  if s.heading != blank
+    case s.heading_tag
+      when 'h1'
+        assign question_tag = 'h2'
+      when 'h2'
+        assign question_tag = 'h3'
+      else
+        assign question_tag = 'h4'
+    endcase
+  else
+    assign question_tag = 'h3'
+  endif
+-%}
+
+<div class="section faq faq--{{ s.alignment }}" style="{% render 'section-vars', settings: section.settings %}">
+  <div class="{{ container_class }}">
+    {%- if s.heading != blank or s.text != blank -%}
+      <div class="section__header faq__header">
+        {%- if s.heading != blank -%}
+          <{{ s.heading_tag }} class="section__heading">{{ s.heading | escape }}</{{ s.heading_tag }}>
+        {%- endif -%}
+        {%- if s.text != blank -%}
+          <div class="section__subheading rte">{{ s.text }}</div>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+
+    <div class="faq__list">
+      {%- assign shown = 0 -%}
+      {%- for block in section.blocks -%}
+        {%- if block.settings.question == blank -%}
+          {%- continue -%}
+        {%- endif -%}
+        {%- assign shown = shown | plus: 1 -%}
+        <details
+          class="faq__item accordion"
+          {% if s.single_open %}
+            name="faq-{{ section.id }}"
+          {% endif %}
+          {% if s.open_first and shown == 1 %}
+            open
+          {% endif %}
+          {{ block.shopify_attributes }}
+        >
+          <summary class="faq__question">
+            <{{ question_tag }} class="faq__question-text">{{ block.settings.question | escape }}</{{ question_tag }}>
+            <span class="faq__marker" aria-hidden="true">{% render 'icon', name: 'chevron-down' %}</span>
+          </summary>
+          <div class="faq__answer rte">{{ block.settings.answer }}</div>
+        </details>
+      {%- endfor -%}
+    </div>
+  </div>
+</div>
+
+{%- if s.enable_schema and section.blocks.size > 0 -%}
+  {%- capture faq_entities -%}
+    {%- assign printed = 0 -%}
+    {%- for block in section.blocks -%}
+      {%- assign answer_text = block.settings.answer | strip_html | strip -%}
+      {%- if block.settings.question == blank or answer_text == blank -%}
+        {%- continue -%}
+      {%- endif -%}
+      {%- if printed > 0 -%},{%- endif -%}
+      {%- assign printed = printed | plus: 1 -%}
+      {"@type":"Question","name":{{ block.settings.question | strip | json }},"acceptedAnswer":{"@type":"Answer","text":{{ block.settings.answer | json }} } }
+    {%- endfor -%}
+  {%- endcapture -%}
+  {%- if faq_entities != blank -%}
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{{ faq_entities }}]}
+    </script>
+  {%- endif -%}
+{%- endif -%}
+
+{% stylesheet %}
+  .faq--center .faq__header {
+    text-align: center;
+  }
+
+  .faq__list {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .faq__item {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .faq__question {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 16px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .faq__question::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq__question::marker {
+    content: '';
+  }
+
+  .faq__question:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .faq__question-text {
+    margin: 0;
+    font-family: var(--font-body--family);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .faq__marker {
+    display: inline-flex;
+    flex: none;
+    transition: transform 0.2s ease;
+  }
+
+  .faq__marker .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .faq__item[open] .faq__marker {
+    transform: rotate(180deg);
+  }
+
+  .faq__answer {
+    padding-bottom: 20px;
+    color: var(--color-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .faq__marker {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Questions and answers",
+  "tag": "section",
+  "max_blocks": 30,
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Frequently asked questions"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "Heading level",
+      "options": [
+        { "value": "h1", "label": "H1 (main page heading)" },
+        { "value": "h2", "label": "H2 (section heading)" },
+        { "value": "h3", "label": "H3 (smaller heading)" }
+      ],
+      "default": "h2"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Text under the heading"
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Heading alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "left"
+    },
+    {
+      "type": "checkbox",
+      "id": "open_first",
+      "label": "Show the first answer opened",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "single_open",
+      "label": "Keep only one answer open at a time",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_schema",
+      "label": "Share these questions with search engines",
+      "info": "Adds hidden FAQ data that helps search engines understand this content. Turn it on for one questions section per page.",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Layout and colors"
+    },
+    {
+      "type": "select",
+      "id": "width",
+      "label": "Section width",
+      "options": [
+        { "value": "page", "label": "Page width" },
+        { "value": "narrow", "label": "Narrow" },
+        { "value": "full", "label": "Full width" }
+      ],
+      "default": "narrow"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "Background color"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "Text color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 48
+    }
+  ],
+  "blocks": [
+    {
+      "type": "question",
+      "name": "Question",
+      "settings": [
+        {
+          "type": "text",
+          "id": "question",
+          "label": "Question",
+          "default": "Write a question your customers often ask"
+        },
+        {
+          "type": "richtext",
+          "id": "answer",
+          "label": "Answer",
+          "default": "<p>Write a clear and helpful answer here.</p>"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Questions and answers",
+      "blocks": [
+        { "type": "question" },
+        { "type": "question" },
+        { "type": "question" }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,130 @@
+{%- comment -%}
+  Cart terms checkbox.
+  Optional "I agree to the terms" checkbox above the checkout button. Reads the
+  "CRO: Cart" theme settings (cro_cart_terms_*). Renders nothing when off.
+
+  When "Customers must tick the box to check out" is on, the checkbox is a
+  required field of the cart form (id "cart-form"), so the browser asks the
+  customer to tick it before the checkout button works, and the express
+  checkout buttons stay dimmed until it is ticked. No JavaScript needed.
+
+  Must be rendered as an earlier sibling of the checkout form (.cart__ctas).
+
+  Usage: {% render 'cro-cart-terms', section_id: section.id %}
+{%- endcomment -%}
+
+{%- if settings.cro_cart_terms_enable -%}
+  {%- liquid
+    assign terms_id = 'cart-terms-check'
+    if section_id != blank
+      assign terms_id = terms_id | append: '-' | append: section_id
+    endif
+
+    assign terms_text = settings.cro_cart_terms_text
+    if terms_text == nil
+      assign terms_text = 'I agree to the [link1] and [link2].'
+    endif
+
+    assign terms_label_1 = settings.cro_cart_terms_link_1_label
+    if terms_label_1 == nil
+      assign terms_label_1 = 'Terms of service'
+    endif
+
+    assign terms_label_2 = settings.cro_cart_terms_link_2_label
+    if terms_label_2 == nil
+      assign terms_label_2 = 'Refund policy'
+    endif
+
+    assign terms_root = routes.root_url | append: '/' | replace: '//', '/'
+
+    assign terms_url_1 = settings.cro_cart_terms_link_1_url
+    if terms_url_1 == blank
+      assign terms_url_1 = terms_root | append: 'policies/terms-of-service'
+      if shop.terms_of_service.url != blank
+        assign terms_url_1 = shop.terms_of_service.url
+      endif
+    endif
+
+    assign terms_url_2 = settings.cro_cart_terms_link_2_url
+    if terms_url_2 == blank
+      assign terms_url_2 = terms_root | append: 'policies/refund-policy'
+      if shop.refund_policy.url != blank
+        assign terms_url_2 = shop.refund_policy.url
+      endif
+    endif
+
+    assign terms_style = ''
+    if settings.cro_cart_terms_text_color != blank
+      assign terms_style = terms_style | append: '--cart-terms-color: ' | append: settings.cro_cart_terms_text_color | append: ';'
+    endif
+    if settings.cro_cart_terms_accent_color != blank
+      assign terms_style = terms_style | append: '--cart-terms-accent: ' | append: settings.cro_cart_terms_accent_color | append: ';'
+    endif
+  -%}
+
+  {%- capture terms_link_1 -%}
+    {%- if terms_label_1 != blank -%}
+      <a class="cart-terms-checkbox__link" href="{{ terms_url_1 }}" target="_blank" rel="noopener">{{ terms_label_1 | escape }}</a>
+    {%- endif -%}
+  {%- endcapture -%}
+  {%- capture terms_link_2 -%}
+    {%- if terms_label_2 != blank -%}
+      <a class="cart-terms-checkbox__link" href="{{ terms_url_2 }}" target="_blank" rel="noopener">{{ terms_label_2 | escape }}</a>
+    {%- endif -%}
+  {%- endcapture -%}
+
+  {%- if terms_text != blank -%}
+    <div class="cart-terms-checkbox"{% if terms_style != blank %} style="{{ terms_style }}"{% endif %}>
+      <input
+        class="cart-terms-checkbox__input"
+        type="checkbox"
+        id="{{ terms_id }}"
+        data-cart-preserve
+        {% if settings.cro_cart_terms_checked %}checked{% endif %}
+        {% if settings.cro_cart_terms_required %}
+          required
+          form="cart-form"
+          data-cart-terms-required
+        {% endif %}
+      >
+      <label class="cart-terms-checkbox__label" for="{{ terms_id }}">
+        {{- terms_text | escape | replace: '[link1]', terms_link_1 | replace: '[link2]', terms_link_2 -}}
+      </label>
+    </div>
+  {%- endif -%}
+{%- endif -%}
+
+{% stylesheet %}
+  .cart-terms-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--cart-terms-color, rgb(var(--color-foreground-rgb) / 0.75));
+    font-size: 0.875em;
+    line-height: 1.45;
+  }
+
+  .cart-terms-checkbox__input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--cart-terms-accent, var(--color-foreground));
+    cursor: pointer;
+  }
+
+  .cart-terms-checkbox__label {
+    cursor: pointer;
+  }
+
+  .cart-terms-checkbox__link {
+    color: var(--cart-terms-accent, var(--color-foreground));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .cart-terms-checkbox:has([data-cart-terms-required]:not(:checked)) ~ .cart__ctas .additional-checkout-buttons {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+{% endstylesheet %}
